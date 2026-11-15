@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertex ERP — Accountant portal sign in</title>
+<style>
+  body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:#F6F7FB;color:#101323}
+  a{color:#4338CA;text-decoration:none}
+  a:hover{color:#352C9B;text-decoration:underline}
+</style>
+</head>
+<body>
+
+<div style="min-height:900px;width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:40px;background:linear-gradient(180deg,#F6F7FB 0%,#EEF0FA 100%)">
+  <div style="width:100%;max-width:420px;background:#fff;border-radius:18px;border:1px solid #E4E7EC;box-shadow:0 1px 2px rgba(16,19,35,0.04),0 24px 48px -12px rgba(16,19,35,0.12);padding:44px;display:flex;flex-direction:column;gap:24px;box-sizing:border-box">
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="22" height="22" rx="6" fill="#4338CA"/>
+        <path d="M7 15.5L12 7l5 8.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <div style="font-size:18px;font-weight:700">Accountant portal</div>
+        <div style="font-size:12.5px;color:#98A2B3;margin-top:2px">Vertex ERP</div>
+      </div>
+    </div>
+
+    <p style="margin:0;font-size:13px;color:#667085;text-align:center;line-height:1.6">Sign in to view the companies that have invited you — read-only access to their books.</p>
+
+    <form style="display:flex;flex-direction:column;gap:16px" onsubmit="return false">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label for="aemail" style="font-size:13px;font-weight:600;color:#344054">Email address</label>
+        <input id="aemail" type="email" placeholder="you@firm.lk" style="height:44px;border-radius:10px;border:1px solid #D0D5DD;padding:0 14px;font-size:14px;outline:none;box-sizing:border-box;font-family:inherit" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label for="apw" style="font-size:13px;font-weight:600;color:#344054">Password</label>
+        <input id="apw" type="password" placeholder="••••••••" style="height:44px;border-radius:10px;border:1px solid #D0D5DD;padding:0 14px;font-size:14px;outline:none;box-sizing:border-box;font-family:inherit" />
+      </div>
+      <a href="accountant-dashboard.html" style="height:46px;border-radius:10px;background:#4338CA;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600">
+        Sign in
+      </a>
+    </form>
+
+    <p style="margin:0;font-size:12.5px;color:#98A2B3;text-align:center">Not an accountant? <a href="login.html" style="font-weight:600">Go to the main sign-in</a></p>
+  </div>
+</div>
+</body>
+</html>

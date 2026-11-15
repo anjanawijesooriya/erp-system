@@ -60,6 +60,17 @@ export async function linkAccountantToTenant(tenantId: string, accountantEmail: 
   return row;
 }
 
+/** Change an already-linked accountant's access level for this tenant, without re-inviting them. */
+export async function updateAccountantAccess(tenantId: string, accountantId: string, canPostJournals: boolean) {
+  const [row] = await db
+    .update(accountantTenantLinks)
+    .set({ canPostJournals })
+    .where(and(eq(accountantTenantLinks.tenantId, tenantId), eq(accountantTenantLinks.accountantId, accountantId)))
+    .returning();
+  if (!row) throw new Error("This accountant is not linked to this company");
+  return row;
+}
+
 export async function unlinkAccountantFromTenant(tenantId: string, accountantId: string) {
   await db
     .delete(accountantTenantLinks)

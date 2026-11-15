@@ -3,6 +3,8 @@
 import { useActionState, useState } from "react";
 import { Button } from "@erp/ui/button";
 import { Input, Label } from "@erp/ui/input";
+import { Card } from "@erp/ui/card";
+import { PlusIcon } from "@/components/icons";
 import { saveDocumentBrandingAction } from "./actions";
 
 interface Branding {
@@ -14,6 +16,8 @@ interface Branding {
   footerNote: string | null;
 }
 
+const SWATCHES = ["#4338CA", "#15803D", "#B45309", "#C0362C", "#1D6FD1", "#101323"];
+
 export function BrandingForm({ branding, tenantName }: { branding: Branding; tenantName: string }) {
   const [state, formAction, pending] = useActionState(saveDocumentBrandingAction, undefined);
   const [logoUrl, setLogoUrl] = useState(branding.logoUrl ?? "");
@@ -24,101 +28,153 @@ export function BrandingForm({ branding, tenantName }: { branding: Branding; ten
   const [footer, setFooter] = useState(branding.footerNote ?? "");
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-      <form action={formAction} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3">
-        <div>
-          <Label htmlFor="logoUrl">Logo URL</Label>
-          <Input id="logoUrl" name="logoUrl" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://..." />
-          <p className="mt-1 text-xs text-slate-400">A hosted image URL — there's no file upload yet, so host it somewhere first.</p>
-        </div>
-        <div>
-          <Label htmlFor="primaryColor">Accent color</Label>
-          <div className="flex items-center gap-2">
-            <input
-              type="color"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-              className="h-10 w-14 cursor-pointer rounded-lg border border-slate-300"
-            />
-            <Input
-              id="primaryColor"
-              name="primaryColor"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-              pattern="^#[0-9a-fA-F]{6}$"
-              required
-              className="flex-1"
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
+      <form action={formAction} className="flex flex-col gap-5 lg:col-span-2">
+        <Card className="flex flex-col gap-4 p-5">
+          <h3 className="text-sm font-bold text-slate-900">Logo</h3>
           <div>
-            <Label htmlFor="companyPhone">Phone</Label>
-            <Input id="companyPhone" name="companyPhone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <Label htmlFor="logoUrl">Logo URL</Label>
+            <Input id="logoUrl" name="logoUrl" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://..." />
+            <p className="mt-1 text-xs text-slate-400">A hosted image URL — there's no file upload yet, so host it somewhere first.</p>
+          </div>
+        </Card>
+
+        <Card className="flex flex-col gap-4 p-5">
+          <h3 className="text-sm font-bold text-slate-900">Accent color</h3>
+          <div className="flex gap-2.5">
+            {SWATCHES.map((hex) => (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => setColor(hex)}
+                className={`h-8 w-8 rounded-lg border-2 transition-colors ${color.toLowerCase() === hex.toLowerCase() ? "border-slate-900" : "border-transparent"}`}
+                style={{ backgroundColor: hex }}
+                aria-label={hex}
+              />
+            ))}
           </div>
           <div>
-            <Label htmlFor="companyEmail">Email</Label>
-            <Input id="companyEmail" name="companyEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Label htmlFor="primaryColor">Custom hex</Label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                className="h-10 w-12 cursor-pointer rounded-lg border border-slate-300"
+              />
+              <Input
+                id="primaryColor"
+                name="primaryColor"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                pattern="^#[0-9a-fA-F]{6}$"
+                required
+                className="flex-1"
+              />
+            </div>
           </div>
-        </div>
-        <div>
-          <Label htmlFor="companyAddress">Address</Label>
-          <Input id="companyAddress" name="companyAddress" value={address} onChange={(e) => setAddress(e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="footerNote">Footer note</Label>
-          <textarea
-            id="footerNote"
-            name="footerNote"
-            value={footer}
-            onChange={(e) => setFooter(e.target.value)}
-            rows={3}
-            placeholder="e.g. Thank you for your business. Goods once sold are not returnable."
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
-          />
-        </div>
+        </Card>
+
+        <Card className="flex flex-col gap-4 p-5">
+          <h3 className="text-sm font-bold text-slate-900">Letterhead details</h3>
+          <div>
+            <Label htmlFor="companyAddress">Address</Label>
+            <Input id="companyAddress" name="companyAddress" value={address} onChange={(e) => setAddress(e.target.value)} />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="companyPhone">Phone</Label>
+              <Input id="companyPhone" name="companyPhone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="companyEmail">Email</Label>
+              <Input id="companyEmail" name="companyEmail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="footerNote">Footer note</Label>
+            <textarea
+              id="footerNote"
+              name="footerNote"
+              value={footer}
+              onChange={(e) => setFooter(e.target.value)}
+              rows={3}
+              placeholder="e.g. Thank you for your business. Goods once sold are not returnable."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+        </Card>
+
         {state?.error && (
           <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>
         )}
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className="gap-1.5 self-start">
+          <PlusIcon className="h-4 w-4" />
           {pending ? "Saving..." : "Save branding"}
         </Button>
       </form>
 
       {/* Live preview */}
-      <div className="lg:col-span-2">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Preview</p>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between p-5" style={{ borderBottom: `3px solid ${color}` }}>
-            <div>
-              <p className="text-base font-semibold text-slate-900">{tenantName}</p>
-              {address && <p className="text-xs text-slate-500">{address}</p>}
-              {(phone || email) && (
-                <p className="text-xs text-slate-500">
-                  {phone}
-                  {phone && email ? " · " : ""}
-                  {email}
-                </p>
+      <div className="lg:col-span-3">
+        <Card className="flex items-start justify-center p-7">
+          <div className="w-full max-w-[480px] rounded-xl border border-slate-200 bg-white p-8 shadow-[0_1px_2px_rgba(16,19,35,0.04),0_12px_32px_-8px_rgba(16,19,35,0.12)]">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-base font-bold text-slate-900">{tenantName}</p>
+                {address && <p className="mt-1 text-[11.5px] text-slate-500">{address}</p>}
+                {(phone || email) && (
+                  <p className="text-[11.5px] text-slate-500">
+                    {phone}
+                    {phone && email ? " · " : ""}
+                    {email}
+                  </p>
+                )}
+              </div>
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logoUrl} alt="Logo" className="h-10 max-w-[120px] object-contain" />
+              ) : (
+                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white" style={{ backgroundColor: color }}>
+                  {tenantName.charAt(0).toUpperCase()}
+                </div>
               )}
             </div>
-            {logoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt="Logo" className="h-10 max-w-[120px] object-contain" />
-            ) : (
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold text-white" style={{ backgroundColor: color }}>
-                {tenantName.charAt(0).toUpperCase()}
+            <div className="my-5 h-px w-full" style={{ backgroundColor: color }} />
+            <div className="flex justify-between">
+              <div>
+                <p className="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Bill to</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">Sample Customer</p>
               </div>
-            )}
+              <div className="text-right">
+                <p className="text-[10.5px] font-bold uppercase tracking-wide text-slate-400">Invoice</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">INV-0001</p>
+              </div>
+            </div>
+            <table className="mt-5 w-full border-collapse text-xs">
+              <thead>
+                <tr style={{ backgroundColor: color }}>
+                  <th className="rounded-l-md px-2.5 py-2 text-left font-semibold text-white">Item</th>
+                  <th className="px-2.5 py-2 text-right font-semibold text-white">Qty</th>
+                  <th className="rounded-r-md px-2.5 py-2 text-right font-semibold text-white">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="border-b border-slate-100 px-2.5 py-2">Sample item</td>
+                  <td className="border-b border-slate-100 px-2.5 py-2 text-right">1</td>
+                  <td className="border-b border-slate-100 px-2.5 py-2 text-right">10,000.00</td>
+                </tr>
+              </tbody>
+            </table>
+            <div className="mt-4 flex justify-end">
+              <div className="flex w-40 justify-between text-sm font-bold" style={{ color }}>
+                <span>Total</span>
+                <span>10,000.00</span>
+              </div>
+            </div>
+            {footer && <p className="mt-5 border-t border-slate-100 pt-3.5 text-center text-[11px] text-slate-400">{footer}</p>}
           </div>
-          <div className="p-5">
-            <p className="text-sm font-semibold uppercase tracking-wide" style={{ color }}>
-              Invoice
-            </p>
-            <div className="mt-3 h-px w-full bg-slate-100" />
-            <p className="mt-3 text-xs text-slate-400">Line items would appear here...</p>
-          </div>
-          {footer && <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">{footer}</div>}
-        </div>
+        </Card>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { listSupplierInvoices, listUninvoicedGrns } from "@erp/core/purchasing";
+import { listSupplierInvoices, listUninvoicedGrns, listPayablesAging } from "@erp/core/purchasing";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -11,21 +11,25 @@ import { SupplierInvoicesClient } from "./invoice-client";
 
 export default async function SupplierInvoicesPage() {
   const { tenantId, userId } = await requireSession();
-  const [invoices, branches, suppliers, variants, grns, canCreate, canCancel] = await Promise.all([
+  const [invoices, branches, suppliers, variants, grns, aging, canCreate, canCancel] = await Promise.all([
     listSupplierInvoices(tenantId),
     getBranchOptions(tenantId),
     getSupplierOptions(tenantId),
     getVariantOptions(tenantId),
     listUninvoicedGrns(tenantId),
+    listPayablesAging(tenantId),
     can(userId, PERMISSIONS.SUPPLIER_INVOICE_CREATE),
     can(userId, PERMISSIONS.SUPPLIER_INVOICE_CANCEL),
   ]);
+
+  const daysPastDueByInvoice = new Map(aging.map((a) => [a.invoiceId, a.daysPastDue]));
+  const invoiceRows = invoices.map((i) => ({ ...i, daysPastDue: daysPastDueByInvoice.get(i.id) ?? null }));
 
   const ready = branches.length > 0 && suppliers.length > 0 && variants.length > 0;
 
   return (
     <ModuleGate tenantId={tenantId} moduleKey="purchasing">
-    <main className="mx-auto max-w-5xl p-8">
+    <main className="mx-auto max-w-6xl p-8">
       <PageHeader
         title="Supplier invoices"
         description="Bills owed to suppliers, optionally linked to a GRN."
@@ -39,7 +43,7 @@ export default async function SupplierInvoicesPage() {
       )}
 
       <SupplierInvoicesClient
-        invoices={invoices}
+        invoices={invoiceRows}
         branches={branches}
         suppliers={suppliers}
         variants={variants}

@@ -2,9 +2,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { assertAccountantHasTenantAccess, getTenantName } from "@erp/core/accountant-portal";
 import { getTrialBalance, listJournalEntries } from "@erp/core/accounting";
+import { getSalesByDay, getStockValuation } from "@erp/core/reports";
+import { listReceivablesAging } from "@erp/core/sales";
+import { listPayablesAging } from "@erp/core/purchasing";
+import { Card, StatTile } from "@erp/ui/card";
 import { requireAccountantSession } from "@/lib/accountant-session";
 import { InternalShell, InternalTopbar } from "@/components/internal-topbar";
+import { ChevronIcon } from "@/components/icons";
 import { accountantLogoutAction } from "../actions";
+
+function monthToDateRange() {
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+  const to = now.toISOString().slice(0, 10);
+  return { from, to };
+}
 
 /**
  * Read-only for now: `canPostJournals` is recorded on the link (see
@@ -20,21 +32,29 @@ export default async function AccountantTenantPage({ params }: { params: Promise
   const { tenantId } = await params;
   const session = await requireAccountantSession();
 
+  let link;
   try {
-    await assertAccountantHasTenantAccess(session.accountantId, tenantId);
+    link = await assertAccountantHasTenantAccess(session.accountantId, tenantId);
   } catch {
     notFound();
   }
 
-  const [tenant, trialBalance, journalEntries] = await Promise.all([
+  const [tenant, trialBalance, journalEntries, salesByDay, receivables, payables, valuation] = await Promise.all([
     getTenantName(tenantId),
     getTrialBalance(tenantId),
     listJournalEntries(tenantId),
+    getSalesByDay(tenantId, monthToDateRange()),
+    listReceivablesAging(tenantId),
+    listPayablesAging(tenantId),
+    getStockValuation(tenantId),
   ]);
   if (!tenant) notFound();
 
   const totalDebit = trialBalance.reduce((s, r) => s + Number(r.totalDebit), 0);
   const totalCredit = trialBalance.reduce((s, r) => s + Number(r.totalCredit), 0);
+  const revenueMtd = salesByDay.reduce((s, r) => s + Number(r.totalSales), 0);
+  const totalReceivables = receivables.reduce((s, r) => s + Number(r.amountDue), 0);
+  const totalPayables = payables.reduce((s, r) => s + Number(r.amountDue), 0);
 
   return (
     <InternalShell>
@@ -46,13 +66,30 @@ export default async function AccountantTenantPage({ params }: { params: Promise
       />
 
       <main className="mx-auto max-w-4xl p-8">
-        <Link href="/accountant" className="text-xs font-medium text-brand-700 hover:text-brand-800">
-          ← Your companies
-        </Link>
+        <div className="flex items-center justify-between">
+          <Link href="/accountant" className="flex items-center gap-1.5 text-xs font-medium text-brand-700 hover:text-brand-800">
+            <ChevronIcon className="h-3.5 w-3.5 rotate-180" />
+            Your companies
+          </Link>
+          <span className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+            {link.canPostJournals ? "Posting access" : "View only"}
+          </span>
+        </div>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{tenant.name}</h1>
 
-        <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">Trial balance</h2>
-        <div className="mb-8 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="mb-6 mt-3 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3 text-xs text-brand-800">
+          You&apos;re viewing {tenant.name}&apos;s books as an invited accountant. This view is read-only.
+        </div>
+
+        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-4">
+          <StatTile label="Revenue (MTD)" value={revenueMtd.toLocaleString(undefined, { minimumFractionDigits: 2 })} />
+          <StatTile label="Receivables" value={totalReceivables.toLocaleString(undefined, { minimumFractionDigits: 2 })} />
+          <StatTile label="Payables" value={totalPayables.toLocaleString(undefined, { minimumFractionDigits: 2 })} />
+          <StatTile label="Stock valuation" value={Number(valuation.totalValue).toLocaleString(undefined, { minimumFractionDigits: 2 })} />
+        </div>
+
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Trial balance</h2>
+        <Card className="mb-8 overflow-hidden">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -78,10 +115,10 @@ export default async function AccountantTenantPage({ params }: { params: Promise
               </tr>
             </tbody>
           </table>
-        </div>
+        </Card>
 
         <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">Recent journal entries</h2>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <Card className="overflow-hidden">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -107,7 +144,7 @@ export default async function AccountantTenantPage({ params }: { params: Promise
               )}
             </tbody>
           </table>
-        </div>
+        </Card>
       </main>
     </InternalShell>
   );

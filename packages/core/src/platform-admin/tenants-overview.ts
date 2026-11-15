@@ -13,6 +13,7 @@ export interface TenantOverviewRow {
   branchCount: number;
   userCount: number;
   productCount: number;
+  signedUpAt: Date;
 }
 
 /** Cross-tenant — only for the super-admin panel, never exposed to a tenant session. */
@@ -29,6 +30,7 @@ export async function listTenantsWithUsage(): Promise<TenantOverviewRow[]> {
       branchCount: sql<number>`(select count(*) from ${branches} where ${branches.tenantId} = ${tenants.id})`,
       userCount: sql<number>`(select count(*) from ${users} where ${users.tenantId} = ${tenants.id})`,
       productCount: sql<number>`(select count(*) from ${products} where ${products.tenantId} = ${tenants.id})`,
+      signedUpAt: tenants.createdAt,
     })
     .from(tenants)
     .leftJoin(subscriptions, eq(subscriptions.tenantId, tenants.id))

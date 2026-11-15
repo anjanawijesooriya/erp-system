@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertex ERP — Issues</title>
+<style>
+  body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:#F6F7FB;color:#101323}
+  a{color:#4338CA;text-decoration:none}
+  a:hover{color:#352C9B}
+  .navlink{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:13.5px;font-weight:500;color:#475467}
+  .navlink:hover{background:#F2F3FC;color:#1D2130;text-decoration:none}
+  .navlink.active{background:#EEF0FD;color:#4338CA;font-weight:600}
+  .card{background:#fff;border:1px solid #E4E7EC;border-radius:14px}
+  .btn-primary{background:#4338CA;color:#fff}
+  .row:hover{background:#FAFAFD}
+  input,select,textarea{font-family:inherit}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-size:12.5px;font-weight:600;color:#344054}
+  .field input, .field select{height:42px;border-radius:9px;border:1px solid #D0D5DD;padding:0 13px;font-size:13.5px;outline:none;box-sizing:border-box}
+</style>
+</head>
+<body>
+
+<div style="display:flex;min-height:1300px;width:100%;box-sizing:border-box">
+
+  <aside style="width:252px;flex:0 0 252px;background:#fff;border-right:1px solid #E4E7EC;display:flex;flex-direction:column;padding:20px 14px;gap:22px;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:9px;padding:4px 8px">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="22" height="22" rx="6" fill="#4338CA"/>
+        <path d="M7 15.5L12 7l5 8.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span style="font-size:16.5px;font-weight:700;letter-spacing:-0.01em">Vertex ERP</span>
+    </div>
+    <nav style="display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:11px;font-weight:700;color:#98A2B3;letter-spacing:0.06em;text-transform:uppercase;padding:6px 12px 2px">Overview</span>
+        <a href="dashboard.html" class="navlink">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="9" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="3" width="7" height="5" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="14" y="12" width="7" height="9" rx="1.5" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="16" width="7" height="5" rx="1.5" stroke="currentColor" stroke-width="1.7"/></svg>
+          Dashboard
+        </a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:11px;font-weight:700;color:#98A2B3;letter-spacing:0.06em;text-transform:uppercase;padding:6px 12px 2px">Admin tools</span>
+        <a href="issues.html" class="navlink active">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 9v4M12 16.5h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/></svg>
+          Issues
+        </a>
+        <a href="opening-balances.html" class="navlink">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 5v9m0 0l-3-3m3 3l3-3M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Opening balances
+        </a>
+        <a href="reconciliation.html" class="navlink">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          Weekly reconciliation
+        </a>
+      </div>
+    </nav>
+  </aside>
+
+  <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+
+    <header style="height:64px;flex:0 0 64px;background:#fff;border-bottom:1px solid #E4E7EC;display:flex;align-items:center;justify-content:space-between;padding:0 28px;box-sizing:border-box">
+      <div style="font-size:13.5px;color:#98A2B3;display:flex;align-items:center;gap:6px">
+        <a href="dashboard.html" style="color:#98A2B3">Home</a><span>/</span><span>Admin tools</span><span>/</span><span style="color:#1D2130;font-weight:600">Issues</span>
+      </div>
+      <div style="width:34px;height:34px;border-radius:50%;background:#4338CA;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">IM</div>
+    </header>
+
+    <main style="flex:1;padding:28px;display:flex;flex-direction:column;gap:18px;box-sizing:border-box">
+
+      <div>
+        <h1 style="margin:0 0 4px;font-size:22px;font-weight:700;letter-spacing:-0.01em">Issues</h1>
+        <p style="margin:0;font-size:13.5px;color:#6B7280">Report a problem with the system, or triage what's been reported.</p>
+      </div>
+
+      <section class="card" style="padding:22px;display:flex;flex-direction:column;gap:16px">
+        <h3 style="margin:0;font-size:14.5px;font-weight:700">Report an issue</h3>
+        <div style="display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:18px">
+          <div class="field">
+            <label>Title *</label>
+            <input placeholder="Short summary of the problem" />
+          </div>
+          <div class="field">
+            <label>Branch</label>
+            <select><option>Main Branch</option><option>Kandy Warehouse</option><option>Galle Outlet</option></select>
+          </div>
+          <div class="field">
+            <label>Severity</label>
+            <select><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+          </div>
+        </div>
+        <div style="display:flex;gap:18px;align-items:end">
+          <div class="field" style="flex:1">
+            <label>Description</label>
+            <input placeholder="What happened, and what did you expect instead?" />
+          </div>
+          <button type="button" class="btn-primary" style="height:42px;padding:0 20px;border-radius:9px;border:none;display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+            Report issue
+          </button>
+        </div>
+      </section>
+
+      <section style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px">
+        <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:12.5px;color:#6B7280">Open</span>
+          <span style="font-size:22px;font-weight:700;color:#B45309">4</span>
+        </div>
+        <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:12.5px;color:#6B7280">In progress</span>
+          <span style="font-size:22px;font-weight:700;color:#1D6FD1">2</span>
+        </div>
+        <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:12.5px;color:#6B7280">Critical</span>
+          <span style="font-size:22px;font-weight:700;color:#C0362C">1</span>
+        </div>
+        <div class="card" style="padding:16px 18px;display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:12.5px;color:#6B7280">Resolved this month</span>
+          <span style="font-size:22px;font-weight:700;color:#15803D">11</span>
+        </div>
+      </section>
+
+      <section class="card" style="display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:grid;grid-template-columns:2fr 0.9fr 1fr 1fr 1fr;padding:12px 20px;font-size:11.5px;font-weight:700;color:#98A2B3;letter-spacing:0.04em;text-transform:uppercase;border-bottom:1px solid #EEF0F3;background:#FAFAFC">
+          <span>Title</span><span>Severity</span><span>Reported by</span><span>Date</span><span>Status</span>
+        </div>
+
+        <div class="row" style="display:grid;grid-template-columns:2fr 0.9fr 1fr 1fr 1fr;padding:13px 20px;font-size:13.5px;align-items:center;border-bottom:1px solid #F3F4F7">
+          <div>
+            <div style="font-weight:600">POS freezes when scanning barcode twice fast</div>
+            <div style="font-size:12px;color:#98A2B3">Happens on the Main Branch POS terminal only</div>
+          </div>
+          <span style="font-weight:600;color:#C0362C">Critical</span><span style="color:#667085">Oshan Lahiru</span><span style="color:#667085">Jul 15, 2026</span>
+          <span style="font-size:12px;font-weight:600;color:#1D6FD1;background:#E8F2FE;border-radius:999px;padding:3px 10px;width:fit-content">In progress</span>
+        </div>
+        <div class="row" style="display:grid;grid-template-columns:2fr 0.9fr 1fr 1fr 1fr;padding:13px 20px;font-size:13.5px;align-items:center;border-bottom:1px solid #F3F4F7">
+          <div>
+            <div style="font-weight:600">Invoice PDF shows wrong branch address</div>
+          </div>
+          <span style="font-weight:600;color:#B45309">Medium</span><span style="color:#667085">Malinsa Perera</span><span style="color:#667085">Jul 12, 2026</span>
+          <span style="font-size:12px;font-weight:600;color:#B45309;background:#FFF4E5;border-radius:999px;padding:3px 10px;width:fit-content">Open</span>
+        </div>
+        <div class="row" style="display:grid;grid-template-columns:2fr 0.9fr 1fr 1fr 1fr;padding:13px 20px;font-size:13.5px;align-items:center">
+          <div>
+            <div style="font-weight:600">Stock count export missing SIH column</div>
+          </div>
+          <span style="font-weight:600;color:#98A2B3">Low</span><span style="color:#667085">Imesha Madhushani</span><span style="color:#667085">Jul 9, 2026</span>
+          <span style="font-size:12px;font-weight:600;color:#15803D;background:#EFFBEF;border-radius:999px;padding:3px 10px;width:fit-content">Resolved</span>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+</body>
+</html>

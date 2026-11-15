@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertex ERP — Reports</title>
+<style>
+  body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:#F6F7FB;color:#101323}
+  a{color:#4338CA;text-decoration:none}
+  a:hover{color:#352C9B}
+  .card{background:#fff;border:1px solid #E4E7EC;border-radius:14px}
+  .btn-primary{background:#4338CA;color:#fff}
+  .row:hover{background:#FAFAFD}
+  input,select{font-family:inherit}
+</style>
+</head>
+<body>
+
+<div style="min-height:1500px;width:100%;box-sizing:border-box;background:#F6F7FB">
+
+  <header style="height:64px;background:#fff;border-bottom:1px solid #E4E7EC;display:flex;align-items:center;justify-content:space-between;padding:0 28px;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:16px">
+      <a href="dashboard.html" aria-label="Back" style="width:34px;height:34px;border-radius:9px;border:1px solid #E4E7EC;display:flex;align-items:center;justify-content:center;color:#475467">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <div style="font-size:13.5px;color:#98A2B3;display:flex;align-items:center;gap:6px">
+        <span style="color:#1D2130;font-weight:600">Reports</span>
+      </div>
+    </div>
+    <div style="width:34px;height:34px;border-radius:50%;background:#4338CA;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">IM</div>
+  </header>
+
+  <main style="max-width:1280px;margin:0 auto;padding:32px 24px 64px;display:flex;flex-direction:column;gap:22px;box-sizing:border-box">
+
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1 style="margin:0 0 4px;font-size:22px;font-weight:700;letter-spacing:-0.01em">Business reports</h1>
+        <p style="margin:0;font-size:13.5px;color:#6B7280">Sales performance, margins and stock health over any date range.</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <input type="date" value="2026-06-17" style="height:38px;border-radius:8px;border:1px solid #D0D5DD;padding:0 10px;font-size:13px" />
+        <span style="color:#98A2B3;font-size:13px">to</span>
+        <input type="date" value="2026-07-17" style="height:38px;border-radius:8px;border:1px solid #D0D5DD;padding:0 10px;font-size:13px" />
+        <button type="button" style="height:38px;padding:0 16px;border-radius:8px;border:1px solid #D0D5DD;background:#fff;font-size:13px;font-weight:600;color:#344054;cursor:pointer;font-family:inherit">Apply</button>
+      </div>
+    </div>
+
+    <section style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:stretch">
+
+      <div class="card" style="padding:22px;display:flex;flex-direction:column;gap:18px">
+        <div>
+          <h3 style="margin:0 0 2px;font-size:15px;font-weight:700">Sales by day</h3>
+          <span style="font-size:12px;color:#98A2B3">Last 30 days</span>
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:8px;height:150px">
+          <div style="flex:1;background:#EEF0FD;border-radius:5px 5px 0 0;height:40%"></div>
+          <div style="flex:1;background:#EEF0FD;border-radius:5px 5px 0 0;height:55%"></div>
+          <div style="flex:1;background:#4338CA;border-radius:5px 5px 0 0;height:70%"></div>
+          <div style="flex:1;background:#EEF0FD;border-radius:5px 5px 0 0;height:35%"></div>
+          <div style="flex:1;background:#EEF0FD;border-radius:5px 5px 0 0;height:60%"></div>
+          <div style="flex:1;background:#EEF0FD;border-radius:5px 5px 0 0;height:48%"></div>
+          <div style="flex:1;background:#4338CA;border-radius:5px 5px 0 0;height:85%"></div>
+          <div style="flex:1;background:#EEF0FD;border-radius:5px 5px 0 0;height:52%"></div>
+          <div style="flex:1;background:#EEF0FD;border-radius:5px 5px 0 0;height:66%"></div>
+          <div style="flex:1;background:#4338CA;border-radius:5px 5px 0 0;height:90%"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#98A2B3">
+          <span>Jun 18</span><span>Jun 25</span><span>Jul 2</span><span>Jul 9</span><span>Jul 17</span>
+        </div>
+      </div>
+
+      <div class="card" style="padding:22px;display:flex;flex-direction:column;gap:14px">
+        <h3 style="margin:0;font-size:15px;font-weight:700">Top customers</h3>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:13px">Imesha Madhushani</span><span style="font-size:13px;font-weight:600">LKR 255,450</span>
+          </div>
+          <div style="height:6px;border-radius:3px;background:#EEF0FD"><div style="height:6px;border-radius:3px;background:#4338CA;width:85%"></div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:13px">Mrs Malinsa Perera</span><span style="font-size:13px;font-weight:600">LKR 166,250</span>
+          </div>
+          <div style="height:6px;border-radius:3px;background:#EEF0FD"><div style="height:6px;border-radius:3px;background:#4338CA;width:55%"></div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:13px">Malinsa Liyanage</span><span style="font-size:13px;font-weight:600">LKR 48,200</span>
+          </div>
+          <div style="height:6px;border-radius:3px;background:#EEF0FD"><div style="height:6px;border-radius:3px;background:#4338CA;width:18%"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:6px">
+        <span style="font-size:12.5px;color:#6B7280">Total revenue</span>
+        <span style="font-size:21px;font-weight:700">LKR 421,850</span>
+      </div>
+      <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:6px">
+        <span style="font-size:12.5px;color:#6B7280">Gross margin</span>
+        <span style="font-size:21px;font-weight:700;color:#15803D">31.4%</span>
+      </div>
+      <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:6px">
+        <span style="font-size:12.5px;color:#6B7280">Stock valuation</span>
+        <span style="font-size:21px;font-weight:700">LKR 12.68M</span>
+      </div>
+    </section>
+
+    <section class="card" style="display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #E4E7EC">
+        <h3 style="margin:0;font-size:14.5px;font-weight:700">Top products by revenue</h3>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;padding:12px 20px;font-size:11.5px;font-weight:700;color:#98A2B3;letter-spacing:0.04em;text-transform:uppercase;border-bottom:1px solid #EEF0F3;background:#FAFAFC">
+        <span>Product</span><span>Units sold</span><span>Revenue</span><span>Margin</span>
+      </div>
+      <div class="row" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;padding:13px 20px;font-size:13.5px;align-items:center;border-bottom:1px solid #F3F4F7">
+        <span style="font-weight:600">Asus Gaming Laptop</span><span>5</span><span style="font-weight:600">750,000.00</span><span style="color:#15803D;font-weight:600">20.0%</span>
+      </div>
+      <div class="row" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;padding:13px 20px;font-size:13.5px;align-items:center;border-bottom:1px solid #F3F4F7">
+        <span style="font-weight:600">Samsung Galaxy M55</span><span>2</span><span style="font-weight:600">200,000.00</span><span style="color:#15803D;font-weight:600">10.0%</span>
+      </div>
+      <div class="row" style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;padding:13px 20px;font-size:13.5px;align-items:center">
+        <span style="font-weight:600">Hikvision CCTV camera</span><span>38</span><span style="font-weight:600">45,600.00</span><span style="color:#15803D;font-weight:600">16.7%</span>
+      </div>
+    </section>
+
+    <section class="card" style="display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #E4E7EC">
+        <h3 style="margin:0;font-size:14.5px;font-weight:700">Dead stock (no sales in 90+ days)</h3>
+        <span style="font-size:12px;font-weight:600;color:#B45309;background:#FFF4E5;border-radius:999px;padding:3px 10px">3 items</span>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr;padding:12px 20px;font-size:11.5px;font-weight:700;color:#98A2B3;letter-spacing:0.04em;text-transform:uppercase;border-bottom:1px solid #EEF0F3;background:#FAFAFC">
+        <span>Product</span><span>Stock on hand</span><span>Tied-up value</span>
+      </div>
+      <div class="row" style="display:grid;grid-template-columns:2fr 1fr 1fr;padding:13px 20px;font-size:13.5px;align-items:center">
+        <span style="font-weight:600">Monthly stranded package</span><span>12</span><span style="font-weight:600">19,200.00</span>
+      </div>
+    </section>
+
+  </main>
+</div>
+</body>
+</html>

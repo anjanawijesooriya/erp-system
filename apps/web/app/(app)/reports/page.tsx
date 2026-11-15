@@ -6,7 +6,11 @@ import {
   getTopCustomers,
   getTopProducts,
 } from "@erp/core/reports";
+import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
+import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
+import { ChartIcon, AlertTriangleIcon } from "@/components/icons";
+import { SalesTrendChart } from "@/components/charts";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -35,173 +39,109 @@ export default async function ReportsPage({
     getDeadStock(tenantId, Number(deadStockDays)),
   ]);
 
-  const totalSales = salesByDay.reduce((sum, r) => sum + Number(r.totalSales), 0);
+  const marginByVariant = new Map(margin.map((m) => [m.productVariantId, m]));
+  const totalRevenue = margin.reduce((sum, m) => sum + Number(m.revenue), 0);
+  const totalCogs = margin.reduce((sum, m) => sum + Number(m.cogs), 0);
+  const grossMarginPct = totalRevenue > 0 ? ((totalRevenue - totalCogs) / totalRevenue) * 100 : 0;
+  const maxCustomerRevenue = Math.max(1, ...topCustomers.map((c) => Number(c.totalRevenue)));
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
-      <h1 className="mb-4 text-2xl font-semibold tracking-tight text-slate-900">Reports</h1>
-
-      <form className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">From</label>
-          <input name="from" type="date" defaultValue={from} className="rounded-md border border-slate-300 px-3 py-2" />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">To</label>
-          <input name="to" type="date" defaultValue={to} className="rounded-md border border-slate-300 px-3 py-2" />
-        </div>
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-slate-700">Dead stock: days since last sale</label>
-          <input
-            name="deadStockDays"
-            type="number"
-            min="1"
-            defaultValue={deadStockDays}
-            className="w-28 rounded-md border border-slate-300 px-3 py-2"
-          />
-        </div>
-        <button type="submit" className="rounded-md border border-slate-300 px-3 py-2">
-          Update
-        </button>
-      </form>
-
-      <section className="mb-8">
-        <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">
-          Sales by day ({from} – {to}) · Total: {totalSales.toFixed(2)}
-        </h2>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-2.5">Date</th>
-                <th className="px-4 py-2.5 text-right">Invoices</th>
-                <th className="px-4 py-2.5 text-right">Sales</th>
-              </tr>
-            </thead>
-            <tbody>
-              {salesByDay.map((r) => (
-                <tr key={r.day} className="border-t border-slate-100">
-                  <td className="px-4 py-2.5">{r.day}</td>
-                  <td className="px-4 py-2.5 text-right">{r.invoiceCount}</td>
-                  <td className="px-4 py-2.5 text-right">{r.totalSales}</td>
-                </tr>
-              ))}
-              {salesByDay.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="px-4 py-8 text-center text-slate-400">
-                    No sales in this range.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <div className="mb-8 grid grid-cols-2 gap-6">
-        <section>
-          <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">Top products</h2>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-3 py-2">Product</th>
-                  <th className="px-3 py-2 text-right">Qty</th>
-                  <th className="px-3 py-2 text-right">Revenue</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topProducts.map((r) => (
-                  <tr key={r.productVariantId} className="border-t border-slate-100">
-                    <td className="px-3 py-2">{r.productName}</td>
-                    <td className="px-3 py-2 text-right">{r.qtySold}</td>
-                    <td className="px-3 py-2 text-right">{r.totalRevenue}</td>
-                  </tr>
-                ))}
-                {topProducts.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="px-3 py-6 text-center text-slate-400">
-                      No data.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section>
-          <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">Top customers</h2>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-3 py-2">Customer</th>
-                  <th className="px-3 py-2 text-right">Invoices</th>
-                  <th className="px-3 py-2 text-right">Revenue</th>
-                </tr>
-              </thead>
-              <tbody>
-                {topCustomers.map((r) => (
-                  <tr key={r.customerId} className="border-t border-slate-100">
-                    <td className="px-3 py-2">{r.customerName}</td>
-                    <td className="px-3 py-2 text-right">{r.invoiceCount}</td>
-                    <td className="px-3 py-2 text-right">{r.totalRevenue}</td>
-                  </tr>
-                ))}
-                {topCustomers.length === 0 && (
-                  <tr>
-                    <td colSpan={3} className="px-3 py-6 text-center text-slate-400">
-                      No data.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+    <main className="mx-auto max-w-6xl p-8">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <PageHeader
+          title="Business reports"
+          description="Sales performance, margins and stock health over any date range."
+          icon={<ChartIcon className="h-5 w-5" />}
+        />
+        <form className="flex items-center gap-2.5 text-sm">
+          <input name="from" type="date" defaultValue={from} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <span className="text-slate-400">to</span>
+          <input name="to" type="date" defaultValue={to} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <button type="submit" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            Apply
+          </button>
+        </form>
       </div>
 
-      <section className="mb-8">
-        <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">Margin by product</h2>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <section className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <Card className="p-5">
+          <h3 className="text-[15px] font-bold text-slate-900">Sales by day</h3>
+          <p className="mb-2 text-xs text-slate-400">{from} – {to}</p>
+          {salesByDay.length === 0 ? (
+            <p className="py-10 text-center text-sm text-slate-400">No sales in this range.</p>
+          ) : (
+            <SalesTrendChart data={salesByDay.map((r) => ({ day: r.day, totalSales: Number(r.totalSales) }))} />
+          )}
+        </Card>
+
+        <Card className="flex flex-col gap-3 p-5">
+          <h3 className="text-[15px] font-bold text-slate-900">Top customers</h3>
+          {topCustomers.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-400">No data.</p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {topCustomers.slice(0, 5).map((c) => (
+                <div key={c.customerId} className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-slate-700">{c.customerName}</span>
+                    <span className="font-semibold text-slate-900">{Number(c.totalRevenue).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-brand-50">
+                    <div className="h-1.5 rounded-full bg-brand-700" style={{ width: `${(Number(c.totalRevenue) / maxCustomerRevenue) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </section>
+
+      <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatTile label="Total revenue" value={totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })} />
+        <StatTile label="Gross margin" value={`${grossMarginPct.toFixed(1)}%`} tone="accent" />
+        <StatTile label="Stock valuation" value={Number(valuation.totalValue).toLocaleString(undefined, { maximumFractionDigits: 0 })} />
+      </section>
+
+      <Card className="mb-6 overflow-hidden">
+        <div className="border-b border-slate-100 px-5 py-4">
+          <h3 className="text-sm font-semibold text-slate-900">Top products by revenue</h3>
+        </div>
+        {topProducts.length === 0 ? (
+          <EmptyState icon={<ChartIcon className="h-5 w-5" />} title="No data." description="No sales in this range." />
+        ) : (
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-2.5">Product</th>
+                <th className="px-4 py-2.5 text-right">Units sold</th>
                 <th className="px-4 py-2.5 text-right">Revenue</th>
-                <th className="px-4 py-2.5 text-right">COGS</th>
                 <th className="px-4 py-2.5 text-right">Margin</th>
-                <th className="px-4 py-2.5 text-right">Margin %</th>
               </tr>
             </thead>
             <tbody>
-              {margin.map((r) => (
-                <tr key={r.productVariantId} className="border-t border-slate-100">
-                  <td className="px-4 py-2.5">{r.productName}</td>
-                  <td className="px-4 py-2.5 text-right">{r.revenue}</td>
-                  <td className="px-4 py-2.5 text-right">{r.cogs}</td>
-                  <td className="px-4 py-2.5 text-right">{r.margin}</td>
-                  <td className="px-4 py-2.5 text-right">{r.marginPct}%</td>
-                </tr>
-              ))}
-              {margin.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
-                    No data.
-                  </td>
-                </tr>
-              )}
+              {topProducts.map((r) => {
+                const m = marginByVariant.get(r.productVariantId);
+                return (
+                  <tr key={r.productVariantId} className="border-t border-slate-100">
+                    <td className="px-4 py-2.5 font-medium text-slate-900">{r.productName}</td>
+                    <td className="px-4 py-2.5 text-right text-slate-600">{r.qtySold}</td>
+                    <td className="px-4 py-2.5 text-right font-medium text-slate-900">{Number(r.totalRevenue).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                    <td className="px-4 py-2.5 text-right font-medium text-success-700">{m ? `${Number(m.marginPct).toFixed(1)}%` : "—"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-        </div>
-      </section>
+        )}
+      </Card>
 
-      <section className="mb-8">
-        <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">
-          Stock valuation · Total: {valuation.totalValue}
-        </h2>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <Card className="mb-6 overflow-hidden">
+        <div className="border-b border-slate-100 px-5 py-4">
+          <h3 className="text-sm font-semibold text-slate-900">Stock valuation</h3>
+        </div>
+        {valuation.rows.length === 0 ? (
+          <EmptyState icon={<ChartIcon className="h-5 w-5" />} title="No stock on hand." description="Nothing valued yet." />
+        ) : (
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -214,58 +154,45 @@ export default async function ReportsPage({
             <tbody>
               {valuation.rows.map((r) => (
                 <tr key={`${r.warehouseId}-${r.productVariantId}`} className="border-t border-slate-100">
-                  <td className="px-4 py-2.5">{r.warehouseName}</td>
-                  <td className="px-4 py-2.5">{r.productName}</td>
-                  <td className="px-4 py-2.5 text-right">{r.quantity}</td>
-                  <td className="px-4 py-2.5 text-right">{Number(r.value).toFixed(2)}</td>
+                  <td className="px-4 py-2.5 text-slate-600">{r.warehouseName}</td>
+                  <td className="px-4 py-2.5 text-slate-900">{r.productName}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-600">{r.quantity}</td>
+                  <td className="px-4 py-2.5 text-right font-medium text-slate-900">{Number(r.value).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                 </tr>
               ))}
-              {valuation.rows.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
-                    No stock on hand.
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
-        </div>
-      </section>
+        )}
+      </Card>
 
-      <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">
-          Dead stock (no sale in {deadStockDays} days)
-        </h2>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <h3 className="text-sm font-semibold text-slate-900">Dead stock (no sales in {deadStockDays}+ days)</h3>
+          <Badge tone="amber">{deadStock.length} item{deadStock.length === 1 ? "" : "s"}</Badge>
+        </div>
+        {deadStock.length === 0 ? (
+          <EmptyState icon={<AlertTriangleIcon className="h-5 w-5" />} title="No dead stock." description="Everything has sold within the window." />
+        ) : (
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-2.5">Warehouse</th>
                 <th className="px-4 py-2.5">Product</th>
-                <th className="px-4 py-2.5 text-right">Qty</th>
-                <th className="px-4 py-2.5 text-right">Value</th>
+                <th className="px-4 py-2.5 text-right">Stock on hand</th>
+                <th className="px-4 py-2.5 text-right">Tied-up value</th>
               </tr>
             </thead>
             <tbody>
               {deadStock.map((r) => (
                 <tr key={`${r.warehouseId}-${r.productVariantId}`} className="border-t border-slate-100">
-                  <td className="px-4 py-2.5">{r.warehouseName}</td>
-                  <td className="px-4 py-2.5">{r.productName}</td>
-                  <td className="px-4 py-2.5 text-right">{r.quantity}</td>
-                  <td className="px-4 py-2.5 text-right">{Number(r.value).toFixed(2)}</td>
+                  <td className="px-4 py-2.5 font-medium text-slate-900">{r.productName}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-600">{r.quantity}</td>
+                  <td className="px-4 py-2.5 text-right font-medium text-slate-900">{Number(r.value).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                 </tr>
               ))}
-              {deadStock.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
-                    No dead stock.
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
-        </div>
-      </section>
+        )}
+      </Card>
     </main>
   );
 }

@@ -1,7 +1,10 @@
 import { getReconciliationComparison } from "@erp/core/pilot";
 import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PageHeader, Card, EmptyState } from "@erp/ui/card";
+import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
+import { ClipboardIcon } from "@/components/icons";
 import { ReconciliationEntryForm } from "./reconciliation-form";
 
 const METRIC_LABELS: Record<string, string> = {
@@ -19,13 +22,12 @@ export default async function ReconciliationPage() {
   ]);
 
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <h1 className="mb-1 text-2xl font-semibold tracking-tight text-slate-900">Weekly reconciliation</h1>
-      <p className="mb-6 text-sm text-slate-500">
-        Enter the shop&apos;s manually-kept figure for a day; the system figure is computed live
-        from the ledger so it&apos;s always current. Large variances are usually a missed or
-        duplicated entry — check the day&apos;s documents first.
-      </p>
+    <main className="mx-auto max-w-5xl p-8">
+      <PageHeader
+        title="Weekly reconciliation"
+        description="Enter the shop's manually-kept figure for a day; the system figure is computed live from the ledger so it's always current. Large variances are usually a missed or duplicated entry — check the day's documents first."
+        icon={<ClipboardIcon className="h-5 w-5" />}
+      />
 
       {canManage && (
         <div className="mb-6">
@@ -33,45 +35,46 @@ export default async function ReconciliationPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-4 py-2.5">Date</th>
-              <th className="px-4 py-2.5">Metric</th>
-              <th className="px-4 py-2.5 text-right">System</th>
-              <th className="px-4 py-2.5 text-right">Manual</th>
-              <th className="px-4 py-2.5 text-right">Variance</th>
-              <th className="px-4 py-2.5">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className="border-t border-slate-100">
-                <td className="px-4 py-2.5">{r.entryDate}</td>
-                <td className="px-4 py-2.5">{METRIC_LABELS[r.metric]}</td>
-                <td className="px-4 py-2.5 text-right">{r.systemValue}</td>
-                <td className="px-4 py-2.5 text-right">{r.manualValue}</td>
-                <td
-                  className={`px-4 py-2 text-right font-medium ${
-                    Math.abs(Number(r.variance)) > 0.01 ? "text-amber-600" : "text-green-700"
-                  }`}
-                >
-                  {r.variance}
-                </td>
-                <td className="px-4 py-2.5">{r.note ?? "—"}</td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
+      {rows.length === 0 ? (
+        <Card>
+          <EmptyState icon={<ClipboardIcon className="h-5 w-5" />} title="No reconciliation entries yet." description="Record a figure above to compare against the ledger." />
+        </Card>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="border-b border-slate-100 px-5 py-4">
+            <h3 className="text-sm font-semibold text-slate-900">Comparison history</h3>
+          </div>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
-                  No reconciliation entries yet.
-                </td>
+                <th className="px-4 py-2.5">Date</th>
+                <th className="px-4 py-2.5">Metric</th>
+                <th className="px-4 py-2.5 text-right">System</th>
+                <th className="px-4 py-2.5 text-right">Manual</th>
+                <th className="px-4 py-2.5 text-right">Variance</th>
+                <th className="px-4 py-2.5">Note</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => {
+                const matches = Math.abs(Number(r.variance)) <= 0.01;
+                return (
+                  <tr key={i} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
+                    <td className="px-4 py-2.5 text-slate-600">{r.entryDate}</td>
+                    <td className="px-4 py-2.5 text-slate-900">{METRIC_LABELS[r.metric]}</td>
+                    <td className="px-4 py-2.5 text-right text-slate-600">{Number(r.systemValue).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                    <td className="px-4 py-2.5 text-right text-slate-600">{Number(r.manualValue).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <Badge tone={matches ? "accent" : "amber"}>{Number(r.variance).toLocaleString(undefined, { minimumFractionDigits: 2 })}</Badge>
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-500">{r.note ?? "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Card>
+      )}
     </main>
   );
 }
