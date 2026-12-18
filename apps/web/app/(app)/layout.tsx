@@ -4,6 +4,7 @@ import { tenants } from "@erp/db/schema";
 import { requireSession } from "@/lib/session";
 import { Sidebar } from "@/components/sidebar";
 import { Topbar } from "@/components/topbar";
+import { MobileNavProvider } from "@/components/mobile-nav";
 
 /**
  * Shared chrome for every authenticated, tenant-scoped page — sidebar +
@@ -17,12 +18,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) });
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 print:block print:h-auto print:overflow-visible print:bg-white">
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col print:block">
-        <Topbar tenantName={tenant?.name ?? "Unknown shop"} email={email} />
-        <div className="flex-1 overflow-y-auto print:overflow-visible">{children}</div>
+    <MobileNavProvider>
+      <div className="flex h-screen overflow-hidden bg-slate-50 print:block print:h-auto print:overflow-visible print:bg-white">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col print:block">
+          <Topbar tenantName={tenant?.name ?? "Unknown shop"} email={email} />
+          <div className="flex-1 overflow-y-auto print:overflow-visible">{children}</div>
+        </div>
       </div>
-    </div>
+    </MobileNavProvider>
   );
 }

@@ -1,5 +1,6 @@
 /** Shared Tailwind preset — extend this from each app's tailwind.config. */
 module.exports = {
+  darkMode: "class",
   theme: {
     extend: {
       colors: {

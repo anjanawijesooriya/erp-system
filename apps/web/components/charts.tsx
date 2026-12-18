@@ -24,6 +24,11 @@ function formatMoney(value: number) {
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+function formatAxisTick(value: number) {
+  if (Math.abs(value) >= 1000) return `${(value / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })}k`;
+  return value.toLocaleString();
+}
+
 export function SalesTrendChart({ data }: { data: { day: string; totalSales: number }[] }) {
   const formatted = data.map((d) => ({ ...d, label: d.day.slice(5) }));
   return (
@@ -31,7 +36,7 @@ export function SalesTrendChart({ data }: { data: { day: string; totalSales: num
       <BarChart data={formatted} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
         <XAxis dataKey="label" tick={AXIS_STYLE} axisLine={false} tickLine={false} />
-        <YAxis tick={AXIS_STYLE} axisLine={false} tickLine={false} width={40} />
+        <YAxis tick={AXIS_STYLE} axisLine={false} tickLine={false} width={48} tickFormatter={formatAxisTick} />
         <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatMoney(Number(v))} />
         <Bar dataKey="totalSales" name="Sales" fill="#6366f1" radius={[6, 6, 0, 0]} maxBarSize={28} />
       </BarChart>
@@ -46,7 +51,7 @@ export function RevenueExpenseChart({ data }: { data: { month: string; revenue: 
       <LineChart data={formatted} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
         <XAxis dataKey="label" tick={AXIS_STYLE} axisLine={false} tickLine={false} />
-        <YAxis tick={AXIS_STYLE} axisLine={false} tickLine={false} width={40} />
+        <YAxis tick={AXIS_STYLE} axisLine={false} tickLine={false} width={48} tickFormatter={formatAxisTick} />
         <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatMoney(Number(v))} />
         <Line type="monotone" dataKey="revenue" name="Revenue" stroke="#10b981" strokeWidth={2.5} dot={false} />
         <Line type="monotone" dataKey="expenses" name="Expenses" stroke="#f43f5e" strokeWidth={2.5} dot={false} />

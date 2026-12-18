@@ -169,6 +169,13 @@
       "when": 1793949120000,
       "tag": "0023_enable_rls_document_branding",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797606146165,
+      "tag": "0024_magical_norman_osborn",
+      "breakpoints": true
     }
   ]
 }

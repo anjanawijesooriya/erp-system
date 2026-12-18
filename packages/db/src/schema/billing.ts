@@ -11,6 +11,18 @@ import { tenants } from "./tenants";
  */
 export const planTierEnum = pgEnum("plan_tier", ["pos", "business", "erp"]);
 
+/**
+ * "monthly" renews every period — `currentPeriodEnd` is the paid-through
+ * date, and once it's passed the tenant's effective plan tier drops back to
+ * "pos" until renewed (see getEffectiveStatus/getPlanTier in
+ * packages/core/src/plans). "lifetime" is a one-time purchase that never
+ * expires the plan itself; `currentPeriodEnd` instead tracks the paid-through
+ * date for the *maintenance* fee, which only starts after a year of free
+ * support (see getEffectiveStatus) — missing it never revokes access, it's
+ * just a reminder.
+ */
+export const billingCycleEnum = pgEnum("billing_cycle", ["monthly", "lifetime"]);
+
 export const subscriptions = pgTable("subscriptions", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id")
@@ -19,6 +31,7 @@ export const subscriptions = pgTable("subscriptions", {
     .unique(),
   plan: planTierEnum("plan").notNull().default("pos"),
   status: text("status").notNull().default("trialing"), // trialing | active | past_due | canceled
+  billingCycle: billingCycleEnum("billing_cycle").notNull().default("monthly"),
   payhereRecurringToken: text("payhere_recurring_token"),
   amount: numeric("amount", { precision: 12, scale: 2 }),
   currency: text("currency").notNull().default("LKR"),

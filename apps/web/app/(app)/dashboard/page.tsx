@@ -9,6 +9,7 @@ import { listReceivablesAging, listSalesInvoices } from "@erp/core/sales";
 import { Card } from "@erp/ui/card";
 import { Badge, toneForStatus } from "@erp/ui/badge";
 import { RevenueExpenseChart, SalesTrendChart } from "@/components/charts";
+import { BillingBanner } from "@/components/billing-banner";
 import { ReceiptIcon, UsersIcon, CreditCardIcon, TruckIcon, PackageIcon, WalletIcon } from "@/components/icons";
 
 const QUICK_LINKS = [
@@ -90,6 +91,8 @@ export default async function DashboardPage() {
 
   return (
     <main className="mx-auto max-w-6xl p-8">
+      <BillingBanner />
+
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[23px] font-semibold tracking-tight text-slate-900">

@@ -4,11 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FOOTER_LINKS, NAV_GROUPS, PINNED_LINKS, type NavGroup } from "./app-nav";
+import { useMobileNav } from "./mobile-nav";
 import {
   BuildingIcon,
   CartIcon,
   ChartIcon,
   ChevronIcon,
+  CloseIcon,
   CogIcon,
   HomeIcon,
   MenuIcon,
@@ -61,6 +63,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const { open, setOpen } = useMobileNav();
 
   useEffect(() => {
     try {
@@ -70,6 +73,15 @@ export function Sidebar() {
     }
     setHydrated(true);
   }, []);
+
+  // Close the mobile drawer whenever the route changes (e.g. tapping a link).
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname, setOpen]);
+
+  // The icon-only "collapsed" rail is a desktop-only preference. While the
+  // mobile drawer is open, always render full labels regardless of it.
+  const effectiveCollapsed = collapsed && !open;
 
   function toggleCollapsed() {
     setCollapsed((prev) => {
@@ -84,17 +96,34 @@ export function Sidebar() {
   }
 
   return (
-    <aside
-      className={`flex h-screen shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-200 print:hidden ${
-        collapsed ? "w-[68px]" : "w-64"
-      } ${hydrated ? "" : "invisible"}`}
-    >
-      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-200 px-5">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-sm font-bold text-white">
-          N
+    <>
+      {/* Backdrop — mobile only, shown while the drawer is open. */}
+      {open && (
+        <div
+          className="fixed inset-0 z-30 bg-slate-900/40 md:hidden"
+          onClick={() => setOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white transition-transform duration-200 print:hidden md:static md:z-auto md:w-64 md:translate-x-0 md:transition-[width] ${
+          open ? "translate-x-0" : "-translate-x-full"
+        } ${collapsed ? "md:w-[68px]" : "md:w-64"} ${hydrated ? "" : "invisible"}`}
+      >
+        <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-200 px-5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-sm font-bold text-white">
+            N
+          </div>
+          {!effectiveCollapsed && <span className="text-base font-semibold tracking-tight text-slate-900">Nexora ERP</span>}
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            aria-label="Close navigation menu"
+            className="ml-auto flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-50 hover:text-slate-700 md:hidden"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
         </div>
-        {!collapsed && <span className="text-base font-semibold tracking-tight text-slate-900">Nexora ERP</span>}
-      </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-4">
         <ul className="space-y-0.5">
@@ -105,13 +134,13 @@ export function Sidebar() {
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  title={collapsed ? link.label : undefined}
+                  title={effectiveCollapsed ? link.label : undefined}
                   className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                    collapsed ? "justify-center" : ""
+                    effectiveCollapsed ? "justify-center" : ""
                   } ${active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && link.label}
+                  {!effectiveCollapsed && link.label}
                 </Link>
               </li>
             );
@@ -126,7 +155,7 @@ export function Sidebar() {
             const GroupIcon = GROUP_ICONS[group.label] ?? HomeIcon;
             const groupActive = group.links.some((l) => isActive(pathname, l.href));
 
-            if (collapsed) {
+            if (effectiveCollapsed) {
               return (
                 <div key={group.label} className="group relative">
                   <Link
@@ -185,13 +214,13 @@ export function Sidebar() {
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  title={collapsed ? link.label : undefined}
+                  title={effectiveCollapsed ? link.label : undefined}
                   className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                    collapsed ? "justify-center" : ""
+                    effectiveCollapsed ? "justify-center" : ""
                   } ${active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && link.label}
+                  {!effectiveCollapsed && link.label}
                 </Link>
               </li>
             );
@@ -203,11 +232,12 @@ export function Sidebar() {
         type="button"
         onClick={toggleCollapsed}
         title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        className="flex h-11 shrink-0 items-center justify-center gap-2 border-t border-slate-200 text-slate-400 transition-colors hover:bg-slate-50 hover:text-slate-700"
+        className="hidden h-11 shrink-0 items-center justify-center gap-2 border-t border-slate-200 text-slate-400 transition-colors hover:bg-slate-50 hover:text-slate-700 md:flex"
       >
         <MenuIcon className="h-4 w-4" />
         {!collapsed && <span className="text-xs font-medium">Collapse</span>}
       </button>
     </aside>
+    </>
   );
 }

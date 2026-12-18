@@ -5,9 +5,9 @@ import { Card, EmptyState, StatTile } from "@erp/ui/card";
 import { Badge, type BadgeTone } from "@erp/ui/badge";
 import { Pagination } from "@erp/ui/pagination";
 import { BuildingIcon, SearchIcon, AlertTriangleIcon } from "@/components/icons";
-import { PlanSelect } from "./plan-select";
 import { ViewButton } from "./view-button";
 import { AdminIssueStatusSelect } from "./issue-status-select";
+import { BillingEditor } from "./billing-editor";
 
 interface TenantRow {
   id: string;
@@ -15,6 +15,11 @@ interface TenantRow {
   slug: string;
   plan: string | null;
   subscriptionStatus: string | null;
+  effectiveStatus: string;
+  billingCycle: string | null;
+  amount: string | null;
+  currency: string | null;
+  currentPeriodEnd: string | null;
   branchCount: number;
   userCount: number;
   productCount: number;
@@ -43,6 +48,19 @@ const STATUS_TONE: Record<string, BadgeTone> = {
   trialing: "amber",
   past_due: "rose",
   canceled: "slate",
+  expired: "rose",
+  maintenance_due: "amber",
+  maintenance_overdue: "rose",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  active: "Active",
+  trialing: "Trialing",
+  past_due: "Past due",
+  canceled: "Canceled",
+  expired: "Expired",
+  maintenance_due: "Maintenance due",
+  maintenance_overdue: "Maintenance overdue",
 };
 
 const TENANT_PAGE_SIZE = 10;
@@ -53,14 +71,17 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
 
-  const activeCount = tenants.filter((t) => t.subscriptionStatus === "active").length;
-  const trialingCount = tenants.filter((t) => t.subscriptionStatus === "trialing").length;
+  const activeCount = tenants.filter((t) => t.effectiveStatus === "active").length;
+  const trialingCount = tenants.filter((t) => t.effectiveStatus === "trialing").length;
+  const needsAttentionCount = tenants.filter((t) =>
+    ["expired", "past_due", "maintenance_due", "maintenance_overdue"].includes(t.effectiveStatus),
+  ).length;
   const openIssueCount = issues.filter((i) => i.status === "open" || i.status === "in_progress").length;
 
   const filtered = useMemo(() => {
     return tenants.filter((t) => {
       if (planFilter && t.plan !== planFilter) return false;
-      if (statusFilter && t.subscriptionStatus !== statusFilter) return false;
+      if (statusFilter && t.effectiveStatus !== statusFilter) return false;
       if (search) {
         const q = search.toLowerCase();
         if (!t.name.toLowerCase().includes(q) && !t.slug.toLowerCase().includes(q)) return false;
@@ -83,10 +104,11 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Tenants</h1>
       <p className="mt-1 text-sm text-slate-500">Every shop running on Nexora ERP, and their plan/usage.</p>
 
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
         <StatTile label="Total tenants" value={String(tenants.length)} />
         <StatTile label="Active" value={String(activeCount)} />
         <StatTile label="Trialing" value={String(trialingCount)} />
+        <StatTile label="Needs attention" value={String(needsAttentionCount)} />
         <StatTile label="Open pilot issues" value={String(openIssueCount)} />
       </div>
 
@@ -119,6 +141,9 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
           <option value="active">Active</option>
           <option value="trialing">Trialing</option>
           <option value="past_due">Past due</option>
+          <option value="expired">Expired</option>
+          <option value="maintenance_due">Maintenance due</option>
+          <option value="maintenance_overdue">Maintenance overdue</option>
           <option value="canceled">Canceled</option>
         </select>
       </Card>
@@ -149,19 +174,39 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
                   <td className="px-4 py-2.5 font-medium text-slate-900">{t.name}</td>
                   <td className="px-4 py-2.5 text-slate-500">{t.slug}</td>
                   <td className="px-4 py-2.5">
-                    <PlanSelect tenantId={t.id} currentPlan={t.plan} />
+                    <div className="font-medium uppercase text-slate-700">{t.plan ?? "—"}</div>
+                    <div className="text-xs capitalize text-slate-400">{t.billingCycle ?? "monthly"}</div>
                   </td>
                   <td className="px-4 py-2.5">
-                    <Badge tone={t.subscriptionStatus ? STATUS_TONE[t.subscriptionStatus] ?? "slate" : "slate"}>
-                      {t.subscriptionStatus ?? "—"}
+                    <Badge tone={STATUS_TONE[t.effectiveStatus] ?? "slate"}>
+                      {STATUS_LABEL[t.effectiveStatus] ?? t.effectiveStatus}
                     </Badge>
+                    {t.amount && (
+                      <div className="mt-1 text-xs text-slate-500">
+                        {t.currency ?? "LKR"} {Number(t.amount).toLocaleString()}
+                        {t.currentPeriodEnd &&
+                          ` · ${t.billingCycle === "lifetime" ? "maintenance due" : "thru"} ${new Date(t.currentPeriodEnd).toLocaleDateString()}`}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-right">{t.branchCount}</td>
                   <td className="px-4 py-2.5 text-right">{t.userCount}</td>
                   <td className="px-4 py-2.5 text-right">{t.productCount}</td>
                   <td className="px-4 py-2.5 text-slate-500">{new Date(t.signedUpAt).toLocaleDateString()}</td>
                   <td className="px-4 py-2.5">
-                    <ViewButton tenantId={t.id} />
+                    <div className="flex flex-col items-start gap-1.5">
+                      <ViewButton tenantId={t.id} />
+                      <BillingEditor
+                        tenantId={t.id}
+                        tenantName={t.name}
+                        plan={t.plan}
+                        status={t.subscriptionStatus}
+                        billingCycle={t.billingCycle}
+                        amount={t.amount}
+                        currency={t.currency}
+                        currentPeriodEnd={t.currentPeriodEnd}
+                      />
+                    </div>
                   </td>
                 </tr>
               ))}

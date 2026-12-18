@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { tenants } from "@erp/db/schema";
 import { can, PERMISSIONS } from "@erp/core/rbac";
-import { getSubscription } from "@erp/core/plans";
+import { getEffectiveStatus, getSubscription } from "@erp/core/plans";
 import { PageHeader, Card } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { SettingsForm } from "./settings-form";
@@ -40,11 +40,25 @@ export default async function SettingsPage() {
             <span className="border-l-[3px] border-brand-700 pl-2.5 text-xs font-bold uppercase tracking-wide text-slate-400">
               Business profile
             </span>
-            <Card className="p-4 text-sm">
-              <div className="mb-1 font-medium text-slate-900">Plan</div>
-              <p className="text-slate-600">
-                {subscription?.plan ? subscription.plan.toUpperCase() : "POS"} · {subscription?.status ?? "trialing"}
-              </p>
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+              <div>
+                <div className="mb-1 flex items-center gap-2 font-medium text-slate-900">
+                  <span>Plan</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                    {subscription?.billingCycle === "lifetime" ? "Lifetime" : "Monthly"}
+                  </span>
+                </div>
+                <p className="text-slate-600">
+                  {subscription?.plan ? subscription.plan.toUpperCase() : "POS"} ·{" "}
+                  {getEffectiveStatus(subscription).replace("_", " ")}
+                </p>
+              </div>
+              <Link
+                href="/settings/plan"
+                className="rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              >
+                View plan &amp; limits
+              </Link>
             </Card>
             <SettingsForm currentPhone={tenant?.ownerPhone ?? null} />
           </section>
