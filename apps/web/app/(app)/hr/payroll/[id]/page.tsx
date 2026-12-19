@@ -6,6 +6,7 @@ import { PageHeader, Card, StatTile } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
 import { WalletIcon } from "@/components/icons";
 import { MarkPaidButton } from "../mark-paid-button";
 
@@ -27,6 +28,7 @@ function avatarToneFor(id: string) {
 export default async function PayrollRunDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.PAYROLL_VIEW))) return <AccessRestricted />;
 
   const [run, canProcess] = await Promise.all([getPayrollRun(tenantId, id), can(userId, PERMISSIONS.PAYROLL_PROCESS)]);
   if (!run) notFound();

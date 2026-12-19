@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Card, EmptyState, StatTile } from "@erp/ui/card";
+import { Card, StatTile } from "@erp/ui/card";
 import { Badge, type BadgeTone } from "@erp/ui/badge";
 import { Pagination } from "@erp/ui/pagination";
+import { DataTable, type DataTableColumn } from "@erp/ui/data-table";
 import { BuildingIcon, SearchIcon, AlertTriangleIcon } from "@/components/icons";
 import { ViewButton } from "./view-button";
 import { AdminIssueStatusSelect } from "./issue-status-select";
 import { BillingEditor } from "./billing-editor";
+import { ImpersonateButton } from "./impersonate-button";
 
 interface TenantRow {
   id: string;
@@ -99,6 +101,130 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
     setPage(1);
   }
 
+  const tenantColumns: DataTableColumn<TenantRow>[] = [
+    {
+      key: "name",
+      header: "Tenant",
+      render: (t) => <span className="font-medium text-slate-900">{t.name}</span>,
+    },
+    {
+      key: "slug",
+      header: "Slug",
+      hideBelow: "md",
+      render: (t) => <span className="text-slate-500">{t.slug}</span>,
+    },
+    {
+      key: "plan",
+      header: "Plan",
+      render: (t) => (
+        <>
+          <div className="font-medium uppercase text-slate-700">{t.plan ?? "—"}</div>
+          <div className="text-xs capitalize text-slate-400">{t.billingCycle ?? "monthly"}</div>
+        </>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (t) => (
+        <>
+          <Badge tone={STATUS_TONE[t.effectiveStatus] ?? "slate"}>
+            {STATUS_LABEL[t.effectiveStatus] ?? t.effectiveStatus}
+          </Badge>
+          {t.amount && (
+            <div className="mt-1 text-xs text-slate-500">
+              {t.currency ?? "LKR"} {Number(t.amount).toLocaleString()}
+              {t.currentPeriodEnd &&
+                ` · ${t.billingCycle === "lifetime" ? "maintenance due" : "thru"} ${new Date(t.currentPeriodEnd).toLocaleDateString()}`}
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      key: "branches",
+      header: "Branches",
+      align: "right",
+      hideBelow: "lg",
+      render: (t) => t.branchCount,
+    },
+    {
+      key: "users",
+      header: "Users",
+      align: "right",
+      hideBelow: "lg",
+      render: (t) => t.userCount,
+    },
+    {
+      key: "products",
+      header: "Products",
+      align: "right",
+      hideBelow: "lg",
+      render: (t) => t.productCount,
+    },
+    {
+      key: "signedUp",
+      header: "Signed up",
+      hideBelow: "sm",
+      render: (t) => <span className="text-slate-500">{new Date(t.signedUpAt).toLocaleDateString()}</span>,
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "whitespace-nowrap",
+      render: (t) => (
+        <div className="flex flex-col items-start gap-1.5">
+          <ImpersonateButton tenantId={t.id} />
+          <ViewButton tenantId={t.id} />
+          <BillingEditor
+            tenantId={t.id}
+            tenantName={t.name}
+            plan={t.plan}
+            status={t.subscriptionStatus}
+            billingCycle={t.billingCycle}
+            amount={t.amount}
+            currency={t.currency}
+            currentPeriodEnd={t.currentPeriodEnd}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  const issueColumns: DataTableColumn<IssueRow>[] = [
+    { key: "tenant", header: "Tenant", render: (i) => i.tenantName },
+    {
+      key: "title",
+      header: "Title",
+      render: (i) => (
+        <>
+          <div className="font-medium text-slate-900">{i.title}</div>
+          {i.description && <div className="text-xs text-slate-500">{i.description}</div>}
+        </>
+      ),
+    },
+    {
+      key: "severity",
+      header: "Severity",
+      render: (i) => (
+        <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${SEVERITY_BADGE[i.severity]}`}>
+          {i.severity}
+        </span>
+      ),
+    },
+    {
+      key: "date",
+      header: "Date",
+      hideBelow: "sm",
+      render: (i) => <span className="text-slate-500">{new Date(i.createdAt).toLocaleDateString()}</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      render: (i) => <AdminIssueStatusSelect issueId={i.id} status={i.status} />,
+    },
+  ];
+
   return (
     <main className="mx-auto max-w-6xl p-8">
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Tenants</h1>
@@ -148,123 +274,37 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
         </select>
       </Card>
 
-      {filtered.length === 0 ? (
-        <Card>
-          <EmptyState icon={<BuildingIcon className="h-5 w-5" />} title="No matching tenants." description="Try a different search or filter." />
-        </Card>
-      ) : (
-        <Card className="overflow-hidden">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-2.5">Tenant</th>
-                <th className="px-4 py-2.5">Slug</th>
-                <th className="px-4 py-2.5">Plan</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5 text-right">Branches</th>
-                <th className="px-4 py-2.5 text-right">Users</th>
-                <th className="px-4 py-2.5 text-right">Products</th>
-                <th className="px-4 py-2.5">Signed up</th>
-                <th className="px-4 py-2.5">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pageRows.map((t) => (
-                <tr key={t.id} className="border-t border-slate-100">
-                  <td className="px-4 py-2.5 font-medium text-slate-900">{t.name}</td>
-                  <td className="px-4 py-2.5 text-slate-500">{t.slug}</td>
-                  <td className="px-4 py-2.5">
-                    <div className="font-medium uppercase text-slate-700">{t.plan ?? "—"}</div>
-                    <div className="text-xs capitalize text-slate-400">{t.billingCycle ?? "monthly"}</div>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <Badge tone={STATUS_TONE[t.effectiveStatus] ?? "slate"}>
-                      {STATUS_LABEL[t.effectiveStatus] ?? t.effectiveStatus}
-                    </Badge>
-                    {t.amount && (
-                      <div className="mt-1 text-xs text-slate-500">
-                        {t.currency ?? "LKR"} {Number(t.amount).toLocaleString()}
-                        {t.currentPeriodEnd &&
-                          ` · ${t.billingCycle === "lifetime" ? "maintenance due" : "thru"} ${new Date(t.currentPeriodEnd).toLocaleDateString()}`}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">{t.branchCount}</td>
-                  <td className="px-4 py-2.5 text-right">{t.userCount}</td>
-                  <td className="px-4 py-2.5 text-right">{t.productCount}</td>
-                  <td className="px-4 py-2.5 text-slate-500">{new Date(t.signedUpAt).toLocaleDateString()}</td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex flex-col items-start gap-1.5">
-                      <ViewButton tenantId={t.id} />
-                      <BillingEditor
-                        tenantId={t.id}
-                        tenantName={t.name}
-                        plan={t.plan}
-                        status={t.subscriptionStatus}
-                        billingCycle={t.billingCycle}
-                        amount={t.amount}
-                        currency={t.currency}
-                        currentPeriodEnd={t.currentPeriodEnd}
-                      />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <DataTable
+        columns={tenantColumns}
+        rows={pageRows}
+        rowKey={(t) => t.id}
+        emptyIcon={<BuildingIcon className="h-5 w-5" />}
+        emptyTitle="No matching tenants."
+        emptyDescription="Try a different search or filter."
+        footer={
           <Pagination
             page={pageSafe}
             totalPages={totalPages}
             onChange={setPage}
             summary={`Showing ${(pageSafe - 1) * TENANT_PAGE_SIZE + 1}–${Math.min(pageSafe * TENANT_PAGE_SIZE, filtered.length)} of ${filtered.length}`}
           />
-        </Card>
-      )}
+        }
+      />
       <p className="mt-3 text-xs text-slate-500">
-        &quot;Log view&quot; records an audit-logged access event rather than swapping into a real tenant
-        session — true session impersonation is a follow-up for a dedicated secure flow.
+        &quot;View as tenant&quot; signs you in as the tenant&apos;s Owner (or its first active user) so you can see
+        exactly what they see — every start is audit-logged, and a banner on every page says you&apos;re
+        impersonating. &quot;Log view&quot; just records a lookup without starting a session.
       </p>
 
       <h2 className="mb-2 mt-10 text-lg font-semibold text-slate-900">Pilot issues (all tenants)</h2>
-      {issues.length === 0 ? (
-        <Card>
-          <EmptyState icon={<AlertTriangleIcon className="h-5 w-5" />} title="No issues reported yet." description="Issues reported from any shop will show up here." />
-        </Card>
-      ) : (
-        <Card className="overflow-hidden">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-2.5">Tenant</th>
-                <th className="px-4 py-2.5">Title</th>
-                <th className="px-4 py-2.5">Severity</th>
-                <th className="px-4 py-2.5">Date</th>
-                <th className="px-4 py-2.5">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {issues.map((i) => (
-                <tr key={i.id} className="border-t border-slate-100 align-top">
-                  <td className="px-4 py-2.5">{i.tenantName}</td>
-                  <td className="px-4 py-2.5">
-                    <div className="font-medium text-slate-900">{i.title}</div>
-                    {i.description && <div className="text-xs text-slate-500">{i.description}</div>}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${SEVERITY_BADGE[i.severity]}`}>
-                      {i.severity}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-500">{new Date(i.createdAt).toLocaleDateString()}</td>
-                  <td className="px-4 py-2.5">
-                    <AdminIssueStatusSelect issueId={i.id} status={i.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
+      <DataTable
+        columns={issueColumns}
+        rows={issues}
+        rowKey={(i) => i.id}
+        emptyIcon={<AlertTriangleIcon className="h-5 w-5" />}
+        emptyTitle="No issues reported yet."
+        emptyDescription="Issues reported from any shop will show up here."
+      />
     </main>
   );
 }

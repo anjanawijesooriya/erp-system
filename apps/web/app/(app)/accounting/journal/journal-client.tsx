@@ -23,6 +23,7 @@ interface Entry {
   branchId: string;
   referenceType: string;
   reversalOfEntryId: string | null;
+  createdByAccountantEmail: string | null;
   lines: EntryLine[];
 }
 
@@ -66,7 +67,10 @@ export function JournalClient({ entries, canPost }: { entries: Entry[]; canPost:
                     <td className="px-4 py-2.5 text-slate-600">{e.entryDate}</td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">{amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                     <td className="px-4 py-2.5">
-                      <Badge tone={e.reversalOfEntryId ? "amber" : "accent"}>{e.reversalOfEntryId ? "Reversal" : "Posted"}</Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={e.reversalOfEntryId ? "amber" : "accent"}>{e.reversalOfEntryId ? "Reversal" : "Posted"}</Badge>
+                        {e.createdByAccountantEmail && <Badge tone="slate">By accountant</Badge>}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -91,6 +95,16 @@ export function JournalClient({ entries, canPost }: { entries: Entry[]; canPost:
               <DetailRow label="Reference" value={<span className="capitalize">{selected.referenceType.replace(/_/g, " ")}</span>} />
               {selected.memo && <DetailRow label="Memo" value={selected.memo} />}
               {selected.reversalOfEntryId && <DetailRow label="Type" value={<Badge tone="amber">Reversal</Badge>} />}
+              {selected.createdByAccountantEmail && (
+                <DetailRow
+                  label="Posted by"
+                  value={
+                    <span>
+                      {selected.createdByAccountantEmail} <Badge tone="slate">External accountant</Badge>
+                    </span>
+                  }
+                />
+              )}
             </DetailSection>
             <DetailSection title="Lines">
               <div className="overflow-hidden rounded-lg border border-slate-200">

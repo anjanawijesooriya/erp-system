@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { inviteUser, inviteUserInput, deactivateUser, reactivateUser } from "@erp/core/tenants";
+import { inviteUser, inviteUserInput, deactivateUser, reactivateUser, deleteUser } from "@erp/core/tenants";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -46,4 +46,22 @@ export async function reactivateUserAction(targetUserId: string) {
   await assertCan(userId, PERMISSIONS.USER_MANAGE);
   await reactivateUser(tenantId, targetUserId);
   revalidatePath("/users");
+}
+
+export async function deleteUserAction(targetUserId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.USER_MANAGE);
+
+  if (targetUserId === userId) {
+    return { error: "You can't delete your own account." };
+  }
+
+  try {
+    await deleteUser(tenantId, targetUserId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to delete user" };
+  }
+
+  revalidatePath("/users");
+  return {};
 }

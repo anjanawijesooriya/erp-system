@@ -176,6 +176,13 @@
       "when": 1797606146165,
       "tag": "0024_magical_norman_osborn",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797618965730,
+      "tag": "0025_lush_inhumans",
+      "breakpoints": true
     }
   ]
 }

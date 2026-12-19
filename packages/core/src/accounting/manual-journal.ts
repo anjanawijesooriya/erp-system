@@ -2,6 +2,7 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@erp/db";
 import { journalEntries } from "@erp/db/schema";
+import { assertAccountantHasTenantAccess } from "../accountant-portal";
 import { postJournalEntry, reverseJournalEntry } from "./journal";
 
 const manualLineInput = z.object({
@@ -28,6 +29,34 @@ export async function postManualJournalEntry(tenantId: string, userId: string, i
       referenceType: "manual",
       memo: input.memo,
       createdByUserId: userId,
+      lines: input.lines,
+    }),
+  );
+}
+
+/**
+ * The accountant-portal equivalent of postManualJournalEntry — only
+ * reachable for an accountant whose link has `canPostJournals: true` (see
+ * accountant_tenant_links), checked here rather than trusted from the
+ * caller since this is the one place that actually writes to the ledger
+ * on an accountant's behalf.
+ */
+export async function postManualJournalEntryAsAccountant(
+  tenantId: string,
+  accountantId: string,
+  accountantEmail: string,
+  input: ManualJournalInput,
+) {
+  await assertAccountantHasTenantAccess(accountantId, tenantId, true);
+  return db.transaction((tx) =>
+    postJournalEntry(tx, {
+      tenantId,
+      branchId: input.branchId,
+      entryDate: input.entryDate,
+      referenceType: "manual",
+      memo: input.memo,
+      createdByAccountantId: accountantId,
+      createdByAccountantEmail: accountantEmail,
       lines: input.lines,
     }),
   );

@@ -4,6 +4,7 @@ import { branches, tenants } from "./tenants";
 import { ledgerAccounts } from "./accounts";
 import { users } from "./users";
 import { customers, suppliers } from "./parties";
+import { accountants } from "./accountant-portal";
 
 // --- Journal entries -------------------------------------------------------
 
@@ -32,9 +33,20 @@ export const journalEntries = pgTable("journal_entries", {
   referenceId: uuid("reference_id"),
   memo: text("memo"),
   reversalOfEntryId: uuid("reversal_of_entry_id"),
-  createdByUserId: uuid("created_by_user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "restrict" }),
+  // Exactly one of createdByUserId / createdByAccountantId is set (enforced
+  // in postJournalEntry, not a DB constraint — same reasoning as the
+  // debit=credit balance check above). An accountant with posting access
+  // (see accountant_tenant_links.canPostJournals) isn't a row in this
+  // tenant's `users` table — they're cross-tenant, see schema/accountant-portal.ts
+  // — so they need their own nullable FK here instead.
+  createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "restrict" }),
+  createdByAccountantId: uuid("created_by_accountant_id").references(() => accountants.id, { onDelete: "set null" }),
+  // Snapshot of the accountant's email at posting time: survives both
+  // `createdByAccountantId` going null (set-null above) and the accountant
+  // row itself being deleted once fully unlinked (see
+  // unlinkAccountantFromTenant) — so "who posted this" stays answerable
+  // in the audit trail even after that.
+  createdByAccountantEmail: text("created_by_accountant_email"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

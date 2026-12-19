@@ -3,11 +3,14 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
 import { BuildingIcon } from "@/components/icons";
 import { ReconciliationForm } from "./reconciliation-form";
 
 export default async function BankReconciliationPage() {
   const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.BANK_RECONCILIATION_MANAGE))) return <AccessRestricted />;
+
   const [transactions, reconciliations, canManage] = await Promise.all([
     listBankAccountTransactions(tenantId),
     listReconciliations(tenantId),

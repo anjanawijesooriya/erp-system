@@ -3,6 +3,7 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions, getSupplierOptions } from "@/lib/party-options";
 import { CreditCardIcon } from "@/components/icons";
@@ -10,6 +11,8 @@ import { ChequesClient } from "./cheques-client";
 
 export default async function ChequesPage() {
   const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.CHEQUE_MANAGE))) return <AccessRestricted />;
+
   const [cheques, branches, customers, suppliers, canManage] = await Promise.all([
     listCheques(tenantId),
     getBranchOptions(tenantId),

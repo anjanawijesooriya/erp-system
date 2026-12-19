@@ -3,12 +3,15 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
+import { AccessRestricted } from "@/components/access-restricted";
 import { getBranchOptions } from "@/lib/branch-options";
 import { ReceiptIcon } from "@/components/icons";
 import { ExpenseForm } from "./expense-form";
 
 export default async function ExpensesPage() {
   const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.EXPENSE_RECORD))) return <AccessRestricted />;
+
   const [expenses, branches, accounts, canRecord] = await Promise.all([
     listExpenses(tenantId),
     getBranchOptions(tenantId),

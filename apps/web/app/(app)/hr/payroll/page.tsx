@@ -3,12 +3,15 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
 import { getBranchOptions } from "@/lib/branch-options";
 import { WalletIcon } from "@/components/icons";
 import { PayrollClient } from "./payroll-client";
 
 export default async function PayrollPage() {
   const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.PAYROLL_VIEW))) return <AccessRestricted />;
+
   const [runs, branches, canProcess] = await Promise.all([
     listPayrollRuns(tenantId),
     getBranchOptions(tenantId),

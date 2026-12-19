@@ -58,3 +58,36 @@ export async function reactivateUser(tenantId: string, userId: string) {
     .returning();
   return row;
 }
+
+export class UserHasActivityError extends Error {
+  constructor() {
+    super(
+      "This staff member has posted transactions (sales, journals, etc.) and can't be deleted — deleting them would break those records' history. Deactivate them instead to revoke sign-in access while keeping the audit trail intact.",
+    );
+    this.name = "UserHasActivityError";
+  }
+}
+
+/**
+ * Permanently removes the user row. Most tenants should deactivate instead
+ * (see deactivateUser) — this only succeeds for a user who has never
+ * created a business record, since every such table references
+ * created_by_user_id with ON DELETE RESTRICT precisely so "who did this"
+ * never silently goes missing. Postgres enforces that for us; we just
+ * translate the 23503 (foreign_key_violation) it raises into a readable
+ * error instead of listing every referencing table here ourselves.
+ */
+export async function deleteUser(tenantId: string, userId: string) {
+  try {
+    const [row] = await db
+      .delete(users)
+      .where(and(eq(users.id, userId), eq(users.tenantId, tenantId)))
+      .returning();
+    return row;
+  } catch (err) {
+    if (err && typeof err === "object" && "code" in err && err.code === "23503") {
+      throw new UserHasActivityError();
+    }
+    throw err;
+  }
+}

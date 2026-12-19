@@ -3,6 +3,7 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
 import { getBranchOptions } from "@/lib/branch-options";
 import { ReceiptIcon } from "@/components/icons";
 import { JournalForm } from "./journal-form";
@@ -10,6 +11,9 @@ import { JournalClient } from "./journal-client";
 
 export default async function JournalPage() {
   const { tenantId, userId } = await requireSession();
+  const canView = await can(userId, PERMISSIONS.JOURNAL_VIEW);
+  if (!canView) return <AccessRestricted />;
+
   const [entries, branches, accounts, canPost] = await Promise.all([
     listJournalEntries(tenantId),
     getBranchOptions(tenantId),

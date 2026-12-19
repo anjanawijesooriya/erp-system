@@ -18,7 +18,7 @@ export interface ProductRow {
   description: string | null;
   tracksBatches: boolean;
   isActive: boolean;
-  costPrice: string;
+  costPrice: string | null;
   sellingPrice: string;
   barcode: string | null;
 }
@@ -67,7 +67,7 @@ export function ProductsClient({
   }
 
   function marginFor(p: ProductRow) {
-    const cost = Number(p.costPrice);
+    const cost = Number(p.costPrice ?? 0);
     const price = Number(p.sellingPrice);
     if (cost <= 0 || price <= 0) return null;
     return ((price - cost) / price) * 100;

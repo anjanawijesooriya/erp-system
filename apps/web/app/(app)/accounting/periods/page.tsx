@@ -4,12 +4,16 @@ import { PageHeader, Card, EmptyState } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
 import { ClipboardIcon } from "@/components/icons";
 import { PeriodForm } from "./period-form";
 
 export default async function PeriodsPage() {
   const { tenantId, userId } = await requireSession();
-  const [periods, canClose] = await Promise.all([listPeriods(tenantId), can(userId, PERMISSIONS.PERIOD_CLOSE)]);
+  const canClose = await can(userId, PERMISSIONS.PERIOD_CLOSE);
+  if (!canClose) return <AccessRestricted />;
+
+  const periods = await listPeriods(tenantId);
 
   return (
     <ModuleGate tenantId={tenantId} moduleKey="accounting">

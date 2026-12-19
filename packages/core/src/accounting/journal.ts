@@ -32,7 +32,10 @@ export interface PostJournalEntryParams {
   referenceType: string;
   referenceId?: string;
   memo?: string;
-  createdByUserId: string;
+  /** Exactly one of createdByUserId / createdByAccountantId must be set — see schema/accounting.ts. */
+  createdByUserId?: string;
+  createdByAccountantId?: string;
+  createdByAccountantEmail?: string;
   lines: JournalLineInput[];
 }
 
@@ -57,6 +60,10 @@ async function assertPeriodOpen(tx: DbTx, tenantId: string, entryDate: string) {
  * both go through this; there is no other way to write a journal_entries row.
  */
 export async function postJournalEntry(tx: DbTx, params: PostJournalEntryParams) {
+  if (!!params.createdByUserId === !!params.createdByAccountantId) {
+    throw new Error("A journal entry must be created by exactly one of a user or an accountant");
+  }
+
   if (params.lines.length < 2) {
     throw new Error("A journal entry needs at least two lines");
   }
@@ -107,6 +114,8 @@ export async function postJournalEntry(tx: DbTx, params: PostJournalEntryParams)
       referenceId: params.referenceId,
       memo: params.memo,
       createdByUserId: params.createdByUserId,
+      createdByAccountantId: params.createdByAccountantId,
+      createdByAccountantEmail: params.createdByAccountantEmail,
     })
     .returning();
   if (!entry) throw new Error("Failed to create journal entry");

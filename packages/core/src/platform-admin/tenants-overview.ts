@@ -60,13 +60,7 @@ export async function listTenantsWithUsage(): Promise<TenantOverviewRow[]> {
   }));
 }
 
-/**
- * "Support impersonation" per the build plan, simplified: logs an
- * audit-trailed admin access event rather than forging a real tenant user
- * session (session-swapping safely is a larger, security-sensitive piece
- * left for a follow-up). The admin then views tenant data through the
- * super-admin panel's own read-only pages, not by becoming a tenant user.
- */
+/** A lightweight "I looked this tenant up" log — not a session, just an audit trail entry. */
 export async function logAdminTenantAccess(adminId: string, adminEmail: string, tenantId: string) {
   await db.insert(auditLogs).values({
     tenantId,
@@ -74,6 +68,30 @@ export async function logAdminTenantAccess(adminId: string, adminEmail: string, 
     action: "platform_admin.tenant.view",
     entityType: "tenant",
     entityId: tenantId,
+    after: { adminId, adminEmail },
+  });
+}
+
+/**
+ * Real session impersonation: logged separately from `logAdminTenantAccess`
+ * because this one *does* grant a live tenant session (see
+ * apps/web/lib/impersonation.ts and the `impersonationToken` branch in
+ * apps/web/auth.ts) — whoever reviews the audit log needs to be able to
+ * tell "an admin looked at the tenant list" apart from "an admin was
+ * signed in as one of this tenant's users and could act on their behalf".
+ */
+export async function logAdminImpersonationStart(
+  adminId: string,
+  adminEmail: string,
+  tenantId: string,
+  targetUserId: string,
+) {
+  await db.insert(auditLogs).values({
+    tenantId,
+    userId: targetUserId,
+    action: "platform_admin.tenant.impersonate_start",
+    entityType: "user",
+    entityId: targetUserId,
     after: { adminId, adminEmail },
   });
 }

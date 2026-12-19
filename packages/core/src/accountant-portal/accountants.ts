@@ -71,10 +71,25 @@ export async function updateAccountantAccess(tenantId: string, accountantId: str
   return row;
 }
 
+/**
+ * Removes this tenant's access only. If that was the accountant's last
+ * linked company, their login is deleted too — otherwise a stale account
+ * with a long-forgotten password would sit around forever (invisible to
+ * every tenant, since none of them have it linked), ready to confuse the
+ * next owner who invites that same email expecting a fresh password to
+ * take effect. An accountant still linked elsewhere keeps their account.
+ */
 export async function unlinkAccountantFromTenant(tenantId: string, accountantId: string) {
   await db
     .delete(accountantTenantLinks)
     .where(and(eq(accountantTenantLinks.tenantId, tenantId), eq(accountantTenantLinks.accountantId, accountantId)));
+
+  const remaining = await db.query.accountantTenantLinks.findFirst({
+    where: eq(accountantTenantLinks.accountantId, accountantId),
+  });
+  if (!remaining) {
+    await db.delete(accountants).where(eq(accountants.id, accountantId));
+  }
 }
 
 export async function listAccountantsForTenant(tenantId: string) {

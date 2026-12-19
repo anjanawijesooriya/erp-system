@@ -4,6 +4,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -56,6 +57,70 @@ export function RevenueExpenseChart({ data }: { data: { month: string; revenue: 
         <Line type="monotone" dataKey="revenue" name="Revenue" stroke="#10b981" strokeWidth={2.5} dot={false} />
         <Line type="monotone" dataKey="expenses" name="Expenses" stroke="#f43f5e" strokeWidth={2.5} dot={false} />
       </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Income vs. expenses vs. net profit — net profit's bar is colored by sign (green = profit, rose = loss), same as revenue/expense above. */
+export function ProfitLossSummaryChart({
+  totalIncome,
+  totalExpenses,
+  netProfit,
+}: {
+  totalIncome: number;
+  totalExpenses: number;
+  netProfit: number;
+}) {
+  const data = [
+    { label: "Income", value: totalIncome, tone: "#10b981" },
+    { label: "Expenses", value: totalExpenses, tone: "#f43f5e" },
+    { label: "Net profit", value: netProfit, tone: netProfit >= 0 ? "#10b981" : "#f43f5e" },
+  ];
+  return (
+    <ResponsiveContainer width="100%" height={160}>
+      <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+        <XAxis type="number" tick={AXIS_STYLE} axisLine={false} tickLine={false} tickFormatter={formatAxisTick} />
+        <YAxis dataKey="label" type="category" tick={AXIS_STYLE} axisLine={false} tickLine={false} width={90} />
+        <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatMoney(Number(v))} />
+        <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={28}>
+          {data.map((d) => (
+            <Cell key={d.label} fill={d.tone} />
+          ))}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Assets vs. liabilities vs. equity — these are identities, not good/bad, so each gets its own fixed categorical hue (never the income/expense green or rose). */
+export function BalanceSheetSummaryChart({
+  totalAssets,
+  totalLiabilities,
+  totalEquity,
+}: {
+  totalAssets: number;
+  totalLiabilities: number;
+  totalEquity: number;
+}) {
+  const data = [
+    { label: "Assets", value: totalAssets, tone: "#4f46e5" },
+    { label: "Liabilities", value: totalLiabilities, tone: "#f59e0b" },
+    { label: "Equity", value: totalEquity, tone: "#0ea5e9" },
+  ];
+  return (
+    <ResponsiveContainer width="100%" height={160}>
+      <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
+        <XAxis type="number" tick={AXIS_STYLE} axisLine={false} tickLine={false} tickFormatter={formatAxisTick} />
+        <YAxis dataKey="label" type="category" tick={AXIS_STYLE} axisLine={false} tickLine={false} width={90} />
+        <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatMoney(Number(v))} />
+        <Bar dataKey="value" radius={[0, 6, 6, 0]} maxBarSize={28}>
+          {data.map((d) => (
+            <Cell key={d.label} fill={d.tone} />
+          ))}
+        </Bar>
+      </BarChart>
     </ResponsiveContainer>
   );
 }

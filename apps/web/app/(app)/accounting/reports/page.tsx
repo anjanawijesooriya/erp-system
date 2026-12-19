@@ -1,7 +1,11 @@
 import { getBalanceSheet, getProfitAndLoss, getTrialBalance } from "@erp/core/accounting";
+import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card } from "@erp/ui/card";
+import { DataTable, type DataTableColumn } from "@erp/ui/data-table";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
+import { BalanceSheetSummaryChart, ProfitLossSummaryChart } from "@/components/charts";
 import { ReceiptIcon, BuildingIcon, WalletIcon } from "@/components/icons";
 
 function today() {
@@ -16,7 +20,9 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string; asOf?: string }>;
 }) {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.REPORTS_FINANCIAL_VIEW))) return <AccessRestricted />;
+
   const { from = startOfYear(), to = today(), asOf = today() } = await searchParams;
 
   const [trialBalance, pl, bs] = await Promise.all([
@@ -24,6 +30,14 @@ export default async function ReportsPage({
     getProfitAndLoss(tenantId, { from, to }),
     getBalanceSheet(tenantId, asOf),
   ]);
+
+  const trialBalanceColumns: DataTableColumn<(typeof trialBalance)[number]>[] = [
+    { key: "code", header: "Code", render: (r) => r.accountCode },
+    { key: "name", header: "Account", render: (r) => r.accountName },
+    { key: "debit", header: "Debit", align: "right", render: (r) => r.totalDebit },
+    { key: "credit", header: "Credit", align: "right", render: (r) => r.totalCredit },
+    { key: "balance", header: "Balance", align: "right", className: "font-medium", render: (r) => r.balance },
+  ];
 
   return (
     <ModuleGate tenantId={tenantId} moduleKey="accounting">
@@ -84,43 +98,23 @@ export default async function ReportsPage({
 
       <section id="trial-balance" className="mb-8">
         <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">Trial balance ({from} – {to})</h2>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-2.5">Code</th>
-                <th className="px-4 py-2.5">Account</th>
-                <th className="px-4 py-2.5 text-right">Debit</th>
-                <th className="px-4 py-2.5 text-right">Credit</th>
-                <th className="px-4 py-2.5 text-right">Balance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {trialBalance.map((r) => (
-                <tr key={r.accountCode} className="border-t border-slate-100">
-                  <td className="px-4 py-2.5">{r.accountCode}</td>
-                  <td className="px-4 py-2.5">{r.accountName}</td>
-                  <td className="px-4 py-2.5 text-right">{r.totalDebit}</td>
-                  <td className="px-4 py-2.5 text-right">{r.totalCredit}</td>
-                  <td className="px-4 py-2 text-right font-medium">{r.balance}</td>
-                </tr>
-              ))}
-              {trialBalance.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
-                    No activity in this range.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={trialBalanceColumns}
+          rows={trialBalance}
+          rowKey={(r) => r.accountCode}
+          emptyTitle="No activity in this range."
+        />
       </section>
 
       <section id="profit-and-loss" className="mb-8">
         <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">Profit &amp; loss ({from} – {to})</h2>
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
-          <div className="mb-2 font-medium">Income</div>
+          <ProfitLossSummaryChart
+            totalIncome={Number(pl.totalIncome)}
+            totalExpenses={Number(pl.totalExpenses)}
+            netProfit={Number(pl.netProfit)}
+          />
+          <div className="mb-2 mt-4 font-medium">Income</div>
           {pl.income.map((r) => (
             <div key={r.accountCode} className="flex justify-between py-0.5">
               <span>{r.accountName}</span>
@@ -152,7 +146,12 @@ export default async function ReportsPage({
       <section id="balance-sheet">
         <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">Balance sheet (as of {asOf})</h2>
         <div className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 text-sm">
-          <div className="mb-2 font-medium">Assets</div>
+          <BalanceSheetSummaryChart
+            totalAssets={Number(bs.totalAssets)}
+            totalLiabilities={Number(bs.totalLiabilities)}
+            totalEquity={Number(bs.totalEquity) + Number(bs.unclosedNetIncome)}
+          />
+          <div className="mb-2 mt-4 font-medium">Assets</div>
           {bs.assets.map((r) => (
             <div key={r.accountCode} className="flex justify-between py-0.5">
               <span>{r.accountName}</span>

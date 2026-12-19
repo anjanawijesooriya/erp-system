@@ -6,6 +6,7 @@ import { Badge, type BadgeTone } from "@erp/ui/badge";
 import { Button } from "@erp/ui/button";
 import { Pagination } from "@erp/ui/pagination";
 import { Sheet } from "@erp/ui/sheet";
+import { DataTable, type DataTableColumn } from "@erp/ui/data-table";
 import { PlusIcon, UsersIcon, SearchIcon } from "@/components/icons";
 import { InviteUserForm } from "./invite-form";
 import { DeactivateButton } from "./deactivate-button";
@@ -79,6 +80,58 @@ export function UsersClient({
     setPage(1);
   }
 
+  const columns: DataTableColumn<UserRow>[] = [
+    {
+      key: "name",
+      header: "Name",
+      render: (u) => (
+        <div className="flex items-center gap-2.5">
+          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${avatarToneFor(u.id)}`}>
+            {initialsOf(u.name)}
+          </span>
+          <span className="font-semibold text-slate-900">{u.name}</span>
+        </div>
+      ),
+    },
+    { key: "email", header: "Email", render: (u) => <span className="text-slate-600">{u.email}</span> },
+    {
+      key: "branches",
+      header: "Branch access",
+      hideBelow: "md",
+      render: (u) => <span className="text-slate-600">{u.branchNames.length === 0 ? "All branches" : u.branchNames.join(", ")}</span>,
+    },
+    {
+      key: "role",
+      header: "Role",
+      render: (u) => (
+        <div className="flex flex-wrap gap-1.5">
+          {u.roleNames.length === 0 ? (
+            <span className="text-slate-400">—</span>
+          ) : (
+            u.roleNames.map((r) => (
+              <Badge key={r} tone={toneForRole(r)}>
+                {r}
+              </Badge>
+            ))
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      hideBelow: "sm",
+      render: (u) => <Badge tone={u.isActive ? "accent" : "slate"}>{u.isActive ? "Active" : "Suspended"}</Badge>,
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      className: "whitespace-nowrap",
+      render: (u) => (canManage ? <DeactivateButton userId={u.id} isActive={u.isActive} /> : null),
+    },
+  ];
+
   return (
     <>
       {canManage && roles.length > 0 && (
@@ -118,64 +171,23 @@ export function UsersClient({
         <Card>
           <EmptyState icon={<UsersIcon className="h-5 w-5" />} title="No staff yet." description="Add your team to give them sign-in access." />
         </Card>
-      ) : filtered.length === 0 ? (
-        <Card>
-          <EmptyState icon={<SearchIcon className="h-5 w-5" />} title="No matching staff." description="Try a different search or filter." />
-        </Card>
       ) : (
-        <Card className="overflow-hidden">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-2.5">Name</th>
-                <th className="px-4 py-2.5">Email</th>
-                <th className="px-4 py-2.5">Branch access</th>
-                <th className="px-4 py-2.5">Role</th>
-                <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5" />
-              </tr>
-            </thead>
-            <tbody>
-              {pageRows.map((u) => (
-                <tr key={u.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${avatarToneFor(u.id)}`}>
-                        {initialsOf(u.name)}
-                      </span>
-                      <span className="font-semibold text-slate-900">{u.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-600">{u.email}</td>
-                  <td className="px-4 py-2.5 text-slate-600">{u.branchNames.length === 0 ? "All branches" : u.branchNames.join(", ")}</td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex flex-wrap gap-1.5">
-                      {u.roleNames.length === 0 ? (
-                        <span className="text-slate-400">—</span>
-                      ) : (
-                        u.roleNames.map((r) => (
-                          <Badge key={r} tone={toneForRole(r)}>
-                            {r}
-                          </Badge>
-                        ))
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <Badge tone={u.isActive ? "accent" : "slate"}>{u.isActive ? "Active" : "Suspended"}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 text-right">{canManage && <DeactivateButton userId={u.id} isActive={u.isActive} />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <Pagination
-            page={pageSafe}
-            totalPages={totalPages}
-            onChange={setPage}
-            summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          />
-        </Card>
+        <DataTable
+          columns={columns}
+          rows={pageRows}
+          rowKey={(u) => u.id}
+          emptyIcon={<SearchIcon className="h-5 w-5" />}
+          emptyTitle="No matching staff."
+          emptyDescription="Try a different search or filter."
+          footer={
+            <Pagination
+              page={pageSafe}
+              totalPages={totalPages}
+              onChange={setPage}
+              summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+            />
+          }
+        />
       )}
 
       <Sheet

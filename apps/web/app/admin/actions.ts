@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { AuthError } from "next-auth";
 import { z } from "zod";
-import { logAdminTenantAccess } from "@erp/core/platform-admin";
+import { logAdminImpersonationStart, logAdminTenantAccess, pickImpersonationTarget } from "@erp/core/platform-admin";
 import { updateBilling } from "@erp/core/plans";
 import { updateIssueStatusAsAdmin } from "@erp/core/pilot";
+import { signIn } from "@/auth";
 import { clearAdminSession } from "@/lib/admin-session";
+import { createImpersonationToken } from "@/lib/impersonation";
 import { requireAdmin } from "@/lib/require-admin";
 
 const billingInput = z.object({
@@ -58,6 +61,52 @@ export async function viewTenantAction(tenantId: string) {
   const admin = await requireAdmin();
   await logAdminTenantAccess(admin.adminId, admin.email, tenantId);
   revalidatePath("/admin");
+}
+
+/**
+ * Real session impersonation: signs the admin in as one of the tenant's
+ * users (preferring the Owner) via a short-lived signed token instead of
+ * their password — see lib/impersonation.ts for the token and the
+ * `impersonationToken` branch in auth.ts for how it's redeemed. The
+ * platform admin's own `admin_session` cookie is untouched (separate
+ * cookie, separate auth system), so "Return to admin" just needs to end
+ * this NextAuth session, not re-authenticate as admin.
+ */
+export async function startImpersonationAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const admin = await requireAdmin();
+
+  const parsed = z.string().uuid().safeParse(formData.get("tenantId"));
+  if (!parsed.success) {
+    return { error: "Invalid tenant." };
+  }
+  const tenantId = parsed.data;
+
+  const target = await pickImpersonationTarget(tenantId);
+  if (!target) {
+    return { error: "This tenant has no active user to view as." };
+  }
+
+  await logAdminImpersonationStart(admin.adminId, admin.email, tenantId, target.id);
+
+  const token = createImpersonationToken({
+    adminId: admin.adminId,
+    adminEmail: admin.email,
+    tenantId,
+    userId: target.id,
+  });
+
+  try {
+    await signIn("credentials", { impersonationToken: token, redirectTo: "/dashboard" });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return { error: "Could not start the impersonated session." };
+    }
+    throw err;
+  }
+  return {};
 }
 
 export async function adminUpdateIssueStatusAction(

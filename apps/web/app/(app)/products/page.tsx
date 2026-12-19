@@ -22,7 +22,10 @@ export default async function ProductsPage() {
       description: p.description,
       tracksBatches: p.tracksBatches,
       isActive: p.isActive,
-      costPrice: variant?.costPrice ?? "0",
+      // Only ever sent to the browser when the role can see it — hiding the
+      // column client-side isn't enough, the value would still be sitting
+      // in the page payload for anyone to read via devtools.
+      costPrice: canSeeCost ? (variant?.costPrice ?? "0") : null,
       sellingPrice: variant?.sellingPrice ?? "0",
       barcode: variant?.barcode ?? null,
     };

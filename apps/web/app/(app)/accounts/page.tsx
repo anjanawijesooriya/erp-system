@@ -2,11 +2,14 @@ import { listAccounts, getTrialBalance } from "@erp/core/accounting";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { AccessRestricted } from "@/components/access-restricted";
 import { WalletIcon } from "@/components/icons";
 import { AccountsClient } from "./accounts-client";
 
 export default async function AccountsPage() {
   const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.ACCOUNT_MANAGE))) return <AccessRestricted />;
+
   const [accounts, balances, canManage] = await Promise.all([
     listAccounts(tenantId),
     getTrialBalance(tenantId),
