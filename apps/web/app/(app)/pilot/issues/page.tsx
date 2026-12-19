@@ -6,7 +6,7 @@ import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
 import { AlertTriangleIcon } from "@/components/icons";
 import { ReportIssueForm } from "./report-form";
-import { StatusSelect } from "./status-select";
+import { ResolutionActions } from "./status-select";
 
 const SEVERITY_TONE: Record<string, BadgeTone> = {
   low: "slate",
@@ -91,8 +91,8 @@ export default async function IssuesPage() {
                   <td className="px-4 py-2.5 text-slate-600">{i.reportedBy?.name}</td>
                   <td className="px-4 py-2.5 text-slate-600">{new Date(i.createdAt).toLocaleDateString()}</td>
                   <td className="px-4 py-2.5">
-                    {canManage ? (
-                      <StatusSelect issueId={i.id} status={i.status} />
+                    {canManage && i.status === "resolved" ? (
+                      <ResolutionActions issueId={i.id} />
                     ) : (
                       <Badge tone={STATUS_TONE[i.status]}>{i.status.replace("_", " ")}</Badge>
                     )}

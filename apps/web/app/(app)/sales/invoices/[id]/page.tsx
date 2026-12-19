@@ -9,6 +9,7 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 import { PrintButton } from "./print-button";
 import { VoidButton } from "./void-button";
+import { MarkPaidButton } from "./mark-paid-button";
 
 const STATUS_BADGE: Record<string, string> = {
   paid: "bg-accent-100 text-accent-700",
@@ -21,11 +22,12 @@ export default async function SalesInvoiceDetailPage({ params }: { params: Promi
   const { id } = await params;
   const { tenantId, userId } = await requireSession();
 
-  const [invoice, branding, tenant, canVoid] = await Promise.all([
+  const [invoice, branding, tenant, canVoid, canMarkPaid] = await Promise.all([
     getSalesInvoice(tenantId, id),
     getDocumentBranding(tenantId),
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
     can(userId, PERMISSIONS.SALES_INVOICE_VOID),
+    can(userId, PERMISSIONS.SALES_PAYMENT_CREATE),
   ]);
   if (!invoice) notFound();
 
@@ -38,6 +40,9 @@ export default async function SalesInvoiceDetailPage({ params }: { params: Promi
           ← Sales invoices
         </Link>
         <div className="flex items-center gap-2">
+          {canMarkPaid && (invoice.status === "unpaid" || invoice.status === "partially_paid") && (
+            <MarkPaidButton invoiceId={invoice.id} />
+          )}
           {canVoid && invoice.status === "unpaid" && <VoidButton invoiceId={invoice.id} />}
           <PrintButton />
         </div>
@@ -112,7 +117,10 @@ export default async function SalesInvoiceDetailPage({ params }: { params: Promi
               {invoice.lines.map((l) => (
                 <tr key={l.id} className="border-b border-slate-100">
                   <td className="px-3 py-2.5">
-                    <p className="font-medium text-slate-900">{l.productVariant?.name}</p>
+                    <p className="font-medium text-slate-900">
+                      {l.productVariant?.product?.name}
+                      {l.productVariant?.name && l.productVariant.name !== "Default" ? ` — ${l.productVariant.name}` : ""}
+                    </p>
                     <p className="text-xs text-slate-400">{l.productVariant?.sku}</p>
                   </td>
                   <td className="px-3 py-2.5 text-right text-slate-600">{Number(l.qty).toLocaleString()}</td>

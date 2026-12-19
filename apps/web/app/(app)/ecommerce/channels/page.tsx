@@ -45,6 +45,9 @@ export default async function ChannelsPage() {
     status: o.status,
     failureReason: o.failureReason,
     linkedOrderDoc: o.salesOrder?.docNumber ?? null,
+    deliveryDoc: o.delivery?.docNumber ?? null,
+    invoiceDoc: o.invoice?.docNumber ?? null,
+    fulfillmentError: o.fulfillmentError,
     createdAt: o.createdAt instanceof Date ? o.createdAt.toISOString() : String(o.createdAt),
   }));
 

@@ -183,6 +183,13 @@
       "when": 1797618965730,
       "tag": "0025_lush_inhumans",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797711444830,
+      "tag": "0026_magenta_randall",
+      "breakpoints": true
     }
   ]
 }

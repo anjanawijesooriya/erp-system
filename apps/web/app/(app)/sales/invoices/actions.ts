@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSalesInvoice, salesInvoiceInput, voidSalesInvoice } from "@erp/core/sales";
+import { createSalesInvoice, salesInvoiceInput, voidSalesInvoice, markSalesInvoicePaid } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -48,6 +48,26 @@ export async function createSalesInvoiceAction(
 
   revalidatePath("/sales/invoices");
   revalidatePath("/sales/receivables");
+  return {};
+}
+
+export async function markSalesInvoicePaidAction(invoiceId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.SALES_PAYMENT_CREATE);
+
+  try {
+    await markSalesInvoicePaid(tenantId, userId, invoiceId, {
+      paymentDate: new Date().toISOString().slice(0, 10),
+      method: "bank",
+    });
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to mark invoice as paid" };
+  }
+
+  revalidatePath("/sales/invoices");
+  revalidatePath(`/sales/invoices/${invoiceId}`);
+  revalidatePath("/sales/receivables");
+  revalidatePath("/sales/payments");
   return {};
 }
 

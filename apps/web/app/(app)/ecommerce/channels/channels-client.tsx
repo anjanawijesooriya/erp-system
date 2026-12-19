@@ -8,6 +8,7 @@ import { PlusIcon, StoreIcon, ReceiptIcon } from "@/components/icons";
 import { ChannelForm } from "./channel-form";
 import { LinkProductForm } from "./link-product-form";
 import { DeactivateChannelButton } from "./deactivate-button";
+import { ReactivateChannelButton } from "./reactivate-button";
 
 export interface ChannelRow {
   id: string;
@@ -27,6 +28,9 @@ export interface ChannelOrderRow {
   status: "received" | "imported" | "failed";
   failureReason: string | null;
   linkedOrderDoc: string | null;
+  deliveryDoc: string | null;
+  invoiceDoc: string | null;
+  fulfillmentError: string | null;
   createdAt: string;
 }
 
@@ -105,6 +109,7 @@ export function ChannelsClient({ channels, orders, canManage }: { channels: Chan
                 <th className="px-4 py-2.5">Channel</th>
                 <th className="px-4 py-2.5">Date</th>
                 <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5">Fulfillment</th>
               </tr>
             </thead>
             <tbody>
@@ -116,6 +121,20 @@ export function ChannelsClient({ channels, orders, canManage }: { channels: Chan
                   <td className="px-4 py-2.5">
                     <Badge tone={STATUS_TONE[o.status]}>{STATUS_LABEL[o.status]}</Badge>
                     {o.failureReason && <div className="mt-0.5 text-xs text-danger-600">{o.failureReason}</div>}
+                  </td>
+                  <td className="px-4 py-2.5 text-xs text-slate-600">
+                    {o.deliveryDoc && o.invoiceDoc ? (
+                      <div className="space-y-0.5">
+                        <div>Delivered: <span className="font-medium text-slate-900">{o.deliveryDoc}</span></div>
+                        <div>Invoiced: <span className="font-medium text-slate-900">{o.invoiceDoc}</span></div>
+                      </div>
+                    ) : o.fulfillmentError ? (
+                      <span className="text-warning-700">{o.fulfillmentError}</span>
+                    ) : o.status === "imported" ? (
+                      <span className="text-slate-400">Pending...</span>
+                    ) : (
+                      <span className="text-slate-300">—</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -178,9 +197,13 @@ export function ChannelsClient({ channels, orders, canManage }: { channels: Chan
                 </div>
               )}
             </DetailSection>
-            {canManage && managing.isActive && (
+            {canManage && (
               <div className="px-5 py-4">
-                <DeactivateChannelButton channelId={managing.id} />
+                {managing.isActive ? (
+                  <DeactivateChannelButton channelId={managing.id} />
+                ) : (
+                  <ReactivateChannelButton channelId={managing.id} />
+                )}
               </div>
             )}
           </>

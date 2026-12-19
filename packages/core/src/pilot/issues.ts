@@ -34,14 +34,35 @@ export async function listIssues(tenantId: string) {
   });
 }
 
-export async function updateIssueStatus(
-  tenantId: string,
-  issueId: string,
-  status: "open" | "in_progress" | "resolved" | "closed",
-) {
+export class InvalidIssueTransitionError extends Error {
+  constructor(from: string) {
+    super(
+      from === "resolved"
+        ? "Something went wrong — please refresh and try again."
+        : `This issue is "${from.replace("_", " ")}" — only your platform admin can move it forward. Once it's resolved, you can confirm the fix or reopen it.`,
+    );
+    this.name = "InvalidIssueTransitionError";
+  }
+}
+
+/**
+ * Tenant side of the issue workflow: report it, then once an admin marks it
+ * resolved, confirm the fix (closing it) or reopen it if it isn't actually
+ * fixed. Every other transition (open -> in_progress -> resolved) belongs to
+ * whoever is working the issue — see updateIssueStatusAsAdmin.
+ */
+export async function updateIssueStatus(tenantId: string, issueId: string, status: "open" | "closed") {
+  const existing = await db.query.pilotIssues.findFirst({
+    where: and(eq(pilotIssues.id, issueId), eq(pilotIssues.tenantId, tenantId)),
+  });
+  if (!existing) throw new Error("Issue not found");
+  if (existing.status !== "resolved") {
+    throw new InvalidIssueTransitionError(existing.status);
+  }
+
   const [row] = await db
     .update(pilotIssues)
-    .set({ status, resolvedAt: status === "resolved" || status === "closed" ? new Date() : null })
+    .set({ status, resolvedAt: status === "closed" ? existing.resolvedAt : null })
     .where(and(eq(pilotIssues.id, issueId), eq(pilotIssues.tenantId, tenantId)))
     .returning();
   return row;

@@ -28,12 +28,14 @@ export async function reportIssueAction(
   return {};
 }
 
-export async function updateIssueStatusAction(
-  issueId: string,
-  status: "open" | "in_progress" | "resolved" | "closed",
-) {
+export async function updateIssueStatusAction(issueId: string, status: "open" | "closed"): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertCan(userId, PERMISSIONS.ISSUE_MANAGE);
-  await updateIssueStatus(tenantId, issueId, status);
+  try {
+    await updateIssueStatus(tenantId, issueId, status);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update issue" };
+  }
   revalidatePath("/pilot/issues");
+  return {};
 }

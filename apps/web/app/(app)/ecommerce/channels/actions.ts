@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSalesChannel, deactivateChannel, linkChannelProduct } from "@erp/core/ecommerce";
+import { createSalesChannel, deactivateChannel, reactivateChannel, linkChannelProduct } from "@erp/core/ecommerce";
 import { db } from "@erp/db";
 import { productVariants } from "@erp/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -30,6 +30,14 @@ export async function deactivateChannelAction(channelId: string) {
   await assertModule(tenantId, "ecommerce");
   await assertCan(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
   await deactivateChannel(tenantId, channelId);
+  revalidatePath("/ecommerce/channels");
+}
+
+export async function reactivateChannelAction(channelId: string) {
+  const { tenantId, userId } = await requireSession();
+  await assertModule(tenantId, "ecommerce");
+  await assertCan(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
+  await reactivateChannel(tenantId, channelId);
   revalidatePath("/ecommerce/channels");
 }
 

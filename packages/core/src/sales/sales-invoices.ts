@@ -117,7 +117,7 @@ export async function getSalesInvoice(tenantId: string, invoiceId: string) {
   return db.query.salesInvoices.findFirst({
     where: (i, { and: andOp, eq: eqOp }) => andOp(eqOp(i.id, invoiceId), eqOp(i.tenantId, tenantId)),
     with: {
-      lines: { with: { productVariant: true } },
+      lines: { with: { productVariant: { with: { product: true } } } },
       customer: true,
       branch: true,
     },

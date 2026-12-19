@@ -1,9 +1,11 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
-import { channelOrders, channelProductLinks, customers, salesChannels } from "@erp/db/schema";
+import { channelOrders, channelProductLinks, customers, salesChannels, warehouses } from "@erp/db/schema";
 import { z } from "zod";
 import { createSalesOrder } from "../sales/sales-orders";
+import { createDelivery } from "../sales/deliveries";
+import { createSalesInvoice } from "../sales/sales-invoices";
 
 const inboundOrderSchema = z.object({
   externalOrderId: z.string().min(1),
@@ -141,13 +143,91 @@ export async function importChannelOrder(channelId: string, rawPayload: unknown)
     .set({ status: "imported", salesOrderId: order.id })
     .where(eq(channelOrders.id, channelOrderRow.id))
     .returning();
-  return imported;
+
+  const fulfillment = await autoFulfillChannelOrder(channel.tenantId, channel.createdByUserId, {
+    branchId: payload.branchId,
+    customerId: onlineCustomer.id,
+    orderDate: payload.orderDate,
+    salesOrderId: order.id,
+    externalOrderId: payload.externalOrderId,
+    customerName: payload.customerName,
+    lines: resolvedLines,
+  });
+
+  const [fulfilled] = await db
+    .update(channelOrders)
+    .set(
+      "deliveryId" in fulfillment
+        ? { deliveryId: fulfillment.deliveryId, invoiceId: fulfillment.invoiceId, fulfillmentError: null }
+        : { fulfillmentError: fulfillment.error },
+    )
+    .where(eq(channelOrders.id, channelOrderRow.id))
+    .returning();
+  return fulfilled ?? imported;
+}
+
+/**
+ * Ships and bills an imported online order automatically, straight to the
+ * order's own warehouse/branch/customer — there's no human in the loop for
+ * a webhook order, so unlike a counter sale this doesn't wait for someone
+ * to pick a warehouse or review line prices first.
+ *
+ * Deliberately NOT part of the same transaction as the sales order itself:
+ * the order is the authoritative record of what was sold, and must stand
+ * even if fulfillment can't run yet (e.g. the branch has no warehouse set
+ * up) — that failure is surfaced via `fulfillmentError` for someone to
+ * finish manually, rather than rolling back a real, already-accepted order.
+ */
+async function autoFulfillChannelOrder(
+  tenantId: string,
+  userId: string,
+  input: {
+    branchId: string;
+    customerId: string;
+    orderDate: string;
+    salesOrderId: string;
+    externalOrderId: string;
+    customerName: string;
+    lines: { productVariantId: string; quantity: number; unitPrice: number }[];
+  },
+): Promise<{ deliveryId: string; invoiceId: string } | { error: string }> {
+  try {
+    const warehouse = await db.query.warehouses.findFirst({
+      where: and(eq(warehouses.tenantId, tenantId), eq(warehouses.branchId, input.branchId), eq(warehouses.isActive, true)),
+      orderBy: (w, { asc }) => [asc(w.name)],
+    });
+    if (!warehouse) {
+      return { error: "No active warehouse set up for this branch — create the delivery and invoice manually." };
+    }
+
+    const delivery = await createDelivery(tenantId, userId, {
+      branchId: input.branchId,
+      warehouseId: warehouse.id,
+      customerId: input.customerId,
+      deliveryDate: input.orderDate,
+      note: `Online order ${input.externalOrderId} — ${input.customerName}`,
+      lines: input.lines.map((l) => ({ productVariantId: l.productVariantId, quantity: l.quantity })),
+    });
+
+    const invoice = await createSalesInvoice(tenantId, userId, {
+      branchId: input.branchId,
+      customerId: input.customerId,
+      salesOrderId: input.salesOrderId,
+      invoiceDate: input.orderDate,
+      note: `Online order ${input.externalOrderId} — ${input.customerName}`,
+      lines: input.lines,
+    });
+
+    return { deliveryId: delivery.id, invoiceId: invoice.id };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Auto-fulfillment failed" };
+  }
 }
 
 export async function listChannelOrders(tenantId: string) {
   return db.query.channelOrders.findMany({
     where: eq(channelOrders.tenantId, tenantId),
-    with: { channel: true, salesOrder: true },
+    with: { channel: true, salesOrder: true, delivery: true, invoice: true },
     orderBy: (t, { desc }) => [desc(t.createdAt)],
   });
 }
