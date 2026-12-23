@@ -5,15 +5,15 @@ import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { PackageIcon } from "@/components/icons";
+import { AccessRestricted } from "@/components/access-restricted";
 import { BomClient } from "./bom-client";
 
 export default async function BomPage() {
   const { tenantId, userId } = await requireSession();
-  const [boms, products, canManage] = await Promise.all([
-    listBoms(tenantId),
-    listProducts(tenantId),
-    can(userId, PERMISSIONS.BOM_MANAGE),
-  ]);
+  const canManage = await can(userId, PERMISSIONS.BOM_MANAGE);
+  if (!canManage) return <AccessRestricted />;
+
+  const [boms, products] = await Promise.all([listBoms(tenantId), listProducts(tenantId)]);
 
   const variantOptions = products.flatMap((p) =>
     p.variants.map((v) => ({

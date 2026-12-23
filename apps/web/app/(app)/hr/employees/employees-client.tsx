@@ -12,14 +12,22 @@ import { TerminateButton } from "./terminate-button";
 
 export interface EmployeeRow {
   id: string;
+  branchId: string;
   employeeNumber: string;
   name: string;
+  nic: string | null;
+  phone: string | null;
   designation: string | null;
   branchName: string;
   basicSalary: string;
   fixedAllowances: string;
+  epfMemberNumber: string | null;
+  etfMemberNumber: string | null;
+  bankName: string | null;
+  bankAccountNumber: string | null;
   status: "active" | "terminated";
   dateOfJoining: string;
+  isLinked: boolean;
 }
 
 const AVATAR_TONES = ["bg-brand-700", "bg-success-600", "bg-warning-600", "bg-info-600", "bg-slate-500", "bg-danger-600"];
@@ -48,6 +56,7 @@ export function EmployeesClient({
   canManage: boolean;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<EmployeeRow | null>(null);
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -143,7 +152,11 @@ export function EmployeesClient({
             </thead>
             <tbody>
               {pageRows.map((e) => (
-                <tr key={e.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
+                <tr
+                  key={e.id}
+                  onClick={() => canManage && setEditing(e)}
+                  className={`border-t border-slate-100 transition-colors hover:bg-slate-50/70 ${canManage ? "cursor-pointer" : ""}`}
+                >
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${avatarToneFor(e.id)}`}>
@@ -163,7 +176,9 @@ export function EmployeesClient({
                   <td className="px-4 py-2.5">
                     <Badge tone={e.status === "active" ? "accent" : "slate"}>{e.status === "active" ? "Active" : "Terminated"}</Badge>
                   </td>
-                  <td className="px-4 py-2.5 text-right">{canManage && e.status === "active" && <TerminateButton employeeId={e.id} />}</td>
+                  <td className="px-4 py-2.5 text-right" onClick={(ev) => ev.stopPropagation()}>
+                    {canManage && e.status === "active" && <TerminateButton employeeId={e.id} />}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -185,6 +200,16 @@ export function EmployeesClient({
         icon={<UsersIcon className="h-4 w-4" />}
       >
         <EmployeeForm branches={branches} onDone={() => setCreateOpen(false)} />
+      </Sheet>
+
+      <Sheet
+        open={!!editing}
+        onClose={() => setEditing(null)}
+        title={editing?.name ?? ""}
+        description="Update salary, banking or other details — changes apply from the next payroll run."
+        icon={<UsersIcon className="h-4 w-4" />}
+      >
+        {editing && <EmployeeForm branches={branches} employee={editing} onDone={() => setEditing(null)} />}
       </Sheet>
     </>
   );

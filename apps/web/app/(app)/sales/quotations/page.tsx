@@ -10,13 +10,14 @@ import { QuotationsClient } from "./quotation-client";
 
 export default async function QuotationsPage() {
   const { tenantId, userId } = await requireSession();
-  const [quotations, branches, customers, variants, canCreate, canCancel] = await Promise.all([
+  const [quotations, branches, customers, variants, canCreate, canCancel, canConvert] = await Promise.all([
     listQuotations(tenantId),
     getBranchOptions(tenantId),
     getCustomerOptions(tenantId),
     getVariantOptions(tenantId),
     can(userId, PERMISSIONS.QUOTATION_CREATE),
     can(userId, PERMISSIONS.QUOTATION_CANCEL),
+    can(userId, PERMISSIONS.SALES_ORDER_CREATE),
   ]);
 
   const ready = branches.length > 0 && customers.length > 0 && variants.length > 0;
@@ -36,6 +37,7 @@ export default async function QuotationsPage() {
         variants={variants}
         canCreate={canCreate && ready}
         canCancel={canCancel}
+        canConvert={canConvert}
       />
     </main>
   );

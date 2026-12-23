@@ -22,14 +22,22 @@ export default async function EmployeesPage() {
 
   const rows = employees.map((e) => ({
     id: e.id,
+    branchId: e.branchId,
     employeeNumber: e.employeeNumber,
     name: e.name,
+    nic: e.nic,
+    phone: e.phone,
     designation: e.designation,
     branchName: e.branch?.name ?? "—",
     basicSalary: e.basicSalary,
     fixedAllowances: e.fixedAllowances,
+    epfMemberNumber: e.epfMemberNumber,
+    etfMemberNumber: e.etfMemberNumber,
+    bankName: e.bankName,
+    bankAccountNumber: e.bankAccountNumber,
     status: e.status,
     dateOfJoining: e.dateOfJoining,
+    isLinked: !!e.linkedUserId,
   }));
 
   return (

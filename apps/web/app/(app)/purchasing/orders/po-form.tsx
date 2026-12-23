@@ -16,16 +16,18 @@ export function PurchaseOrderForm({
   branches,
   suppliers,
   variants,
+  initialLines,
 }: {
   branches: { id: string; name: string }[];
   suppliers: { id: string; label: string }[];
   variants: { id: string; label: string }[];
+  initialLines?: EditableLine[];
 }) {
   const [state, formAction, pending] = useActionState(createPurchaseOrderAction, undefined);
   useActionToast(state, pending, "Purchase order created.");
-  const [lines, setLines] = useState<EditableLine[]>([
-    { productVariantId: variants[0]?.id ?? "", quantity: 1, unitCost: 0 },
-  ]);
+  const [lines, setLines] = useState<EditableLine[]>(
+    initialLines && initialLines.length > 0 ? initialLines : [{ productVariantId: variants[0]?.id ?? "", quantity: 1, unitCost: 0 }],
+  );
   const subtotal = lines.reduce((sum, l) => sum + l.quantity * l.unitCost, 0);
 
   return (

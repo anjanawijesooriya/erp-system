@@ -40,7 +40,7 @@ export async function listPurchaseOrders(tenantId: string) {
   return db.query.purchaseOrders.findMany({
     where: eq(purchaseOrders.tenantId, tenantId),
     orderBy: (po, { desc }) => [desc(po.createdAt)],
-    with: { lines: { with: { productVariant: true } }, supplier: true },
+    with: { lines: { with: { productVariant: { with: { product: true } } } }, supplier: true },
   });
 }
 

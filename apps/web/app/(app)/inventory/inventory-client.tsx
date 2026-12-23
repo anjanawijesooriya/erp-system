@@ -148,7 +148,7 @@ export function InventoryClient({
                     <td className="px-4 py-2.5 text-right text-slate-600">{Number(row.averageCost).toFixed(2)}</td>
                     <td className="px-4 py-2.5 text-right text-slate-600">{Number(row.sellingPrice).toFixed(2)}</td>
                     <td className={`px-4 py-2.5 text-right font-semibold ${isLow ? "text-danger-700" : "text-slate-700"}`}>
-                      {Number(row.quantity).toFixed(2)}
+                      {Number(row.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}
                     </td>
                   </tr>
                 );

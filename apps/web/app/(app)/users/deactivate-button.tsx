@@ -2,61 +2,78 @@
 
 import { useState, useTransition } from "react";
 import { ConfirmDialog } from "@erp/ui/dialog";
+import { RowMenu, type RowMenuItem } from "@erp/ui/row-menu";
+import { useToast } from "@erp/ui/toast";
 import { deactivateUserAction, reactivateUserAction, deleteUserAction } from "./actions";
+import { unlinkEmployeeFromUserAction } from "../hr/employees/actions";
 
-export function DeactivateButton({ userId, isActive }: { userId: string; isActive: boolean }) {
+export function UserRowMenu({
+  userId,
+  isActive,
+  canManage,
+  canAddEmployee,
+  isPayrollEligible,
+  isEmployee,
+  linkedEmployeeId,
+  onAddToPayroll,
+}: {
+  userId: string;
+  isActive: boolean;
+  canManage: boolean;
+  canAddEmployee: boolean;
+  isPayrollEligible: boolean;
+  isEmployee: boolean;
+  linkedEmployeeId: string | null;
+  onAddToPayroll: () => void;
+}) {
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   function handleDelete() {
-    setError(null);
-    setDeleting(true);
     startTransition(async () => {
       const result = await deleteUserAction(userId);
-      setDeleting(false);
       setConfirming(false);
-      if (result.error) setError(result.error);
+      if (result.error) toast(result.error, "error");
     });
   }
 
-  return (
-    <div className="flex items-center justify-end gap-3">
-      {error && <span className="max-w-[220px] text-right text-xs text-danger-600">{error}</span>}
-      <button
-        type="button"
-        disabled={pending}
-        onClick={(e) => {
-          e.stopPropagation();
-          startTransition(() => (isActive ? deactivateUserAction(userId) : reactivateUserAction(userId)));
-        }}
-        className={`text-xs font-medium hover:underline ${isActive ? "text-danger-600" : "text-brand-700"}`}
-      >
-        {pending ? "..." : isActive ? "Deactivate" : "Reactivate"}
-      </button>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setError(null);
-          setConfirming(true);
-        }}
-        className="text-xs font-medium text-slate-400 hover:text-danger-600 hover:underline"
-      >
-        Delete
-      </button>
+  const items: RowMenuItem[] = [];
+  if (canAddEmployee && isPayrollEligible && !isEmployee) {
+    items.push({ label: "Add to payroll", onClick: onAddToPayroll });
+  }
+  if (canAddEmployee && isEmployee && linkedEmployeeId) {
+    items.push({
+      label: "Remove from payroll",
+      onClick: () =>
+        startTransition(async () => {
+          const result = await unlinkEmployeeFromUserAction(linkedEmployeeId);
+          if (result?.error) toast(result.error, "error");
+          else toast("Removed from payroll. The employee record is kept in HR.", "success");
+        }),
+    });
+  }
+  if (canManage) {
+    items.push({
+      label: isActive ? "Deactivate" : "Reactivate",
+      onClick: () => startTransition(() => (isActive ? deactivateUserAction(userId) : reactivateUserAction(userId))),
+    });
+    items.push({ label: "Delete", tone: "danger", onClick: () => setConfirming(true) });
+  }
 
+  return (
+    <>
+      <RowMenu items={items} />
       <ConfirmDialog
         open={confirming}
         title="Delete this staff member?"
         description="This permanently removes their account and sign-in access. This can't be undone."
         confirmLabel="Delete permanently"
         variant="destructive"
-        pending={deleting}
+        pending={pending}
         onConfirm={handleDelete}
         onCancel={() => setConfirming(false)}
       />
-    </div>
+    </>
   );
 }

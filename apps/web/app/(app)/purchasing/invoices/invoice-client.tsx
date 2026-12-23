@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@erp/ui/dialog";
 import { useToast } from "@erp/ui/toast";
 import { PlusIcon, ReceiptIcon, SearchIcon, AlertTriangleIcon } from "@/components/icons";
 import { SupplierInvoiceForm } from "./invoice-form";
-import { cancelSupplierInvoiceAction } from "./actions";
+import { cancelSupplierInvoiceAction, paySupplierInvoiceAction } from "./actions";
 
 interface UninvoicedGrn {
   id: string;
@@ -21,6 +21,8 @@ interface UninvoicedGrn {
 
 interface Invoice {
   id: string;
+  branchId: string;
+  supplierId: string;
   docNumber: string;
   supplierRefNumber: string | null;
   invoiceDate: string;
@@ -32,6 +34,7 @@ interface Invoice {
   grn: { docNumber: string } | null;
   lines: { productVariantId: string; qty: string; unitCost: string; lineTotal: string }[];
   daysPastDue: number | null;
+  amountDue: string;
 }
 
 function statusDisplay(i: Invoice): { label: string; tone: BadgeTone } {
@@ -50,6 +53,7 @@ export function SupplierInvoicesClient({
   grns,
   canCreate,
   canCancel,
+  canPay,
 }: {
   invoices: Invoice[];
   branches: { id: string; name: string }[];
@@ -58,10 +62,12 @@ export function SupplierInvoicesClient({
   grns: UninvoicedGrn[];
   canCreate: boolean;
   canCancel: boolean;
+  canPay: boolean;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<Invoice | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [confirmingPay, setConfirmingPay] = useState(false);
   const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -99,6 +105,20 @@ export function SupplierInvoicesClient({
       } else {
         toast("Supplier invoice cancelled.", "success");
         setConfirmingCancel(false);
+        setSelected(null);
+      }
+    });
+  }
+
+  function handlePay() {
+    if (!selected) return;
+    startTransition(async () => {
+      const result = await paySupplierInvoiceAction(selected.id, selected.branchId, selected.supplierId, Number(selected.amountDue));
+      if (result?.error) {
+        toast(result.error, "error");
+      } else {
+        toast("Supplier invoice marked as paid.", "success");
+        setConfirmingPay(false);
         setSelected(null);
       }
     });
@@ -245,8 +265,8 @@ export function SupplierInvoicesClient({
                     {selected.lines.map((l, i) => (
                       <tr key={i} className="border-t border-slate-100">
                         <td className="px-3 py-1.5">{variantLabel(l.productVariantId)}</td>
-                        <td className="px-3 py-1.5 text-right">{l.qty}</td>
-                        <td className="px-3 py-1.5 text-right">{l.unitCost}</td>
+                        <td className="px-3 py-1.5 text-right">{Number(l.qty).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                        <td className="px-3 py-1.5 text-right">{Number(l.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                         <td className="px-3 py-1.5 text-right font-medium">{l.lineTotal}</td>
                       </tr>
                     ))}
@@ -254,13 +274,18 @@ export function SupplierInvoicesClient({
                 </table>
               </div>
             </DetailSection>
-            {canCancel && selected.status === "unpaid" && (
-              <div className="px-5 py-4">
+            <div className="flex gap-2 px-5 py-4">
+              {canPay && (selected.status === "unpaid" || selected.status === "partially_paid") && (
+                <Button variant="accent" onClick={() => setConfirmingPay(true)}>
+                  Mark as paid
+                </Button>
+              )}
+              {canCancel && selected.status === "unpaid" && (
                 <Button variant="destructive" onClick={() => setConfirmingCancel(true)}>
                   Cancel invoice
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
           </>
         )}
       </Sheet>
@@ -274,6 +299,16 @@ export function SupplierInvoicesClient({
         pending={pending}
         onConfirm={handleCancel}
         onCancel={() => setConfirmingCancel(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmingPay}
+        title="Mark this invoice as paid?"
+        description="Only confirm this after the payment has actually been sent to the supplier. This records a full receipt against this invoice."
+        confirmLabel="Mark as paid"
+        pending={pending}
+        onConfirm={handlePay}
+        onCancel={() => setConfirmingPay(false)}
       />
     </>
   );

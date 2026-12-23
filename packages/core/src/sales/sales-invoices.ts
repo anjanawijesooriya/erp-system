@@ -3,6 +3,7 @@ import { db } from "@erp/db";
 import { customers, salesInvoices, salesInvoiceLines, deliveries } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
 import { postSalesInvoiceJournal, postSalesInvoiceVoidJournal } from "../accounting/auto-posting";
+import { closeSalesOrderIfFulfilled } from "./sales-orders";
 import type { DbTx } from "../tenant-context";
 import type { SalesInvoiceInput } from "./schemas";
 
@@ -60,6 +61,10 @@ export async function insertSalesInvoice(
     { tenantId, branchId: input.branchId, userId },
     { invoiceId: invoice.id, invoiceDate: input.invoiceDate, totalAmount },
   );
+
+  if (input.salesOrderId) {
+    await closeSalesOrderIfFulfilled(tx, tenantId, input.salesOrderId);
+  }
 
   return invoice;
 }

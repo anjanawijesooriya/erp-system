@@ -105,6 +105,6 @@ export async function listGrns(tenantId: string) {
   return db.query.goodsReceiptNotes.findMany({
     where: eq(goodsReceiptNotes.tenantId, tenantId),
     orderBy: (g, { desc }) => [desc(g.createdAt)],
-    with: { lines: { with: { productVariant: true } }, supplier: true, warehouse: true, purchaseOrder: true },
+    with: { lines: { with: { productVariant: { with: { product: true } } } }, supplier: true, warehouse: true, purchaseOrder: true },
   });
 }

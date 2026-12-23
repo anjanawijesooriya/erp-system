@@ -29,9 +29,15 @@ export default async function SupplierDetailPage({ params }: { params: Promise<{
   ]);
   if (!supplier) notFound();
 
-  const itemsSummary = (lines: { productVariant: { name: string } | null; qty?: string; orderedQty?: string; receivedQty?: string }[]) =>
+  const itemsSummary = (
+    lines: { productVariant: { name: string; product?: { name: string } | null } | null; qty?: string; orderedQty?: string; receivedQty?: string }[],
+  ) =>
     lines
-      .map((l) => `${l.productVariant?.name ?? "Item"} ×${l.qty ?? l.orderedQty ?? l.receivedQty ?? 0}`)
+      .map((l) => {
+        const variant = l.productVariant;
+        const name = variant?.product?.name ?? variant?.name ?? "Item";
+        return `${name} ×${l.qty ?? l.orderedQty ?? l.receivedQty ?? 0}`;
+      })
       .join(", ");
 
   const orders = allOrders

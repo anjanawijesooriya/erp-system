@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { quotations, quotationLines, salesOrders } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
+import { createSalesOrder } from "./sales-orders";
 import type { QuotationInput } from "./schemas";
 
 export async function createQuotation(tenantId: string, userId: string, input: QuotationInput) {
@@ -69,4 +70,32 @@ export async function cancelQuotation(tenantId: string, quotationId: string) {
     .where(and(eq(quotations.id, quotationId), eq(quotations.tenantId, tenantId)))
     .returning();
   return row;
+}
+
+/**
+ * Turns an accepted quotation into a sales order, carrying over its
+ * branch/customer/lines as-is (quoted prices stand — adjusting them is a
+ * manual edit on the order afterwards, not part of conversion). Closes the
+ * quotation as a side effect of `createSalesOrder` itself.
+ */
+export async function convertQuotationToOrder(tenantId: string, userId: string, quotationId: string) {
+  const quotation = await db.query.quotations.findFirst({
+    where: and(eq(quotations.id, quotationId), eq(quotations.tenantId, tenantId)),
+    with: { lines: true },
+  });
+  if (!quotation) throw new Error("Quotation not found");
+  if (quotation.status !== "open") throw new Error("Only an open quotation can be converted to an order");
+
+  return createSalesOrder(tenantId, userId, {
+    branchId: quotation.branchId,
+    customerId: quotation.customerId,
+    quotationId: quotation.id,
+    orderDate: new Date().toISOString().slice(0, 10),
+    note: `From quotation ${quotation.docNumber}`,
+    lines: quotation.lines.map((l) => ({
+      productVariantId: l.productVariantId,
+      quantity: Number(l.qty),
+      unitPrice: Number(l.unitPrice),
+    })),
+  });
 }

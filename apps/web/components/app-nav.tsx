@@ -34,9 +34,6 @@ export const NAV_GROUPS: NavGroup[] = [
     links: [
       { href: "/warehouses", label: "Warehouses" },
       { href: "/inventory", label: "Stock" },
-      { href: "/inventory/transfers", label: "Transfers" },
-      { href: "/inventory/adjustments", label: "Adjustments" },
-      { href: "/inventory/counts", label: "Stock Counts" },
     ],
   },
   {

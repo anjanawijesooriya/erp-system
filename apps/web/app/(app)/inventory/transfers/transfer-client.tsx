@@ -130,7 +130,7 @@ export function TransfersClient({
                     {selected.lines.map((l, i) => (
                       <tr key={i} className="border-t border-slate-100">
                         <td className="px-3 py-1.5">{variantLabel(l.productVariantId)}</td>
-                        <td className="px-3 py-1.5 text-right">{l.quantity}</td>
+                        <td className="px-3 py-1.5 text-right">{Number(l.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                         <td className="px-3 py-1.5">{l.batchNumber ?? "—"}</td>
                       </tr>
                     ))}

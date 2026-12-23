@@ -124,7 +124,7 @@ export default async function ReportsPage({
                 return (
                   <tr key={r.productVariantId} className="border-t border-slate-100">
                     <td className="px-4 py-2.5 font-medium text-slate-900">{r.productName}</td>
-                    <td className="px-4 py-2.5 text-right text-slate-600">{r.qtySold}</td>
+                    <td className="px-4 py-2.5 text-right text-slate-600">{Number(r.qtySold).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                     <td className="px-4 py-2.5 text-right font-medium text-slate-900">{Number(r.totalRevenue).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                     <td className="px-4 py-2.5 text-right font-medium text-success-700">{m ? `${Number(m.marginPct).toFixed(1)}%` : "—"}</td>
                   </tr>
@@ -156,7 +156,7 @@ export default async function ReportsPage({
                 <tr key={`${r.warehouseId}-${r.productVariantId}`} className="border-t border-slate-100">
                   <td className="px-4 py-2.5 text-slate-600">{r.warehouseName}</td>
                   <td className="px-4 py-2.5 text-slate-900">{r.productName}</td>
-                  <td className="px-4 py-2.5 text-right text-slate-600">{r.quantity}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-600">{Number(r.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                   <td className="px-4 py-2.5 text-right font-medium text-slate-900">{Number(r.value).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                 </tr>
               ))}
@@ -185,7 +185,7 @@ export default async function ReportsPage({
               {deadStock.map((r) => (
                 <tr key={`${r.warehouseId}-${r.productVariantId}`} className="border-t border-slate-100">
                   <td className="px-4 py-2.5 font-medium text-slate-900">{r.productName}</td>
-                  <td className="px-4 py-2.5 text-right text-slate-600">{r.quantity}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-600">{Number(r.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                   <td className="px-4 py-2.5 text-right font-medium text-slate-900">{Number(r.value).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                 </tr>
               ))}

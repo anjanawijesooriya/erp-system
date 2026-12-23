@@ -11,6 +11,9 @@ import { createAdjustmentAction } from "./actions";
 const inputClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
 
+/** These reasons only ever remove stock — the direction isn't a real choice, so we don't ask. */
+const FORCED_DECREASE_REASONS = new Set(["damage", "theft_loss", "expiry"]);
+
 interface AdjustmentLine {
   productVariantId: string;
   direction: "increase" | "decrease";
@@ -31,8 +34,18 @@ export function AdjustmentForm({
 }) {
   const [state, formAction, pending] = useActionState(createAdjustmentAction, undefined);
   useActionToast(state, pending, "Adjustment posted.");
+  const [reason, setReason] = useState("correction");
   const [defaultDirection, setDefaultDirection] = useState<"increase" | "decrease">("increase");
   const [lines, setLines] = useState<AdjustmentLine[]>([blankLine(variants, "increase")]);
+
+  const forcedDirection = FORCED_DECREASE_REASONS.has(reason) ? "decrease" : null;
+
+  function handleReasonChange(value: string) {
+    setReason(value);
+    if (FORCED_DECREASE_REASONS.has(value)) {
+      setLines((prev) => prev.map((l) => ({ ...l, direction: "decrease" })));
+    }
+  }
 
   const signedLines = lines.map((l) => ({
     productVariantId: l.productVariantId,
@@ -45,7 +58,7 @@ export function AdjustmentForm({
   }
 
   function addLine() {
-    setLines([...lines, blankLine(variants, defaultDirection)]);
+    setLines([...lines, blankLine(variants, forcedDirection ?? defaultDirection)]);
   }
 
   function removeLine(index: number) {
@@ -68,13 +81,22 @@ export function AdjustmentForm({
       </div>
       <div>
         <Label>Reason</Label>
-        <select name="reason" required className={inputClass} defaultValue="correction">
+        <select
+          name="reason"
+          required
+          className={inputClass}
+          value={reason}
+          onChange={(e) => handleReasonChange(e.target.value)}
+        >
           <option value="damage">Damage</option>
           <option value="theft_loss">Theft / loss</option>
           <option value="expiry">Expiry</option>
           <option value="correction">Correction</option>
           <option value="other">Other</option>
         </select>
+        {forcedDirection && (
+          <p className="mt-1.5 text-xs text-slate-400">This reason always removes stock, so lines below are fixed to “− Out.”</p>
+        )}
       </div>
 
       <div className="col-span-3 space-y-2">
@@ -117,30 +139,36 @@ export function AdjustmentForm({
                     </select>
                   </td>
                   <td className="px-3 py-1.5">
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => updateLine(i, { direction: "increase" })}
-                        className={`flex-1 rounded-md border px-2 py-1.5 text-xs font-semibold transition-colors ${
-                          l.direction === "increase"
-                            ? "border-success-600 bg-success-50 text-success-700"
-                            : "border-slate-300 bg-white text-slate-500 hover:bg-slate-50"
-                        }`}
-                      >
-                        + In
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateLine(i, { direction: "decrease" })}
-                        className={`flex-1 rounded-md border px-2 py-1.5 text-xs font-semibold transition-colors ${
-                          l.direction === "decrease"
-                            ? "border-danger-600 bg-danger-50 text-danger-700"
-                            : "border-slate-300 bg-white text-slate-500 hover:bg-slate-50"
-                        }`}
-                      >
+                    {forcedDirection ? (
+                      <div className="rounded-md border border-danger-200 bg-danger-50 px-2 py-1.5 text-center text-xs font-semibold text-danger-700">
                         − Out
-                      </button>
-                    </div>
+                      </div>
+                    ) : (
+                      <div className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => updateLine(i, { direction: "increase" })}
+                          className={`flex-1 rounded-md border px-2 py-1.5 text-xs font-semibold transition-colors ${
+                            l.direction === "increase"
+                              ? "border-success-600 bg-success-50 text-success-700"
+                              : "border-slate-300 bg-white text-slate-500 hover:bg-slate-50"
+                          }`}
+                        >
+                          + In
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateLine(i, { direction: "decrease" })}
+                          className={`flex-1 rounded-md border px-2 py-1.5 text-xs font-semibold transition-colors ${
+                            l.direction === "decrease"
+                              ? "border-danger-600 bg-danger-50 text-danger-700"
+                              : "border-slate-300 bg-white text-slate-500 hover:bg-slate-50"
+                          }`}
+                        >
+                          − Out
+                        </button>
+                      </div>
+                    )}
                   </td>
                   <td className="px-3 py-1.5">
                     <input
@@ -181,6 +209,7 @@ export function AdjustmentForm({
         <p className="text-xs text-slate-400">Unit cost only applies when increasing stock — decreases use the warehouse's current average cost.</p>
       </div>
 
+      {!forcedDirection && (
       <div className="col-span-3">
         <Label>Default direction for new rows</Label>
         <div className="flex gap-2.5">
@@ -208,6 +237,7 @@ export function AdjustmentForm({
           </button>
         </div>
       </div>
+      )}
 
       <div className="col-span-3">
         <Label>Note (optional)</Label>

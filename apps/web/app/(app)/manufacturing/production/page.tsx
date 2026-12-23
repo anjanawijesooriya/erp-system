@@ -6,17 +6,20 @@ import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { getBranchOptions } from "@/lib/branch-options";
 import { ClipboardIcon } from "@/components/icons";
+import { AccessRestricted } from "@/components/access-restricted";
 import { ProductionClient } from "./production-client";
 
 export default async function ProductionPage() {
   const { tenantId, userId } = await requireSession();
-  const [orders, branches, warehouses, boms, stock, canManage] = await Promise.all([
+  const canManage = await can(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE);
+  if (!canManage) return <AccessRestricted />;
+
+  const [orders, branches, warehouses, boms, stock] = await Promise.all([
     listProductionOrders(tenantId),
     getBranchOptions(tenantId),
     listWarehouses(tenantId),
     listBoms(tenantId),
     listStockOnHand(tenantId),
-    can(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE),
   ]);
 
   const bomOptions = boms.map((b) => ({ id: b.id, label: `${b.name} → ${b.outputVariant.sku}` }));

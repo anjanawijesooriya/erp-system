@@ -3,6 +3,7 @@ import { PageHeader, Card } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { PackageIcon, AlertTriangleIcon } from "@/components/icons";
+import { InventoryTabs } from "@/components/inventory-tabs";
 import { InventoryClient } from "./inventory-client";
 
 export default async function InventoryPage() {
@@ -19,6 +20,7 @@ export default async function InventoryPage() {
     <ModuleGate tenantId={tenantId} moduleKey="inventory">
     <main className="mx-auto max-w-5xl p-8">
       <PageHeader title="Stock report" description="Current stock levels and valuation across all warehouses." icon={<PackageIcon className="h-5 w-5" />} />
+      <InventoryTabs />
 
       {lowStock.length > 0 && (
         <Card className="mb-6 border-warning-100 bg-warning-50 p-4">

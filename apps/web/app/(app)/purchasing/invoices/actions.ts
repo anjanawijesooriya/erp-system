@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSupplierInvoice, supplierInvoiceInput, cancelSupplierInvoice } from "@erp/core/purchasing";
+import { createSupplierInvoice, supplierInvoiceInput, cancelSupplierInvoice, createSupplierPayment } from "@erp/core/purchasing";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -42,6 +42,43 @@ export async function createSupplierInvoiceAction(
 
   revalidatePath("/purchasing/invoices");
   revalidatePath("/purchasing/payables");
+  return {};
+}
+
+/**
+ * Pays one supplier invoice in full, targeted by `invoiceId` — mirrors
+ * `markSalesInvoicePaidAction` on the sales side. `createSupplierPayment`
+ * already supports targeting a specific invoice (settled first regardless
+ * of due date), so this just needs to supply the right amount: whatever's
+ * still outstanding on that one invoice.
+ */
+export async function paySupplierInvoiceAction(
+  invoiceId: string,
+  branchId: string,
+  supplierId: string,
+  amountDue: number,
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE);
+
+  if (amountDue <= 0) return { error: "This invoice is already fully paid" };
+
+  try {
+    await createSupplierPayment(tenantId, userId, {
+      branchId,
+      supplierId,
+      invoiceId,
+      amount: amountDue,
+      paymentDate: new Date().toISOString().slice(0, 10),
+      method: "bank",
+    });
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to mark invoice as paid" };
+  }
+
+  revalidatePath("/purchasing/invoices");
+  revalidatePath("/purchasing/payables");
+  revalidatePath("/purchasing/payments");
   return {};
 }
 

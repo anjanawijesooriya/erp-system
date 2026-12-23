@@ -11,7 +11,7 @@ import { SupplierInvoicesClient } from "./invoice-client";
 
 export default async function SupplierInvoicesPage() {
   const { tenantId, userId } = await requireSession();
-  const [invoices, branches, suppliers, variants, grns, aging, canCreate, canCancel] = await Promise.all([
+  const [invoices, branches, suppliers, variants, grns, aging, canCreate, canCancel, canPay] = await Promise.all([
     listSupplierInvoices(tenantId),
     getBranchOptions(tenantId),
     getSupplierOptions(tenantId),
@@ -20,10 +20,16 @@ export default async function SupplierInvoicesPage() {
     listPayablesAging(tenantId),
     can(userId, PERMISSIONS.SUPPLIER_INVOICE_CREATE),
     can(userId, PERMISSIONS.SUPPLIER_INVOICE_CANCEL),
+    can(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE),
   ]);
 
   const daysPastDueByInvoice = new Map(aging.map((a) => [a.invoiceId, a.daysPastDue]));
-  const invoiceRows = invoices.map((i) => ({ ...i, daysPastDue: daysPastDueByInvoice.get(i.id) ?? null }));
+  const amountDueByInvoice = new Map(aging.map((a) => [a.invoiceId, a.amountDue]));
+  const invoiceRows = invoices.map((i) => ({
+    ...i,
+    daysPastDue: daysPastDueByInvoice.get(i.id) ?? null,
+    amountDue: amountDueByInvoice.get(i.id) ?? (i.status === "paid" ? "0" : i.totalAmount),
+  }));
 
   const ready = branches.length > 0 && suppliers.length > 0 && variants.length > 0;
 
@@ -50,6 +56,7 @@ export default async function SupplierInvoicesPage() {
         grns={grns}
         canCreate={canCreate && ready}
         canCancel={canCancel}
+        canPay={canPay}
       />
     </main>
     </ModuleGate>

@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@erp/ui/dialog";
 import { useToast } from "@erp/ui/toast";
 import { PlusIcon, ReceiptIcon } from "@/components/icons";
 import { QuotationForm } from "./quotation-form";
-import { cancelQuotationAction } from "./actions";
+import { cancelQuotationAction, convertQuotationToOrderAction } from "./actions";
 
 interface Quotation {
   id: string;
@@ -29,6 +29,7 @@ export function QuotationsClient({
   variants,
   canCreate,
   canCancel,
+  canConvert,
 }: {
   quotations: Quotation[];
   branches: { id: string; name: string }[];
@@ -36,6 +37,7 @@ export function QuotationsClient({
   variants: { id: string; label: string }[];
   canCreate: boolean;
   canCancel: boolean;
+  canConvert: boolean;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<Quotation | null>(null);
@@ -54,6 +56,19 @@ export function QuotationsClient({
       } else {
         toast("Quotation cancelled.", "success");
         setConfirmingCancel(false);
+        setSelected(null);
+      }
+    });
+  }
+
+  function handleConvert() {
+    if (!selected) return;
+    startTransition(async () => {
+      const result = await convertQuotationToOrderAction(selected.id);
+      if (result?.error) {
+        toast(result.error, "error");
+      } else {
+        toast("Converted to a sales order.", "success");
         setSelected(null);
       }
     });
@@ -149,8 +164,8 @@ export function QuotationsClient({
                     {selected.lines.map((l, i) => (
                       <tr key={i} className="border-t border-slate-100">
                         <td className="px-3 py-1.5">{variantLabel(l.productVariantId)}</td>
-                        <td className="px-3 py-1.5 text-right">{l.qty}</td>
-                        <td className="px-3 py-1.5 text-right">{l.unitPrice}</td>
+                        <td className="px-3 py-1.5 text-right">{Number(l.qty).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                        <td className="px-3 py-1.5 text-right">{Number(l.unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                         <td className="px-3 py-1.5 text-right font-medium">
                           {(Number(l.qty) * Number(l.unitPrice)).toLocaleString()}
                         </td>
@@ -160,13 +175,19 @@ export function QuotationsClient({
                 </table>
               </div>
             </DetailSection>
-            {canCancel && selected.status === "open" && (
-              <div className="px-5 py-4">
+            <div className="flex gap-2 px-5 py-4">
+              {canConvert && selected.status === "open" && (
+                <Button onClick={handleConvert} disabled={pending} className="gap-1.5">
+                  <PlusIcon className="h-4 w-4" />
+                  {pending ? "Converting..." : "Convert to sales order"}
+                </Button>
+              )}
+              {canCancel && selected.status === "open" && (
                 <Button variant="destructive" onClick={() => setConfirmingCancel(true)}>
                   Cancel quotation
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
           </>
         )}
       </Sheet>

@@ -1,23 +1,110 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { Card, EmptyState } from "@erp/ui/card";
 import { Badge, type BadgeTone } from "@erp/ui/badge";
 import { Button } from "@erp/ui/button";
 import { Pagination } from "@erp/ui/pagination";
 import { Sheet } from "@erp/ui/sheet";
+import { useToast } from "@erp/ui/toast";
 import { DataTable, type DataTableColumn } from "@erp/ui/data-table";
 import { PlusIcon, UsersIcon, SearchIcon } from "@/components/icons";
+import { EmployeeForm } from "../hr/employees/employee-form";
+import { linkEmployeeToUserAction } from "../hr/employees/actions";
 import { InviteUserForm } from "./invite-form";
-import { DeactivateButton } from "./deactivate-button";
+import { UserRowMenu } from "./deactivate-button";
 
 export interface UserRow {
   id: string;
   name: string;
   email: string;
   isActive: boolean;
+  isEmployee: boolean;
+  linkedEmployeeId: string | null;
+  isPayrollEligible: boolean;
   roleNames: string[];
   branchNames: string[];
+}
+
+interface UnlinkedEmployee {
+  id: string;
+  label: string;
+}
+
+function AddEmployeeSheetBody({
+  user,
+  branches,
+  unlinkedEmployees,
+  onDone,
+}: {
+  user: UserRow;
+  branches: { id: string; name: string }[];
+  unlinkedEmployees: UnlinkedEmployee[];
+  onDone: () => void;
+}) {
+  const [mode, setMode] = useState<"choose" | "create">(unlinkedEmployees.length > 0 ? "choose" : "create");
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
+  const [pending, startTransition] = useTransition();
+  const toast = useToast();
+
+  if (mode === "create") {
+    return (
+      <>
+        {unlinkedEmployees.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setMode("choose")}
+            className="mx-5 mt-4 w-fit text-xs font-medium text-brand-700 hover:underline"
+          >
+            ← Link to an existing employee record instead
+          </button>
+        )}
+        <EmployeeForm branches={branches} initialName={user.name} initialLinkedUserId={user.id} onDone={onDone} />
+      </>
+    );
+  }
+
+  function handleLink() {
+    if (!selectedEmployeeId) return;
+    startTransition(async () => {
+      const result = await linkEmployeeToUserAction(selectedEmployeeId, user.id);
+      if (result?.error) {
+        toast(result.error, "error");
+      } else {
+        toast("Linked to the existing employee record.", "success");
+        onDone();
+      }
+    });
+  }
+
+  return (
+    <div className="flex h-full flex-col justify-between p-5">
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-slate-600">
+          If {user.name} already has an employee record in HR (added before they had a login), link to it instead of
+          creating a duplicate.
+        </p>
+        <select
+          value={selectedEmployeeId}
+          onChange={(e) => setSelectedEmployeeId(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        >
+          <option value="">Select an existing employee…</option>
+          {unlinkedEmployees.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.label}
+            </option>
+          ))}
+        </select>
+        <Button onClick={handleLink} disabled={!selectedEmployeeId || pending} className="w-fit">
+          {pending ? "Linking..." : "Link to this employee"}
+        </Button>
+      </div>
+      <button type="button" onClick={() => setMode("create")} className="w-fit text-xs font-medium text-brand-700 hover:underline">
+        None of these — create a new employee record →
+      </button>
+    </div>
+  );
 }
 
 const ROLE_TONES: BadgeTone[] = ["brand", "amber", "sky", "violet", "accent", "rose"];
@@ -49,13 +136,18 @@ export function UsersClient({
   roles,
   branches,
   canManage,
+  canAddEmployee,
+  unlinkedEmployees,
 }: {
   users: UserRow[];
   roles: { id: string; name: string }[];
   branches: { id: string; name: string }[];
   canManage: boolean;
+  canAddEmployee: boolean;
+  unlinkedEmployees: UnlinkedEmployee[];
 }) {
   const [createOpen, setCreateOpen] = useState(false);
+  const [addEmployeeFor, setAddEmployeeFor] = useState<UserRow | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -83,21 +175,23 @@ export function UsersClient({
   const columns: DataTableColumn<UserRow>[] = [
     {
       key: "name",
-      header: "Name",
+      header: "Staff",
       render: (u) => (
         <div className="flex items-center gap-2.5">
           <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${avatarToneFor(u.id)}`}>
             {initialsOf(u.name)}
           </span>
-          <span className="font-semibold text-slate-900">{u.name}</span>
+          <div className="min-w-0">
+            <div className="font-semibold text-slate-900">{u.name}</div>
+            <div className="truncate text-xs text-slate-400">{u.email}</div>
+          </div>
         </div>
       ),
     },
-    { key: "email", header: "Email", render: (u) => <span className="text-slate-600">{u.email}</span> },
     {
       key: "branches",
       header: "Branch access",
-      hideBelow: "md",
+      hideBelow: "lg",
       render: (u) => <span className="text-slate-600">{u.branchNames.length === 0 ? "All branches" : u.branchNames.join(", ")}</span>,
     },
     {
@@ -128,7 +222,18 @@ export function UsersClient({
       header: "",
       align: "right",
       className: "whitespace-nowrap",
-      render: (u) => (canManage ? <DeactivateButton userId={u.id} isActive={u.isActive} /> : null),
+      render: (u) => (
+        <UserRowMenu
+          userId={u.id}
+          isActive={u.isActive}
+          canManage={canManage}
+          canAddEmployee={canAddEmployee}
+          isPayrollEligible={u.isPayrollEligible}
+          isEmployee={u.isEmployee}
+          linkedEmployeeId={u.linkedEmployeeId}
+          onAddToPayroll={() => setAddEmployeeFor(u)}
+        />
+      ),
     },
   ];
 
@@ -198,6 +303,23 @@ export function UsersClient({
         icon={<UsersIcon className="h-4 w-4" />}
       >
         <InviteUserForm roles={roles} branches={branches} onDone={() => setCreateOpen(false)} />
+      </Sheet>
+
+      <Sheet
+        open={!!addEmployeeFor}
+        onClose={() => setAddEmployeeFor(null)}
+        title="Add as payroll employee"
+        description={`Set up ${addEmployeeFor?.name ?? "this staff member"} for payroll — salary, EPF/ETF and banking.`}
+        icon={<UsersIcon className="h-4 w-4" />}
+      >
+        {addEmployeeFor && (
+          <AddEmployeeSheetBody
+            user={addEmployeeFor}
+            branches={branches}
+            unlinkedEmployees={unlinkedEmployees}
+            onDone={() => setAddEmployeeFor(null)}
+          />
+        )}
       </Sheet>
     </>
   );

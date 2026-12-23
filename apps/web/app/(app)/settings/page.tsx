@@ -5,6 +5,7 @@ import { tenants } from "@erp/db/schema";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { getEffectiveStatus, getSubscription } from "@erp/core/plans";
 import { PageHeader, Card } from "@erp/ui/card";
+import { Badge, toneForStatus } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
 import { SettingsForm } from "./settings-form";
 import {
@@ -48,10 +49,12 @@ export default async function SettingsPage() {
                     {subscription?.billingCycle === "lifetime" ? "Lifetime" : "Monthly"}
                   </span>
                 </div>
-                <p className="text-slate-600">
-                  {subscription?.plan ? subscription.plan.toUpperCase() : "POS"} ·{" "}
-                  {getEffectiveStatus(subscription).replace("_", " ")}
-                </p>
+                <div className="flex items-center gap-2 text-slate-600">
+                  <span>{subscription?.plan ? subscription.plan.toUpperCase() : "POS"}</span>
+                  <Badge tone={toneForStatus(getEffectiveStatus(subscription))}>
+                    {getEffectiveStatus(subscription).replace("_", " ")}
+                  </Badge>
+                </div>
               </div>
               <Link
                 href="/settings/plan"

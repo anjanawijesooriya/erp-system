@@ -144,7 +144,7 @@ export function BomClient({ boms, variants, canManage }: { boms: BomRow[]; varia
                           {l.componentName}
                           <div className="text-xs text-slate-400">{l.componentSku}</div>
                         </td>
-                        <td className="px-3 py-1.5 text-right">{l.quantity}</td>
+                        <td className="px-3 py-1.5 text-right">{Number(l.quantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                         <td className="px-3 py-1.5 text-right">{l.unitCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                         <td className="px-3 py-1.5 text-right font-medium">{(l.unitCost * Number(l.quantity)).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                       </tr>

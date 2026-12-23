@@ -132,8 +132,8 @@ export function StockCountsClient({
                       return (
                         <tr key={l.id} className="border-t border-slate-100">
                           <td className="px-3 py-1.5">{l.productVariant?.sku}</td>
-                          <td className="px-3 py-1.5 text-right">{l.systemQuantity}</td>
-                          <td className="px-3 py-1.5 text-right">{l.countedQuantity}</td>
+                          <td className="px-3 py-1.5 text-right">{Number(l.systemQuantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                          <td className="px-3 py-1.5 text-right">{Number(l.countedQuantity).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                           <td className={`px-3 py-1.5 text-right font-medium ${variance !== 0 ? "text-amber-600" : "text-slate-400"}`}>
                             {variance > 0 ? "+" : ""}
                             {variance}

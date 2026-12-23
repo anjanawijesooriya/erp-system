@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createQuotation, quotationInput, cancelQuotation } from "@erp/core/sales";
+import { createQuotation, quotationInput, cancelQuotation, convertQuotationToOrder } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -47,6 +47,21 @@ export async function createQuotationAction(
   }
 
   revalidatePath("/sales/quotations");
+  return {};
+}
+
+export async function convertQuotationToOrderAction(quotationId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.SALES_ORDER_CREATE);
+
+  try {
+    await convertQuotationToOrder(tenantId, userId, quotationId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to convert quotation to order" };
+  }
+
+  revalidatePath("/sales/quotations");
+  revalidatePath("/sales/orders");
   return {};
 }
 

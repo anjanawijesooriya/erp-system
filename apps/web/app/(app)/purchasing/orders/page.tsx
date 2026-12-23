@@ -1,4 +1,5 @@
 import { listPurchaseOrders } from "@erp/core/purchasing";
+import { listReorderSuggestions } from "@erp/core/inventory";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -11,13 +12,14 @@ import { PurchaseOrdersClient } from "./po-client";
 
 export default async function PurchaseOrdersPage() {
   const { tenantId, userId } = await requireSession();
-  const [orders, branches, suppliers, variants, canCreate, canCancel] = await Promise.all([
+  const [orders, branches, suppliers, variants, canCreate, canCancel, reorderSuggestions] = await Promise.all([
     listPurchaseOrders(tenantId),
     getBranchOptions(tenantId),
     getSupplierOptions(tenantId),
     getVariantOptions(tenantId),
     can(userId, PERMISSIONS.PURCHASE_ORDER_CREATE),
     can(userId, PERMISSIONS.PURCHASE_ORDER_CANCEL),
+    listReorderSuggestions(tenantId),
   ]);
 
   const ready = branches.length > 0 && suppliers.length > 0 && variants.length > 0;
@@ -44,6 +46,7 @@ export default async function PurchaseOrdersPage() {
         variants={variants}
         canCreate={canCreate && ready}
         canCancel={canCancel}
+        reorderSuggestions={reorderSuggestions}
       />
     </main>
     </ModuleGate>

@@ -126,7 +126,7 @@ export function AdjustmentsClient({
                             {delta > 0 ? "+" : ""}
                             {l.quantityDelta}
                           </td>
-                          <td className="px-3 py-1.5 text-right">{l.unitCost}</td>
+                          <td className="px-3 py-1.5 text-right">{Number(l.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                         </tr>
                       );
                     })}

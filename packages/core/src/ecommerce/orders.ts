@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { channelOrders, channelProductLinks, customers, salesChannels, warehouses } from "@erp/db/schema";
 import { z } from "zod";
-import { createSalesOrder } from "../sales/sales-orders";
+import { createSalesOrder, closeSalesOrder } from "../sales/sales-orders";
 import { createDelivery } from "../sales/deliveries";
 import { createSalesInvoice } from "../sales/sales-invoices";
 
@@ -217,6 +217,9 @@ async function autoFulfillChannelOrder(
       note: `Online order ${input.externalOrderId} — ${input.customerName}`,
       lines: input.lines,
     });
+
+    // Fully delivered and billed — nothing left for anyone to action on this order.
+    await closeSalesOrder(tenantId, input.salesOrderId);
 
     return { deliveryId: delivery.id, invoiceId: invoice.id };
   } catch (err) {

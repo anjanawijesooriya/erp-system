@@ -11,6 +11,13 @@ import { PlusIcon, ReceiptIcon } from "@/components/icons";
 import { PurchaseOrderForm } from "./po-form";
 import { cancelPurchaseOrderAction } from "./actions";
 
+interface ReorderSuggestion {
+  productVariantId: string;
+  label: string;
+  suggestedQty: number;
+  shortages: { warehouseName: string; onHand: number; reorderLevel: number }[];
+}
+
 interface Order {
   id: string;
   docNumber: string;
@@ -29,6 +36,7 @@ export function PurchaseOrdersClient({
   variants,
   canCreate,
   canCancel,
+  reorderSuggestions,
 }: {
   orders: Order[];
   branches: { id: string; name: string }[];
@@ -36,14 +44,29 @@ export function PurchaseOrdersClient({
   variants: { id: string; label: string }[];
   canCreate: boolean;
   canCancel: boolean;
+  reorderSuggestions: ReorderSuggestion[];
 }) {
   const [createOpen, setCreateOpen] = useState(false);
+  const [prefilledLines, setPrefilledLines] = useState<{ productVariantId: string; quantity: number; unitCost: number }[] | undefined>(undefined);
+  const [formKey, setFormKey] = useState(0);
   const [selected, setSelected] = useState<Order | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [pending, startTransition] = useTransition();
   const toast = useToast();
 
   const variantLabel = (id: string) => variants.find((v) => v.id === id)?.label ?? id;
+
+  function openCreateWithReorderSuggestions() {
+    setPrefilledLines(reorderSuggestions.map((s) => ({ productVariantId: s.productVariantId, quantity: s.suggestedQty, unitCost: 0 })));
+    setFormKey((k) => k + 1);
+    setCreateOpen(true);
+  }
+
+  function openCreateBlank() {
+    setPrefilledLines(undefined);
+    setFormKey((k) => k + 1);
+    setCreateOpen(true);
+  }
 
   function handleCancel() {
     if (!selected) return;
@@ -61,9 +84,32 @@ export function PurchaseOrdersClient({
 
   return (
     <>
+      {canCreate && reorderSuggestions.length > 0 && (
+        <Card className="mb-6 border-warning-200 bg-warning-50/50 p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-semibold text-warning-800">
+                {reorderSuggestions.length} item{reorderSuggestions.length === 1 ? "" : "s"} below reorder level
+              </p>
+              <p className="mt-0.5 text-xs text-warning-700">
+                {reorderSuggestions
+                  .slice(0, 4)
+                  .map((s) => s.label)
+                  .join(", ")}
+                {reorderSuggestions.length > 4 ? `, +${reorderSuggestions.length - 4} more` : ""}
+              </p>
+            </div>
+            <Button size="sm" onClick={openCreateWithReorderSuggestions} className="flex-shrink-0 gap-1.5">
+              <PlusIcon className="h-4 w-4" />
+              Create PO from these
+            </Button>
+          </div>
+        </Card>
+      )}
+
       {canCreate && (
         <div className="mb-6 flex justify-end">
-          <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
+          <Button onClick={openCreateBlank} className="gap-1.5">
             <PlusIcon className="h-4 w-4" />
             New purchase order
           </Button>
@@ -118,7 +164,7 @@ export function PurchaseOrdersClient({
         description="Request stock from a supplier."
         icon={<ReceiptIcon className="h-4 w-4" />}
       >
-        <PurchaseOrderForm branches={branches} suppliers={suppliers} variants={variants} />
+        <PurchaseOrderForm key={formKey} branches={branches} suppliers={suppliers} variants={variants} initialLines={prefilledLines} />
       </Sheet>
 
       <Sheet
@@ -153,8 +199,8 @@ export function PurchaseOrdersClient({
                     {selected.lines.map((l, i) => (
                       <tr key={i} className="border-t border-slate-100">
                         <td className="px-3 py-1.5">{variantLabel(l.productVariantId)}</td>
-                        <td className="px-3 py-1.5 text-right">{l.orderedQty}</td>
-                        <td className="px-3 py-1.5 text-right">{l.unitCost}</td>
+                        <td className="px-3 py-1.5 text-right">{Number(l.orderedQty).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                        <td className="px-3 py-1.5 text-right">{Number(l.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                         <td className="px-3 py-1.5 text-right font-medium">
                           {(Number(l.orderedQty) * Number(l.unitCost)).toLocaleString()}
                         </td>
