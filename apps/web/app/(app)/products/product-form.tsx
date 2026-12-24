@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Button } from "@erp/ui/button";
-import { Label } from "@erp/ui/input";
+import { Label, Select } from "@erp/ui/input";
 import { FormBody, FormFooter, FormSectionLabel } from "@erp/ui/form";
 import { useToast } from "@erp/ui/toast";
 import { PlusIcon } from "@/components/icons";
@@ -15,10 +15,14 @@ const inputClass =
 export function ProductForm({
   mode,
   product,
+  warehouses = [],
+  unitCodes = [],
   onDone,
 }: {
   mode: "create" | "edit";
   product?: ProductRow;
+  warehouses?: { id: string; label: string }[];
+  unitCodes?: string[];
   onDone: () => void;
 }) {
   const action = mode === "edit" ? updateProductAction : createProductAction;
@@ -28,6 +32,8 @@ export function ProductForm({
 
   const [costPrice, setCostPrice] = useState(product?.costPrice ?? "0");
   const [sellingPrice, setSellingPrice] = useState(product?.sellingPrice ?? "0");
+  const [unitChoice, setUnitChoice] = useState(unitCodes[0] ?? "PCS");
+  const isCustomUnit = unitChoice === "__custom__";
 
   const cost = Number(costPrice) || 0;
   const price = Number(sellingPrice) || 0;
@@ -70,7 +76,26 @@ export function ProductForm({
       {mode === "create" && (
         <div>
           <Label>Base unit code</Label>
-          <input name="baseUomCode" required placeholder="PCS" className={inputClass} />
+          <Select value={unitChoice} onChange={(e) => setUnitChoice(e.target.value)}>
+            {unitCodes.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+            <option value="__custom__">+ New unit…</option>
+          </Select>
+          {isCustomUnit ? (
+            <input
+              key="custom"
+              name="baseUomCode"
+              required
+              autoFocus
+              placeholder="e.g. BAG"
+              className={`${inputClass} mt-2`}
+            />
+          ) : (
+            <input key="picked" type="hidden" name="baseUomCode" value={unitChoice} />
+          )}
         </div>
       )}
       <div className="col-span-2">
@@ -125,6 +150,27 @@ export function ProductForm({
           Track batch number &amp; expiry for this item
         </label>
       </div>
+
+      {mode === "create" && warehouses.length > 0 && (
+        <>
+          <FormSectionLabel>Initial stock (optional)</FormSectionLabel>
+          <div>
+            <Label>Warehouse</Label>
+            <select name="openingWarehouseId" className={inputClass} defaultValue="">
+              <option value="">— No opening stock —</option>
+              {warehouses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <Label>Quantity</Label>
+            <input name="openingQuantity" type="number" step="0.01" min="0" placeholder="0" className={inputClass} />
+          </div>
+        </>
+      )}
 
       {mode === "edit" && (
         <div className="col-span-3">

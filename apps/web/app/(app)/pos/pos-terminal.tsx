@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 import { Button } from "@erp/ui/button";
 import { Select } from "@erp/ui/input";
 import { Badge } from "@erp/ui/badge";
@@ -8,6 +8,8 @@ import { checkoutPosSaleAction, closeRegisterAction } from "./actions";
 import { OpenRegisterForm } from "./open-register-form";
 import { RegisterStatusBar } from "./register-status-bar";
 import type { PosVariantOption } from "@/lib/pos-options";
+import { useBarcodeScan } from "@/lib/use-barcode-scan";
+import { buildReceiptHtml, printReceiptHtml, type ReceiptPrintItem } from "@/lib/receipt-print";
 
 interface StockRow {
   warehouseId: string;
@@ -39,12 +41,34 @@ function colorFor(id: string) {
   return CARD_COLORS[hash % CARD_COLORS.length];
 }
 
+interface HeldSale {
+  id: string;
+  cart: CartLine[];
+  customerId: string;
+  method: "cash" | "bank" | "cheque";
+  tendered: string;
+  createdAt: string;
+}
+
+interface CompletedSale {
+  docNumber: string;
+  total: number;
+  method: "cash" | "bank" | "cheque";
+  amountTendered: number | null;
+  customerName: string | null;
+  items: ReceiptPrintItem[];
+  completedAt: string;
+}
+
 export function PosTerminal({
   branches,
   warehouses,
   customers,
   variants,
   stock,
+  shopName,
+  shopAddress,
+  shopPhone,
   openSession,
 }: {
   branches: { id: string; name: string }[];
@@ -52,16 +76,22 @@ export function PosTerminal({
   customers: { id: string; label: string }[];
   variants: PosVariantOption[];
   stock: StockRow[];
+  shopName: string;
+  shopAddress?: string | null;
+  shopPhone?: string | null;
   openSession: { id: string; openingBalance: string; openedAt: string; openedByName: string } | null;
 }) {
   const [branchId] = useState(branches[0]?.id ?? "");
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id ?? "");
   const [customerId, setCustomerId] = useState("");
   const [method, setMethod] = useState<"cash" | "bank" | "cheque">("cash");
+  const [tendered, setTendered] = useState("");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [receipt, setReceipt] = useState<{ docNumber: string; total: string } | null>(null);
+  const [heldSales, setHeldSales] = useState<HeldSale[]>([]);
+  const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [closeSummary, setCloseSummary] = useState<{ expected: string; counted: string; variance: string } | null>(null);
   const [closeError, setCloseError] = useState<string | null>(null);
@@ -97,12 +127,25 @@ export function PosTerminal({
 
   const total = useMemo(() => cart.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0), [cart]);
   const itemCount = useMemo(() => cart.reduce((sum, l) => sum + l.quantity, 0), [cart]);
+  const tenderedAmount = tendered.trim() === "" ? null : Number(tendered);
+  const change = tenderedAmount !== null ? tenderedAmount - total : null;
+  const tenderedTooLow = method === "cash" && tenderedAmount !== null && tenderedAmount < total;
 
   function addToCart(variant: PosVariantOption) {
-    setReceipt(null);
+    const available = stockMap.get(variant.id) ?? 0;
+    if (available <= 0) {
+      setScanError(`${variant.name} is out of stock.`);
+      return;
+    }
+    setScanError(null);
+    setCompletedSale(null);
     setCart((prev) => {
       const existing = prev.find((l) => l.productVariantId === variant.id);
       if (existing) {
+        if (existing.quantity + 1 > available) {
+          setScanError(`Only ${available} of ${variant.name} in stock.`);
+          return prev;
+        }
         return prev.map((l) => (l.productVariantId === variant.id ? { ...l, quantity: l.quantity + 1 } : l));
       }
       return [
@@ -110,6 +153,61 @@ export function PosTerminal({
         { productVariantId: variant.id, name: variant.name, sku: variant.sku, quantity: 1, unitPrice: Number(variant.sellingPrice) },
       ];
     });
+  }
+
+  const handleBarcodeScan = useCallback(
+    (code: string) => {
+      const match = variants.find((v) => v.sku.toLowerCase() === code.toLowerCase());
+      if (!match) {
+        setScanError(`No product found for barcode: ${code}`);
+        return;
+      }
+      addToCart(match);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [variants, stockMap],
+  );
+  useBarcodeScan(handleBarcodeScan, { enabled: !!openSession });
+
+  function clearCart() {
+    setCart([]);
+    setTendered("");
+    setCompletedSale(null);
+    setError(null);
+  }
+
+  function holdSale() {
+    if (cart.length === 0) return;
+    if (heldSales.length >= 5) {
+      setError("You can hold up to 5 sales at once — resume or clear one first.");
+      return;
+    }
+    setHeldSales((prev) => [...prev, { id: crypto.randomUUID(), cart, customerId, method, tendered, createdAt: new Date().toISOString() }]);
+    setCart([]);
+    setTendered("");
+    setCustomerId("");
+    setCompletedSale(null);
+    setError(null);
+  }
+
+  function resumeSale(id: string) {
+    if (cart.length > 0) {
+      setError("Clear or hold the current sale before resuming another.");
+      return;
+    }
+    const held = heldSales.find((h) => h.id === id);
+    if (!held) return;
+    setCart(held.cart);
+    setCustomerId(held.customerId);
+    setMethod(held.method);
+    setTendered(held.tendered);
+    setHeldSales((prev) => prev.filter((h) => h.id !== id));
+    setCompletedSale(null);
+    setError(null);
+  }
+
+  function discardHeldSale(id: string) {
+    setHeldSales((prev) => prev.filter((h) => h.id !== id));
   }
 
   function setQuantity(productVariantId: string, quantity: number) {
@@ -126,8 +224,21 @@ export function PosTerminal({
 
   function checkout() {
     if (cart.length === 0) return;
+    if (tenderedTooLow) {
+      setError("Amount tendered must be at least the total.");
+      return;
+    }
     setError(null);
-    setReceipt(null);
+    setCompletedSale(null);
+
+    const customerName = customers.find((c) => c.id === customerId)?.label ?? null;
+    const soldItems: ReceiptPrintItem[] = cart.map((l) => ({
+      name: l.name,
+      sku: l.sku,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      lineTotal: l.quantity * l.unitPrice,
+    }));
 
     const formData = new FormData();
     formData.set("branchId", branchId);
@@ -145,9 +256,37 @@ export function PosTerminal({
         setError(result.error);
         return;
       }
-      setReceipt({ docNumber: result.docNumber ?? "", total: result.total ?? "" });
+      setCompletedSale({
+        docNumber: result.docNumber ?? "",
+        total: Number(result.total ?? 0),
+        method,
+        amountTendered: method === "cash" ? (tenderedAmount ?? Number(result.total ?? 0)) : null,
+        customerName,
+        items: soldItems,
+        completedAt: new Date().toISOString(),
+      });
       setCart([]);
+      setTendered("");
     });
+  }
+
+  function printReceipt() {
+    if (!completedSale) return;
+    const html = buildReceiptHtml({
+      shopName,
+      shopAddress,
+      shopPhone,
+      customerName: completedSale.customerName,
+      paymentMethod: completedSale.method,
+      total: completedSale.total,
+      amountTendered: completedSale.amountTendered,
+      createdAt: completedSale.completedAt,
+      items: completedSale.items,
+      refCode: completedSale.docNumber,
+    });
+    if (!printReceiptHtml(html)) {
+      setError("Allow pop-ups to print the receipt.");
+    }
   }
 
   const varianceBanner = closeSummary && (
@@ -205,7 +344,14 @@ export function PosTerminal({
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name or SKU..."
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && filteredVariants.length > 0) {
+                  addToCart(filteredVariants[0]);
+                  setSearch("");
+                }
+              }}
+              placeholder="Search or scan barcode..."
+              title="Barcode scanner ready — scan anywhere on this screen"
               className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
             />
           </div>
@@ -217,16 +363,21 @@ export function PosTerminal({
             ))}
           </Select>
         </div>
+        {scanError && <p className="mt-2 text-xs font-medium text-danger-600">{scanError}</p>}
 
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {filteredVariants.map((v) => {
             const qty = stockMap.get(v.id) ?? 0;
+            const outOfStock = qty <= 0;
             return (
             <button
               key={v.id}
               type="button"
+              disabled={outOfStock}
               onClick={() => addToCart(v)}
-              className="group flex flex-col items-start rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
+              className={`group flex flex-col items-start rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-all ${
+                outOfStock ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
+              }`}
             >
               <div className="flex w-full items-start justify-between">
                 <div className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold ${colorFor(v.id)}`}>
@@ -251,6 +402,24 @@ export function PosTerminal({
       {/* Cart */}
       <div className="lg:col-span-2">
         <div className="sticky top-20 rounded-xl border border-slate-200 bg-white shadow-sm">
+          {heldSales.length > 0 && (
+            <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
+              {heldSales.map((h, i) => {
+                const heldTotal = h.cart.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
+                const heldItems = h.cart.reduce((sum, l) => sum + l.quantity, 0);
+                return (
+                  <div key={h.id} className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+                    <button type="button" onClick={() => resumeSale(h.id)} className="font-medium hover:underline">
+                      Hold {i + 1} · {heldItems} item{heldItems === 1 ? "" : "s"} · {heldTotal.toLocaleString()}
+                    </button>
+                    <button type="button" onClick={() => discardHeldSale(h.id)} className="text-amber-600 hover:text-amber-900" title="Discard held sale">
+                      ×
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div className="space-y-3 border-b border-slate-100 p-4">
             <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
               <option value="">Walk-in customer</option>
@@ -310,6 +479,16 @@ export function PosTerminal({
           </div>
 
           <div className="space-y-3 border-t border-slate-100 p-4">
+            {cart.length > 0 && (
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={holdSale} className="flex-1">
+                  Hold sale
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={clearCart} className="flex-1">
+                  Clear cart
+                </Button>
+              </div>
+            )}
             <div className="flex items-baseline justify-between">
               <span className="text-sm text-slate-500">{itemCount} item{itemCount === 1 ? "" : "s"}</span>
               <span className="text-2xl font-semibold text-slate-900">{total.toLocaleString()}</span>
@@ -319,14 +498,47 @@ export function PosTerminal({
               <option value="bank">Bank</option>
               <option value="cheque">Cheque</option>
             </Select>
-            <Button type="button" onClick={checkout} disabled={pending || cart.length === 0} size="lg" className="w-full">
+            {method === "cash" && (
+              <div className="space-y-2">
+                <input
+                  type="number"
+                  step="0.01"
+                  min={total}
+                  value={tendered}
+                  onChange={(e) => setTendered(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !tenderedTooLow) checkout();
+                  }}
+                  placeholder={`Amount tendered (${total.toLocaleString()})`}
+                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base font-mono shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                />
+                {change !== null && !tenderedTooLow && (
+                  <div className="flex items-center justify-between rounded-lg border border-accent-200 bg-accent-50 px-3.5 py-2">
+                    <span className="text-sm font-medium text-accent-700">Change</span>
+                    <span className="font-mono text-lg font-bold text-accent-700">{change.toLocaleString()}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            <Button type="button" onClick={checkout} disabled={pending || cart.length === 0 || tenderedTooLow} size="lg" className="w-full">
               {pending ? "Processing..." : "Complete sale"}
             </Button>
             {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-            {receipt && (
-              <p className="rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-sm text-accent-700">
-                Sale {receipt.docNumber} completed — {receipt.total}
-              </p>
+            {completedSale && (
+              <div className="space-y-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2.5 text-sm text-accent-700">
+                <p>
+                  Sale {completedSale.docNumber} completed — {completedSale.total.toLocaleString()}
+                </p>
+                {completedSale.method === "cash" && completedSale.amountTendered !== null && completedSale.amountTendered > completedSale.total && (
+                  <p>
+                    Tendered {completedSale.amountTendered.toLocaleString()} · Change{" "}
+                    {(completedSale.amountTendered - completedSale.total).toLocaleString()}
+                  </p>
+                )}
+                <Button type="button" variant="outline" size="sm" onClick={printReceipt} className="w-full">
+                  Print receipt
+                </Button>
+              </div>
             )}
           </div>
         </div>

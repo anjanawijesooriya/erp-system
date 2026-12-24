@@ -7,7 +7,7 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "ERP",
+  title: "Nexora ERP",
   description: "ERP platform for local shops",
 };
 

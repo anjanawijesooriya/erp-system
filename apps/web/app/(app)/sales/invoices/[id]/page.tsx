@@ -144,6 +144,7 @@ export default async function SalesInvoiceDetailPage({ params }: { params: Promi
         {branding.footerNote && (
           <div className="border-t border-slate-100 px-8 py-4 text-sm text-slate-500">{branding.footerNote}</div>
         )}
+        <div className="border-t border-slate-100 px-8 py-3 text-center text-[11px] text-slate-400">Powered by Nexora Technologies</div>
       </div>
     </main>
   );

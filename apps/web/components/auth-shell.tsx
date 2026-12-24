@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LogoMark } from "./logo";
 
 const TENANT_FEATURES = [
   { title: "One ledger, every branch", body: "Stock, sales, and accounting stay in sync across every location." },
@@ -87,9 +88,7 @@ export function AuthShell({
       >
         <div className="px-6 py-10 sm:px-12 sm:py-14 lg:col-span-3">
           <div className="mb-8 flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-700 text-sm font-bold text-white shadow-sm shadow-brand-700/30">
-              N
-            </div>
+            <LogoMark className="h-9 w-9 shadow-sm shadow-brand-700/30" />
             <span className="text-lg font-semibold tracking-tight text-slate-900">Nexora ERP</span>
           </div>
 

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FOOTER_LINKS, NAV_GROUPS, PINNED_LINKS, type NavGroup } from "./app-nav";
 import { useMobileNav } from "./mobile-nav";
+import { LogoMark } from "./logo";
 import {
   BuildingIcon,
   CartIcon,
@@ -111,9 +112,7 @@ export function Sidebar() {
         } ${collapsed ? "md:w-[68px]" : "md:w-64"} ${hydrated ? "" : "invisible"}`}
       >
         <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-200 px-5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-700 text-sm font-bold text-white">
-            N
-          </div>
+          <LogoMark className="h-8 w-8 shrink-0" />
           {!effectiveCollapsed && <span className="text-base font-semibold tracking-tight text-slate-900">Nexora ERP</span>}
           <button
             type="button"

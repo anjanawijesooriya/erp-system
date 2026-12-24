@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { CartIcon, PackageIcon, ReceiptIcon } from "@/components/icons";
+import { LogoMark } from "@/components/logo";
 
 const FEATURES = [
   {
@@ -32,7 +33,7 @@ export default async function RootPage() {
     <div className="bg-white text-slate-900">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 sm:px-12">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand-700 text-sm font-bold text-white">N</span>
+          <LogoMark className="h-7 w-7" />
           <span className="text-[17px] font-bold tracking-tight">Nexora ERP</span>
         </div>
         <div className="flex items-center gap-4">

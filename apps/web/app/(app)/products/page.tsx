@@ -1,17 +1,24 @@
-import { listProducts } from "@erp/core/catalog";
+import { listProducts, listUnitsOfMeasure } from "@erp/core/catalog";
+import { listWarehouses } from "@erp/core/inventory";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { PackageIcon } from "@/components/icons";
 import { ProductsClient } from "./products-client";
 
+const COMMON_UNITS = ["PCS", "BOX", "KG", "G", "L", "ML", "M", "DZ", "PACK", "SET"];
+
 export default async function ProductsPage() {
   const { tenantId, userId } = await requireSession();
-  const [products, canSeeCost, canManage] = await Promise.all([
+  const [products, canSeeCost, canManage, warehouses, tenantUnits] = await Promise.all([
     listProducts(tenantId),
     can(userId, PERMISSIONS.PRODUCT_COST_PRICE_VIEW),
     can(userId, PERMISSIONS.PRODUCT_MANAGE),
+    listWarehouses(tenantId),
+    listUnitsOfMeasure(tenantId),
   ]);
+
+  const unitCodes = Array.from(new Set([...tenantUnits.map((u) => u.code), ...COMMON_UNITS])).sort();
 
   const rows = products.map((p) => {
     const variant = p.variants[0];
@@ -35,7 +42,13 @@ export default async function ProductsPage() {
     <main className="mx-auto max-w-5xl p-8">
       <PageHeader title="Products" description={`${rows.length} product${rows.length === 1 ? "" : "s"}`} icon={<PackageIcon className="h-5 w-5" />} />
 
-      <ProductsClient products={rows} canSeeCost={canSeeCost} canManage={canManage} />
+      <ProductsClient
+        products={rows}
+        canSeeCost={canSeeCost}
+        canManage={canManage}
+        warehouses={warehouses.map((w) => ({ id: w.id, label: `${w.branch.name} — ${w.name}` }))}
+        unitCodes={unitCodes}
+      />
     </main>
   );
 }

@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createProduct, productInput, updateProduct, updateProductInput } from "@erp/core/catalog";
+import { createProduct, getProductVariantBySkuOrBarcode, productInput, updateProduct, updateProductInput } from "@erp/core/catalog";
+import { createAdjustment } from "@erp/core/inventory";
 import { importProductsFromExcel } from "@erp/core/import";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
@@ -28,8 +29,34 @@ export async function createProductAction(
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
   }
 
+  const openingWarehouseId = formData.get("openingWarehouseId");
+  const openingQuantity = Number(formData.get("openingQuantity") || 0);
+  const hasOpeningStock = typeof openingWarehouseId === "string" && openingWarehouseId && openingQuantity > 0;
+
+  if (hasOpeningStock) {
+    await assertCan(userId, PERMISSIONS.STOCK_ADJUST);
+  }
+
   try {
     await createProduct(tenantId, parsed.data);
+
+    if (hasOpeningStock) {
+      const variant = await getProductVariantBySkuOrBarcode(tenantId, parsed.data.sku);
+      if (variant) {
+        await createAdjustment(tenantId, userId, {
+          warehouseId: openingWarehouseId as string,
+          reason: "correction",
+          note: "Opening stock",
+          lines: [
+            {
+              productVariantId: variant.id,
+              quantityDelta: openingQuantity,
+              unitCost: Number(parsed.data.costPrice ?? 0),
+            },
+          ],
+        });
+      }
+    }
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to create product" };
   }

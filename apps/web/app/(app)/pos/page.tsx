@@ -1,6 +1,10 @@
+import { eq } from "drizzle-orm";
+import { db } from "@erp/db";
+import { tenants } from "@erp/db/schema";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { listWarehouses, listStockOnHand } from "@erp/core/inventory";
 import { getOpenRegisterSession } from "@erp/core/pos";
+import { getDocumentBranding } from "@erp/core/tenants";
 import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
@@ -9,13 +13,15 @@ import { PosTerminal } from "./pos-terminal";
 
 export default async function PosPage() {
   const { tenantId, userId } = await requireSession();
-  const [canSell, branches, warehouses, customers, variants, stock] = await Promise.all([
+  const [canSell, branches, warehouses, customers, variants, stock, branding, tenant] = await Promise.all([
     can(userId, PERMISSIONS.POS_SELL),
     getBranchOptions(tenantId),
     listWarehouses(tenantId),
     getCustomerOptions(tenantId),
     getPosVariantOptions(tenantId),
     listStockOnHand(tenantId),
+    getDocumentBranding(tenantId),
+    db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
   ]);
 
   const branchId = branches[0]?.id;
@@ -42,6 +48,9 @@ export default async function PosPage() {
           customers={customers}
           variants={variants}
           stock={stock.map((s) => ({ warehouseId: s.warehouseId, productVariantId: s.productVariantId, quantity: s.quantity }))}
+          shopName={tenant?.name ?? ""}
+          shopAddress={branding.companyAddress}
+          shopPhone={branding.companyPhone}
           openSession={
             openSession
               ? { id: openSession.id, openingBalance: openSession.openingBalance, openedAt: openSession.openedAt.toISOString(), openedByName: openSession.openedBy?.name ?? "" }

@@ -10,6 +10,7 @@ import { PlusIcon, PackageIcon, SearchIcon } from "@/components/icons";
 import { ImportForm } from "@/components/import-form";
 import { ProductForm } from "./product-form";
 import { importProductsAction } from "./actions";
+import { LabelPrintSheet } from "./label-print-sheet";
 
 export interface ProductRow {
   id: string;
@@ -29,16 +30,31 @@ export function ProductsClient({
   products,
   canSeeCost,
   canManage,
+  warehouses,
+  unitCodes,
 }: {
   products: ProductRow[];
   canSeeCost: boolean;
   canManage: boolean;
+  warehouses: { id: string; label: string }[];
+  unitCodes: string[];
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<"all" | "active">("all");
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [labelSheetOpen, setLabelSheetOpen] = useState(false);
+
+  function toggleSelect(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   const filtered = useMemo(() => {
     return products.filter((p) => {
@@ -110,6 +126,20 @@ export function ProductsClient({
         </select>
       </Card>
 
+      {selected.size > 0 && (
+        <Card className="mb-4 flex items-center justify-between p-3">
+          <span className="text-sm font-medium text-slate-700">{selected.size} selected</span>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set())}>
+              Clear
+            </Button>
+            <Button type="button" size="sm" onClick={() => setLabelSheetOpen(true)}>
+              Print barcode labels
+            </Button>
+          </div>
+        </Card>
+      )}
+
       {products.length === 0 ? (
         <Card>
           <EmptyState icon={<PackageIcon className="h-5 w-5" />} title="No products yet." description="Add one to start selling." />
@@ -123,6 +153,23 @@ export function ProductsClient({
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
+                <th className="w-8 px-4 py-2.5">
+                  <input
+                    type="checkbox"
+                    checked={pageRows.length > 0 && pageRows.every((p) => selected.has(p.id))}
+                    onChange={(e) => {
+                      setSelected((prev) => {
+                        const next = new Set(prev);
+                        for (const p of pageRows) {
+                          if (e.target.checked) next.add(p.id);
+                          else next.delete(p.id);
+                        }
+                        return next;
+                      });
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </th>
                 <th className="px-4 py-2.5">Product</th>
                 {canSeeCost && <th className="px-4 py-2.5 text-right">Cost</th>}
                 <th className="px-4 py-2.5 text-right">Price</th>
@@ -139,6 +186,9 @@ export function ProductsClient({
                     onClick={() => canManage && setEditing(p)}
                     className={`border-t border-slate-100 transition-colors hover:bg-slate-50/70 ${canManage ? "cursor-pointer" : ""}`}
                   >
+                    <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleSelect(p.id)} />
+                    </td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
                         <span className="h-9 w-9 flex-shrink-0 rounded-lg bg-slate-100" />
@@ -181,7 +231,7 @@ export function ProductsClient({
         description="Define a product or service once — used across invoices, POS and purchase orders."
         icon={<PackageIcon className="h-4 w-4" />}
       >
-        <ProductForm mode="create" onDone={() => setCreateOpen(false)} />
+        <ProductForm mode="create" warehouses={warehouses} unitCodes={unitCodes} onDone={() => setCreateOpen(false)} />
       </Sheet>
 
       <Sheet
@@ -193,6 +243,12 @@ export function ProductsClient({
       >
         {editing && <ProductForm mode="edit" product={editing} onDone={() => setEditing(null)} />}
       </Sheet>
+
+      <LabelPrintSheet
+        open={labelSheetOpen}
+        onClose={() => setLabelSheetOpen(false)}
+        products={products.filter((p) => selected.has(p.id))}
+      />
     </>
   );
 }
