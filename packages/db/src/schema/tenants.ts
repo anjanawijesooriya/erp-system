@@ -12,6 +12,10 @@ export const tenants = pgTable("tenants", {
   businessType: text("business_type"), // e.g. "hardware", "pharmacy", "grocery_wholesale"
   // Recipient for the daily owner SMS summary (Phase 7) — E.164, e.g. "+94771234567".
   ownerPhone: text("owner_phone"),
+  // Daily summary email (Phase 7) — on by default; dailySummaryEmail overrides
+  // the recipient (defaults to the Owner user's own login email when null).
+  dailySummaryEmailEnabled: boolean("daily_summary_email_enabled").notNull().default(true),
+  dailySummaryEmail: text("daily_summary_email"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

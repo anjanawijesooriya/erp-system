@@ -7,8 +7,7 @@ import { getOpenRegisterSession } from "@erp/core/pos";
 import { getDocumentBranding } from "@erp/core/tenants";
 import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
-import { getCustomerOptions } from "@/lib/party-options";
-import { getPosVariantOptions } from "@/lib/pos-options";
+import { getPosCustomerOptions, getPosVariantOptions } from "@/lib/pos-options";
 import { PosTerminal } from "./pos-terminal";
 
 export default async function PosPage() {
@@ -17,7 +16,7 @@ export default async function PosPage() {
     can(userId, PERMISSIONS.POS_SELL),
     getBranchOptions(tenantId),
     listWarehouses(tenantId),
-    getCustomerOptions(tenantId),
+    getPosCustomerOptions(tenantId),
     getPosVariantOptions(tenantId),
     listStockOnHand(tenantId),
     getDocumentBranding(tenantId),

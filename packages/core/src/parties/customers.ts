@@ -3,7 +3,7 @@ import { db } from "@erp/db";
 import { customers, salesInvoices, salesInvoiceLines, salesPaymentAllocations } from "@erp/db/schema";
 import type { PartyInput } from "./schemas";
 
-const WALK_IN_CUSTOMER_CODE = "WALK-IN";
+export const WALK_IN_CUSTOMER_CODE = "WALK-IN";
 
 export async function listCustomers(tenantId: string) {
   return db.query.customers.findMany({

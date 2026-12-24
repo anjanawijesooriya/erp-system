@@ -2,7 +2,14 @@ import { Worker } from "bullmq";
 import { connection } from "./connection";
 import { scheduleDailySummary } from "./queues/daily-summary";
 import { sendSms } from "./notifylk";
-import { computeDailySummary, formatSummarySms, listTenantsWithSmsEnabled } from "@erp/core/reports";
+import { sendEmail } from "./email";
+import {
+  computeDailySummary,
+  formatSummaryEmail,
+  formatSummarySms,
+  listTenantsForDailySummary,
+  listTenantsWithSmsEnabled,
+} from "@erp/core/reports";
 
 const maintenanceWorker = new Worker(
   "maintenance",
@@ -24,25 +31,40 @@ maintenanceWorker.on("failed", (job, err) => {
 });
 
 /**
- * Daily owner SMS summary (build-plan Phase 7). Fans out one tenant at a
- * time rather than batching, so one tenant's failure (bad phone number,
- * Notify.lk outage) doesn't stop the others.
+ * Daily owner summary (build-plan Phase 7). Email is the default channel —
+ * every tenant always has an Owner user with an email address, and unlike
+ * Notify.lk SMS it costs nothing at this volume. SMS only fires for tenants
+ * that have separately opted in with an owner phone number. Fans out one
+ * tenant at a time rather than batching, so one tenant's failure (bad
+ * address, provider outage) doesn't stop the others.
  */
 const dailySummaryWorker = new Worker(
   "daily-summary",
   async (job) => {
     const today = new Date().toISOString().slice(0, 10);
-    const tenants = await listTenantsWithSmsEnabled();
-    console.log(`[daily-summary] job ${job.id}: sending to ${tenants.length} tenant(s)`);
+    const emailTenants = await listTenantsForDailySummary();
+    const smsTenants = await listTenantsWithSmsEnabled();
+    console.log(
+      `[daily-summary] job ${job.id}: ${emailTenants.length} tenant(s) for email, ${smsTenants.length} for SMS`,
+    );
 
     const results = [];
-    for (const tenant of tenants) {
+    for (const tenant of emailTenants) {
+      if (!tenant.ownerEmail) continue;
+      const summary = await computeDailySummary(tenant.id, today);
+      const { subject, html, text } = formatSummaryEmail(summary);
+      const result = await sendEmail(tenant.ownerEmail, subject, html, text);
+      results.push({ tenantId: tenant.id, channel: "email", ...result });
+    }
+
+    for (const tenant of smsTenants) {
       if (!tenant.ownerPhone) continue;
       const summary = await computeDailySummary(tenant.id, today);
       const message = formatSummarySms(summary);
       const result = await sendSms(tenant.ownerPhone, message);
-      results.push({ tenantId: tenant.id, ...result });
+      results.push({ tenantId: tenant.id, channel: "sms", ...result });
     }
+
     return results;
   },
   { connection },

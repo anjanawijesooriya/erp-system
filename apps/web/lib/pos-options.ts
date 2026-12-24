@@ -1,4 +1,5 @@
 import { listProducts } from "@erp/core/catalog";
+import { listCustomers, WALK_IN_CUSTOMER_CODE } from "@erp/core/parties";
 
 export interface PosVariantOption {
   id: string;
@@ -23,4 +24,15 @@ export async function getPosVariantOptions(tenantId: string): Promise<PosVariant
           sellingPrice: v.sellingPrice,
         })),
     );
+}
+
+/**
+ * Named customers for the POS picker, excluding the synthetic "Walk-in
+ * Customer" record (see getOrCreateWalkInCustomer) — the POS already has its
+ * own built-in "Walk-in customer" option that resolves to that same record,
+ * so listing it a second time here would just show it twice.
+ */
+export async function getPosCustomerOptions(tenantId: string) {
+  const customers = await listCustomers(tenantId);
+  return customers.filter((c) => c.code !== WALK_IN_CUSTOMER_CODE).map((c) => ({ id: c.id, label: c.name }));
 }

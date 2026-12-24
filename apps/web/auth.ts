@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { tenants, users } from "@erp/db/schema";
 import { verifyImpersonationToken } from "@/lib/impersonation";
+import { authConfig } from "./auth.config";
 
 interface AuthorizedUser {
   id: string;
@@ -17,8 +18,7 @@ interface AuthorizedUser {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt" },
-  pages: { signIn: "/login" },
+  ...authConfig,
   providers: [
     Credentials({
       credentials: {
@@ -89,33 +89,4 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
     }),
   ],
-  callbacks: {
-    jwt: async ({ token, user }) => {
-      if (user) {
-        const authorized = user as AuthorizedUser;
-        token.tenantId = authorized.tenantId;
-        // Reset on every sign-in (not just when present) so a normal login
-        // after an impersonated one doesn't inherit a stale flag from the
-        // previous token.
-        token.impersonatedByAdminId = authorized.impersonatedByAdminId;
-        token.impersonatedByEmail = authorized.impersonatedByEmail;
-      }
-      return token;
-    },
-    session: async ({ session, token }) => {
-      if (session.user) {
-        const sessionUser = session.user as typeof session.user & {
-          tenantId?: string;
-          id?: string;
-          impersonatedByAdminId?: string;
-          impersonatedByEmail?: string;
-        };
-        sessionUser.tenantId = token.tenantId as string | undefined;
-        sessionUser.id = token.sub ?? "";
-        sessionUser.impersonatedByAdminId = token.impersonatedByAdminId as string | undefined;
-        sessionUser.impersonatedByEmail = token.impersonatedByEmail as string | undefined;
-      }
-      return session;
-    },
-  },
 });

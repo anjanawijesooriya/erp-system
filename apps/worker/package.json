@@ -13,7 +13,8 @@
     "@erp/core": "*",
     "@erp/db": "*",
     "bullmq": "^5.34.4",
-    "ioredis": "^5.4.2"
+    "ioredis": "^5.4.2",
+    "resend": "^6.51.2"
   },
   "devDependencies": {
     "@erp/config": "*",

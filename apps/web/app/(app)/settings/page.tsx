@@ -63,7 +63,11 @@ export default async function SettingsPage() {
                 View plan &amp; limits
               </Link>
             </Card>
-            <SettingsForm currentPhone={tenant?.ownerPhone ?? null} />
+            <SettingsForm
+              currentPhone={tenant?.ownerPhone ?? null}
+              dailySummaryEmailEnabled={tenant?.dailySummaryEmailEnabled ?? true}
+              dailySummaryEmail={tenant?.dailySummaryEmail ?? null}
+            />
           </section>
 
           <section className="flex flex-col gap-3.5">
