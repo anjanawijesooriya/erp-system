@@ -21,3 +21,5 @@ export * from "./ecommerce";
 export * from "./accountant-portal";
 export * from "./pos";
 export * from "./branding";
+export * from "./deposits";
+export * from "./verticals";

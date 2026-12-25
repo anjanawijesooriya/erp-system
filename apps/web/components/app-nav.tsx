@@ -1,6 +1,10 @@
+import type { TenantFeatureKey } from "@erp/core/plans";
+
 export interface NavLink {
   href: string;
   label: string;
+  /** Only shown when this tenant feature flag is enabled; omit for always-on links. */
+  feature?: TenantFeatureKey;
 }
 
 export interface NavGroup {
@@ -59,6 +63,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/sales/payments", label: "Receipts" },
       { href: "/sales/returns", label: "Sales Returns" },
       { href: "/sales/receivables", label: "Receivables Aging" },
+      { href: "/sales/deposits", label: "Returnable Deposits", feature: "returnable_deposits" },
+      { href: "/sales/loyalty", label: "Loyalty Program", feature: "loyalty_program" },
+      { href: "/sales/appointments", label: "Appointments", feature: "appointments" },
+      { href: "/sales/routes", label: "Delivery Routes", feature: "route_distribution" },
     ],
   },
   {

@@ -197,6 +197,48 @@
       "when": 1798126376794,
       "tag": "0027_volatile_vision",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798226706322,
+      "tag": "0028_aromatic_zaladane",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798226706323,
+      "tag": "0029_enable_rls_tenant_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798226973376,
+      "tag": "0030_exotic_mastermind",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798226973377,
+      "tag": "0031_enable_rls_returnable_deposits",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798227391136,
+      "tag": "0032_equal_prima",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798227391137,
+      "tag": "0033_enable_rls_verticals",
+      "breakpoints": true
     }
   ]
 }

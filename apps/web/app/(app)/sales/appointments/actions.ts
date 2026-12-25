@@ -1,0 +1,54 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { appointmentInput, createAppointment, setAppointmentStatus } from "@erp/core/sales";
+import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertFeature } from "@erp/core/plans";
+import { requireSession } from "@/lib/session";
+
+export async function createAppointmentAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertFeature(tenantId, "appointments");
+  await assertCan(userId, PERMISSIONS.APPOINTMENT_MANAGE);
+
+  const parsed = appointmentInput.safeParse({
+    customerId: formData.get("customerId"),
+    title: formData.get("title"),
+    scheduledAt: formData.get("scheduledAt"),
+    note: formData.get("note") || undefined,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await createAppointment(tenantId, parsed.data);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to create appointment" };
+  }
+
+  revalidatePath("/sales/appointments");
+  return {};
+}
+
+export async function setAppointmentStatusAction(
+  appointmentId: string,
+  status: "completed" | "cancelled",
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertFeature(tenantId, "appointments");
+  await assertCan(userId, PERMISSIONS.APPOINTMENT_MANAGE);
+
+  try {
+    await setAppointmentStatus(tenantId, appointmentId, status);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update appointment" };
+  }
+
+  revalidatePath("/sales/appointments");
+  return {};
+}

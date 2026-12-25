@@ -44,6 +44,10 @@ export const PERMISSIONS = {
   DELIVERY_CREATE: "sales.delivery.create",
   SALES_PAYMENT_CREATE: "sales.payment.create",
   SALES_RETURN_CREATE: "sales.return.create",
+  DEPOSIT_MANAGE: "sales.deposit.manage",
+  LOYALTY_MANAGE: "sales.loyalty.manage",
+  APPOINTMENT_MANAGE: "sales.appointment.manage",
+  DELIVERY_ROUTE_MANAGE: "sales.delivery_route.manage",
   RECEIVABLES_VIEW: "sales.receivables.view",
   POS_SELL: "sales.pos.sell",
 

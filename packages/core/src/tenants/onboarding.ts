@@ -6,6 +6,7 @@ import { branches, tenants, userRoles, users } from "@erp/db/schema";
 import { seedGlobalPermissions, seedSystemRolesForTenant } from "../rbac/seed-tenant-roles";
 import { seedChartOfAccounts } from "../accounting/seed-chart-of-accounts";
 import { createSubscription } from "../plans/subscriptions";
+import { applyBusinessTypePreset } from "../plans/tenant-features";
 
 export const onboardingInput = z.object({
   shopName: z.string().min(1).max(200),
@@ -76,6 +77,7 @@ export async function onboardTenant(input: OnboardingInput) {
     await tx.insert(userRoles).values({ userId: owner.id, roleId: ownerRoleId });
 
     await seedChartOfAccounts(tenant.id, input.businessType, tx);
+    await applyBusinessTypePreset(tenant.id, input.businessType, tx);
 
     return { tenant, owner };
   });

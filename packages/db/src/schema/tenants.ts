@@ -1,4 +1,4 @@
-import { boolean, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 /**
  * A tenant is one shop/company subscribing to the platform.
@@ -20,6 +20,40 @@ export const tenants = pgTable("tenants", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Business-vertical modules a tenant can turn on/off independently of their
+ * paid plan tier (see packages/core/src/plans/plan-tiers.ts for the separate,
+ * tier-gated ModuleKey axis). Keep this list in sync with
+ * packages/core/src/plans/tenant-features.ts's TenantFeatureKey type.
+ */
+export const tenantFeatureEnum = pgEnum("tenant_feature", [
+  "service_jobs",
+  "estimates",
+  "appointments",
+  "returnable_deposits",
+  "loyalty_program",
+  "gift_vouchers",
+  "project_costing",
+  "multi_option_quotes",
+  "route_distribution",
+  "courier_integrations",
+]);
+
+export const tenantFeatures = pgTable(
+  "tenant_features",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    feature: tenantFeatureEnum("feature").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("tenant_features_tenant_feature_idx").on(table.tenantId, table.feature)],
+);
 
 export const branches = pgTable(
   "branches",

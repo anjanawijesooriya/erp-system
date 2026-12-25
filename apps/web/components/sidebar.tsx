@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { FOOTER_LINKS, NAV_GROUPS, PINNED_LINKS, type NavGroup } from "./app-nav";
+import type { TenantFeatureKey } from "@erp/core/plans";
+import { FOOTER_LINKS, NAV_GROUPS, PINNED_LINKS, type NavGroup, type NavLink } from "./app-nav";
 import { useMobileNav } from "./mobile-nav";
 import { LogoMark } from "./logo";
 import {
@@ -60,7 +61,11 @@ function isActive(pathname: string, href: string) {
 
 const COLLAPSE_KEY = "erp-sidebar-collapsed";
 
-export function Sidebar() {
+function isVisible(link: NavLink, enabledFeatures: TenantFeatureKey[]) {
+  return !link.feature || enabledFeatures.includes(link.feature);
+}
+
+export function Sidebar({ enabledFeatures = [] }: { enabledFeatures?: TenantFeatureKey[] }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -150,15 +155,18 @@ export function Sidebar() {
 
         <div className="space-y-1">
           {NAV_GROUPS.map((group) => {
+            const visibleLinks = group.links.filter((link) => isVisible(link, enabledFeatures));
+            if (visibleLinks.length === 0) return null;
+
             const colors = COLOR_CLASSES[group.color];
             const GroupIcon = GROUP_ICONS[group.label] ?? HomeIcon;
-            const groupActive = group.links.some((l) => isActive(pathname, l.href));
+            const groupActive = visibleLinks.some((l) => isActive(pathname, l.href));
 
             if (effectiveCollapsed) {
               return (
                 <div key={group.label} className="group relative">
                   <Link
-                    href={group.links[0]?.href ?? "#"}
+                    href={visibleLinks[0]?.href ?? "#"}
                     title={group.label}
                     className={`flex items-center justify-center rounded-lg p-2.5 transition-colors ${
                       groupActive ? `${colors.iconBg} ${colors.iconText}` : "text-slate-500 hover:bg-slate-50"
@@ -180,7 +188,7 @@ export function Sidebar() {
                   <ChevronIcon className="h-3.5 w-3.5 text-slate-400 transition-transform group-open/section:rotate-90" />
                 </summary>
                 <ul className="mt-0.5 space-y-0.5 pb-1">
-                  {group.links.map((link) => {
+                  {visibleLinks.map((link) => {
                     const active = isActive(pathname, link.href);
                     return (
                       <li key={link.href}>

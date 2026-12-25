@@ -14,6 +14,7 @@ import {
   UsersIcon,
   BuildingIcon,
   WalletIcon,
+  PackageIcon,
 } from "@/components/icons";
 
 export default async function SettingsPage() {
@@ -108,6 +109,14 @@ export default async function SettingsPage() {
                 title="Linked accountants"
                 description="External accountants with read-only access to your books."
                 href="/settings/accountants"
+              />
+              <SettingsCard
+                icon={<PackageIcon className="h-5 w-5" />}
+                iconBg="bg-info-50"
+                iconText="text-info-700"
+                title="Modules"
+                description="Turn optional modules on or off — service jobs, appointments, loyalty, and more."
+                href="/settings/features"
               />
             </div>
           </section>

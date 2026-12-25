@@ -7,3 +7,7 @@ export * from "./sales-payments";
 export * from "./sales-returns";
 export * from "./receivables";
 export * from "./pos";
+export * from "./returnable-deposits";
+export * from "./loyalty";
+export * from "./appointments";
+export * from "./delivery-routes";
