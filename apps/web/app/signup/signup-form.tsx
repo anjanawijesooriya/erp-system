@@ -74,8 +74,9 @@ export function SignupForm() {
           {pending ? "Creating your shop..." : "Create my shop"}
         </Button>
         <p className="mt-3 text-center text-xs text-slate-400">
-          Starts on the free POS plan — upgrade anytime. A Head Office branch and a starter chart
-          of accounts for your business type are created automatically.
+          Starts on the free POS plan — upgrade anytime. A Head Office branch, a starter chart of
+          accounts, and the modules shops like yours usually need are all set up automatically —
+          every module stays individually toggleable afterward from Settings.
         </p>
       </div>
     </form>
