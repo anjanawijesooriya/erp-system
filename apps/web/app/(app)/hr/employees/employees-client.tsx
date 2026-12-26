@@ -59,7 +59,13 @@ export function EmployeesClient({
   const [editing, setEditing] = useState<EmployeeRow | null>(null);
   const [search, setSearch] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
+  const [designationFilter, setDesignationFilter] = useState("");
   const [page, setPage] = useState(1);
+
+  const designations = useMemo(
+    () => Array.from(new Set(employees.map((e) => e.designation).filter((d): d is string => !!d))).sort(),
+    [employees],
+  );
 
   const active = employees.filter((e) => e.status === "active");
   const monthlyPayroll = active.reduce((sum, e) => sum + Number(e.basicSalary) + Number(e.fixedAllowances), 0);
@@ -72,6 +78,7 @@ export function EmployeesClient({
 
   const filtered = employees.filter((e) => {
     if (branchFilter && e.branchName !== branchFilter) return false;
+    if (designationFilter && e.designation !== designationFilter) return false;
     if (search) {
       const q = search.toLowerCase();
       if (!e.name.toLowerCase().includes(q) && !(e.designation ?? "").toLowerCase().includes(q)) return false;
@@ -127,6 +134,20 @@ export function EmployeesClient({
             </option>
           ))}
         </select>
+        {designations.length > 0 && (
+          <select
+            value={designationFilter}
+            onChange={(e) => updateFilter(() => setDesignationFilter(e.target.value))}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+          >
+            <option value="">All designations</option>
+            {designations.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        )}
       </Card>
 
       {employees.length === 0 ? (

@@ -7,7 +7,7 @@ import { requireSession } from "@/lib/session";
 import { getStockValuation, getSalesByDay, getTopProducts, getMonthlySales, getDailyCollectionByMethod } from "@erp/core/reports";
 import { getMonthlyRevenueExpense, listCheques } from "@erp/core/accounting";
 import { listReceivablesAging, listSalesInvoices } from "@erp/core/sales";
-import { listPayablesAging } from "@erp/core/purchasing";
+import { listPayablesAging, listGrns } from "@erp/core/purchasing";
 import { getCustomerDistribution } from "@erp/core/parties";
 import { listWidgetPreferences, listRecentActivity, type DashboardWidgetKey } from "@erp/core/dashboard";
 import { Card } from "@erp/ui/card";
@@ -71,6 +71,7 @@ export default async function DashboardPage() {
     monthlySales,
     recentActivity,
     cheques,
+    grns,
   ] = await Promise.all([
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
     db.select().from(customers).where(eq(customers.tenantId, tenantId)).then((r) => r.length),
@@ -93,6 +94,7 @@ export default async function DashboardPage() {
     getMonthlySales(tenantId, 12),
     listRecentActivity(tenantId, 10),
     listCheques(tenantId),
+    listGrns(tenantId),
   ]);
 
   const todaysSales = salesByDay.find((d) => d.day === today);
@@ -107,6 +109,12 @@ export default async function DashboardPage() {
   const fortnightFromNow = new Date();
   fortnightFromNow.setDate(fortnightFromNow.getDate() + 14);
   const upcomingCheques = cheques.filter((c) => c.status === "pending" && new Date(c.chequeDate) <= fortnightFromNow);
+
+  const todaysGrns = grns.filter((g) => g.receivedDate === today);
+  const todaysGrnsTotal = todaysGrns.reduce(
+    (sum, g) => sum + g.lines.reduce((lineSum, l) => lineSum + Number(l.receivedQty) * Number(l.unitCost), 0),
+    0,
+  );
 
   const now = new Date();
   const hour = now.getHours();
@@ -132,6 +140,24 @@ export default async function DashboardPage() {
         </div>
         <span className="text-[26px] font-semibold tracking-tight text-slate-900">{customerCount}</span>
         <span className="text-[12.5px] text-slate-400">Active accounts</span>
+      </Card>
+    ),
+    total_suppliers: (
+      <Card className="flex flex-col gap-2.5 p-[18px]">
+        <div className="flex items-start justify-between">
+          <span className="text-[12.5px] font-medium text-slate-500">Total suppliers</span>
+        </div>
+        <span className="text-[26px] font-semibold tracking-tight text-slate-900">{supplierCount}</span>
+        <span className="text-[12.5px] text-slate-400">Active vendors</span>
+      </Card>
+    ),
+    todays_grns: (
+      <Card className="flex flex-col gap-2.5 p-[18px]">
+        <div className="flex items-start justify-between">
+          <span className="text-[12.5px] font-medium text-slate-500">Today&apos;s GRNs</span>
+        </div>
+        <span className="text-[26px] font-semibold tracking-tight text-slate-900">{todaysGrns.length}</span>
+        <span className="text-[12.5px] text-slate-400">{todaysGrnsTotal.toLocaleString()} received</span>
       </Card>
     ),
     receivables: (
@@ -421,7 +447,14 @@ export default async function DashboardPage() {
   };
 
   const visible = widgetPrefs.filter((w) => w.visible).map((w) => w.widgetKey);
-  const kpiKeys: DashboardWidgetKey[] = ["todays_sales", "total_customers", "receivables", "stock_value"];
+  const kpiKeys: DashboardWidgetKey[] = [
+    "todays_sales",
+    "total_customers",
+    "total_suppliers",
+    "todays_grns",
+    "receivables",
+    "stock_value",
+  ];
   const chartKeys: DashboardWidgetKey[] = [
     "sales_chart",
     "revenue_chart",

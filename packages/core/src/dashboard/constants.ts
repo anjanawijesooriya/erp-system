@@ -7,6 +7,8 @@
 export const DASHBOARD_WIDGET_KEYS = [
   "todays_sales",
   "total_customers",
+  "total_suppliers",
+  "todays_grns",
   "receivables",
   "stock_value",
   "sales_chart",
@@ -26,6 +28,8 @@ export type DashboardWidgetKey = (typeof DASHBOARD_WIDGET_KEYS)[number];
 export const DASHBOARD_WIDGET_LABELS: Record<DashboardWidgetKey, string> = {
   todays_sales: "Today's sales",
   total_customers: "Total customers",
+  total_suppliers: "Total suppliers",
+  todays_grns: "Today's GRNs",
   receivables: "Outstanding receivables",
   stock_value: "Stock value on hand",
   sales_chart: "Sales overview chart",
