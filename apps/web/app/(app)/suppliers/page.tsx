@@ -6,7 +6,7 @@ import { ImportForm } from "@/components/import-form";
 import { PartyForm } from "@/components/party-form";
 import { PartyStatsList } from "@/components/party-stats-list";
 import { TruckIcon } from "@/components/icons";
-import { createSupplierAction, importSuppliersAction } from "./actions";
+import { createSupplierAction, importSuppliersAction, deleteSupplierAction } from "./actions";
 
 export default async function SuppliersPage() {
   const { tenantId, userId } = await requireSession();
@@ -44,6 +44,8 @@ export default async function SuppliersPage() {
         totalValueLabel="Total purchases"
         emptyLabel="No suppliers match these filters."
         basePath="/suppliers"
+        canManage={canManage}
+        onDelete={deleteSupplierAction}
       />
     </main>
   );

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createWarehouse, warehouseInput } from "@erp/core/inventory";
+import { setBranchStockSyncMode, syncBranchStock, syncAllBranches, BRANCH_STOCK_SYNC_MODES } from "@erp/core/tenants";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -30,4 +31,40 @@ export async function createWarehouseAction(
 
   revalidatePath("/warehouses");
   return {};
+}
+
+export async function setBranchSyncModeAction(branchId: string, mode: string) {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE);
+  if (!BRANCH_STOCK_SYNC_MODES.includes(mode as (typeof BRANCH_STOCK_SYNC_MODES)[number])) {
+    throw new Error("Invalid sync mode");
+  }
+  await setBranchStockSyncMode(tenantId, branchId, mode as (typeof BRANCH_STOCK_SYNC_MODES)[number]);
+  revalidatePath("/warehouses");
+}
+
+export async function syncBranchNowAction(branchId: string): Promise<{ error?: string; syncedVariantCount?: number }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE);
+  try {
+    const result = await syncBranchStock(tenantId, branchId, userId);
+    revalidatePath("/warehouses");
+    revalidatePath("/inventory");
+    return result;
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Sync failed" };
+  }
+}
+
+export async function syncAllBranchesAction(): Promise<{ error?: string; syncedCount?: number }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE);
+  try {
+    const results = await syncAllBranches(tenantId, userId);
+    revalidatePath("/warehouses");
+    revalidatePath("/inventory");
+    return { syncedCount: results.length };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Sync failed" };
+  }
 }

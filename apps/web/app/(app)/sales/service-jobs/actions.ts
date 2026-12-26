@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createServiceJob, serviceJobInput, setServiceJobStatus } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
+import { listCustomFieldDefinitions, parseCustomFieldValues } from "@erp/core/custom-fields";
 import { requireSession } from "@/lib/session";
 
 export async function createServiceJobAction(
@@ -24,8 +25,14 @@ export async function createServiceJobAction(
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
   }
 
+  const definitions = await listCustomFieldDefinitions(tenantId, "service_job");
+  const customFields = parseCustomFieldValues(definitions, Object.fromEntries(formData.entries()));
+  if (customFields.error) {
+    return { error: customFields.error };
+  }
+
   try {
-    await createServiceJob(tenantId, parsed.data);
+    await createServiceJob(tenantId, parsed.data, customFields.values);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to create service job" };
   }

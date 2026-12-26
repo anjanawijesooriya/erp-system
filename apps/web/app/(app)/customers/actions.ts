@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createCustomer, partyInput } from "@erp/core/parties";
+import { createCustomer, partyInput, setCustomerActive } from "@erp/core/parties";
 import { importCustomersFromExcel } from "@erp/core/import";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
@@ -63,4 +63,17 @@ export async function importCustomersAction(
     return { summary: `${summary} ${detail}` };
   }
   return { summary };
+}
+
+export async function deleteCustomerAction(customerId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.CUSTOMER_MANAGE);
+  try {
+    await setCustomerActive(tenantId, customerId, false);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to delete customer" };
+  }
+  revalidatePath("/customers");
+  revalidatePath("/settings/recycle-bin");
+  return {};
 }

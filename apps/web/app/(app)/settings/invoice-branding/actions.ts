@@ -18,6 +18,9 @@ export async function saveDocumentBrandingAction(
     companyAddress: formData.get("companyAddress") || undefined,
     companyPhone: formData.get("companyPhone") || undefined,
     companyEmail: formData.get("companyEmail") || undefined,
+    companyTaxId: formData.get("companyTaxId") || undefined,
+    bankDetails: formData.get("bankDetails") || undefined,
+    termsNote: formData.get("termsNote") || undefined,
     footerNote: formData.get("footerNote") || undefined,
   });
 

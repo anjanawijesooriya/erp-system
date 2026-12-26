@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
@@ -6,11 +7,12 @@ import { requireSession } from "@/lib/session";
 import { getStockValuation, getSalesByDay } from "@erp/core/reports";
 import { getMonthlyRevenueExpense } from "@erp/core/accounting";
 import { listReceivablesAging, listSalesInvoices } from "@erp/core/sales";
+import { listWidgetPreferences, type DashboardWidgetKey } from "@erp/core/dashboard";
 import { Card } from "@erp/ui/card";
 import { Badge, toneForStatus } from "@erp/ui/badge";
 import { RevenueExpenseChart, SalesTrendChart } from "@/components/charts";
 import { BillingBanner } from "@/components/billing-banner";
-import { ReceiptIcon, UsersIcon, CreditCardIcon, TruckIcon, PackageIcon, WalletIcon } from "@/components/icons";
+import { ReceiptIcon, UsersIcon, CreditCardIcon, TruckIcon, PackageIcon, WalletIcon, CogIcon } from "@/components/icons";
 
 const QUICK_LINKS = [
   { href: "/sales/invoices", label: "New invoice", icon: ReceiptIcon, iconBg: "bg-brand-50", iconText: "text-brand-700" },
@@ -43,7 +45,7 @@ function TrendChip({ value, flip = false }: { value: number | null; flip?: boole
 }
 
 export default async function DashboardPage() {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
   const today = daysAgo(0);
   const yesterday = daysAgo(1);
   const fortnightAgo = daysAgo(13);
@@ -59,6 +61,7 @@ export default async function DashboardPage() {
     stockValuation,
     receivables,
     recentInvoices,
+    widgetPrefs,
   ] = await Promise.all([
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
     db.select().from(customers).where(eq(customers.tenantId, tenantId)).then((r) => r.length),
@@ -73,6 +76,7 @@ export default async function DashboardPage() {
     getStockValuation(tenantId),
     listReceivablesAging(tenantId),
     listSalesInvoices(tenantId),
+    listWidgetPreferences(tenantId, userId),
   ]);
 
   const todaysSales = salesByDay.find((d) => d.day === today);
@@ -89,93 +93,66 @@ export default async function DashboardPage() {
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const dateLabel = now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-  return (
-    <main className="mx-auto max-w-6xl p-8">
-      <BillingBanner />
-
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+  const widgets: Record<DashboardWidgetKey, ReactNode> = {
+    todays_sales: (
+      <Card className="flex flex-col gap-2.5 p-[18px]">
+        <div className="flex items-start justify-between">
+          <span className="text-[12.5px] font-medium text-slate-500">Today&apos;s sales</span>
+          <TrendChip value={salesTrend} />
+        </div>
+        <span className="text-[26px] font-semibold tracking-tight text-slate-900">{todaysSales?.invoiceCount ?? 0}</span>
+        <span className="text-[12.5px] text-slate-400">{Number(todaysSales?.totalSales ?? 0).toLocaleString()} billed</span>
+      </Card>
+    ),
+    total_customers: (
+      <Card className="flex flex-col gap-2.5 p-[18px]">
+        <div className="flex items-start justify-between">
+          <span className="text-[12.5px] font-medium text-slate-500">Total customers</span>
+          {newCustomerCount > 0 && <Badge tone="amber" className="rounded-md px-2 py-0.5">+{newCustomerCount}</Badge>}
+        </div>
+        <span className="text-[26px] font-semibold tracking-tight text-slate-900">{customerCount}</span>
+        <span className="text-[12.5px] text-slate-400">Active accounts</span>
+      </Card>
+    ),
+    receivables: (
+      <Card className="flex flex-col gap-2.5 p-[18px]">
+        <div className="flex items-start justify-between">
+          <span className="text-[12.5px] font-medium text-slate-500">Outstanding receivables</span>
+          {receivables.length > 0 && <Badge tone="rose" className="rounded-md px-2 py-0.5">{receivables.length} due</Badge>}
+        </div>
+        <span className="text-[26px] font-semibold tracking-tight text-slate-900">{receivablesTotal.toLocaleString()}</span>
+        <span className="text-[12.5px] text-slate-400">Across {new Set(receivables.map((r) => r.customerName)).size} customers</span>
+      </Card>
+    ),
+    stock_value: (
+      <Card className="flex flex-col gap-2.5 p-[18px]">
+        <div className="flex items-start justify-between">
+          <span className="text-[12.5px] font-medium text-slate-500">Stock value on hand</span>
+          <Badge tone="sky" className="rounded-md px-2 py-0.5">{stockSkuCount} SKUs</Badge>
+        </div>
+        <span className="text-[26px] font-semibold tracking-tight text-slate-900">{Number(stockValuation.totalValue).toLocaleString()}</span>
+        <span className="text-[12.5px] text-slate-400">At cost, all warehouses</span>
+      </Card>
+    ),
+    sales_chart: (
+      <Card className="flex flex-col gap-4 p-5">
         <div>
-          <h1 className="text-[23px] font-semibold tracking-tight text-slate-900">
-            {greeting}{tenant ? `, ${tenant.name}` : ""}
-          </h1>
-          <p className="mt-1 text-[13.5px] text-slate-500">Here&apos;s what&apos;s happening today, {dateLabel}.</p>
+          <h3 className="text-[15px] font-semibold text-slate-900">Sales overview</h3>
+          <span className="text-xs text-slate-400">Last 14 days, billed amount</span>
         </div>
-        <Badge tone="accent" className="gap-1.5 rounded-full px-3 py-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-success-600" />
-          Live
-        </Badge>
-      </div>
-
-      <section className="mb-6">
-        <span className="mb-3 block text-xs font-bold uppercase tracking-wide text-slate-400">Quick actions</span>
-        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
-          {QUICK_LINKS.map((q) => (
-            <Link
-              key={q.href}
-              href={q.href}
-              className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-[18px] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <span className={`flex h-9 w-9 items-center justify-center rounded-[10px] ${q.iconBg} ${q.iconText}`}>
-                <q.icon className="h-[19px] w-[19px]" />
-              </span>
-              <span className="text-[13.5px] font-semibold text-slate-900">{q.label}</span>
-            </Link>
-          ))}
+        <SalesTrendChart data={salesChartData} />
+      </Card>
+    ),
+    revenue_chart: (
+      <Card className="flex flex-col gap-4 p-5">
+        <div>
+          <h3 className="text-[15px] font-semibold text-slate-900">Revenue vs expenses</h3>
+          <span className="text-xs text-slate-400">Last 6 months, from the general ledger</span>
         </div>
-      </section>
-
-      <section className="mb-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="flex flex-col gap-2.5 p-[18px]">
-          <div className="flex items-start justify-between">
-            <span className="text-[12.5px] font-medium text-slate-500">Today&apos;s sales</span>
-            <TrendChip value={salesTrend} />
-          </div>
-          <span className="text-[26px] font-semibold tracking-tight text-slate-900">{todaysSales?.invoiceCount ?? 0}</span>
-          <span className="text-[12.5px] text-slate-400">{Number(todaysSales?.totalSales ?? 0).toLocaleString()} billed</span>
-        </Card>
-        <Card className="flex flex-col gap-2.5 p-[18px]">
-          <div className="flex items-start justify-between">
-            <span className="text-[12.5px] font-medium text-slate-500">Total customers</span>
-            {newCustomerCount > 0 && <Badge tone="amber" className="rounded-md px-2 py-0.5">+{newCustomerCount}</Badge>}
-          </div>
-          <span className="text-[26px] font-semibold tracking-tight text-slate-900">{customerCount}</span>
-          <span className="text-[12.5px] text-slate-400">Active accounts</span>
-        </Card>
-        <Card className="flex flex-col gap-2.5 p-[18px]">
-          <div className="flex items-start justify-between">
-            <span className="text-[12.5px] font-medium text-slate-500">Outstanding receivables</span>
-            {receivables.length > 0 && <Badge tone="rose" className="rounded-md px-2 py-0.5">{receivables.length} due</Badge>}
-          </div>
-          <span className="text-[26px] font-semibold tracking-tight text-slate-900">{receivablesTotal.toLocaleString()}</span>
-          <span className="text-[12.5px] text-slate-400">Across {new Set(receivables.map((r) => r.customerName)).size} customers</span>
-        </Card>
-        <Card className="flex flex-col gap-2.5 p-[18px]">
-          <div className="flex items-start justify-between">
-            <span className="text-[12.5px] font-medium text-slate-500">Stock value on hand</span>
-            <Badge tone="sky" className="rounded-md px-2 py-0.5">{stockSkuCount} SKUs</Badge>
-          </div>
-          <span className="text-[26px] font-semibold tracking-tight text-slate-900">{Number(stockValuation.totalValue).toLocaleString()}</span>
-          <span className="text-[12.5px] text-slate-400">At cost, all warehouses</span>
-        </Card>
-      </section>
-
-      <section className="mb-6 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-        <Card className="flex flex-col gap-4 p-5">
-          <div>
-            <h3 className="text-[15px] font-semibold text-slate-900">Sales overview</h3>
-            <span className="text-xs text-slate-400">Last 14 days, billed amount</span>
-          </div>
-          <SalesTrendChart data={salesChartData} />
-        </Card>
-        <Card className="flex flex-col gap-4 p-5">
-          <div>
-            <h3 className="text-[15px] font-semibold text-slate-900">Revenue vs expenses</h3>
-            <span className="text-xs text-slate-400">Last 6 months, from the general ledger</span>
-          </div>
-          <RevenueExpenseChart data={monthlyFinancials} />
-        </Card>
-      </section>
-
+        <RevenueExpenseChart data={monthlyFinancials} />
+      </Card>
+    ),
+    recent_invoices: (
       <Card className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <h3 className="text-[15px] font-semibold text-slate-900">Recent invoices</h3>
@@ -215,6 +192,73 @@ export default async function DashboardPage() {
           </tbody>
         </table>
       </Card>
+    ),
+  };
+
+  const visible = widgetPrefs.filter((w) => w.visible).map((w) => w.widgetKey);
+  const kpiKeys: DashboardWidgetKey[] = ["todays_sales", "total_customers", "receivables", "stock_value"];
+  const chartKeys: DashboardWidgetKey[] = ["sales_chart", "revenue_chart"];
+  const visibleKpis = visible.filter((k) => kpiKeys.includes(k));
+  const visibleCharts = visible.filter((k) => chartKeys.includes(k));
+  const showRecentInvoices = visible.includes("recent_invoices");
+
+  return (
+    <main className="mx-auto max-w-6xl p-8">
+      <BillingBanner />
+
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[23px] font-semibold tracking-tight text-slate-900">
+            {greeting}{tenant ? `, ${tenant.name}` : ""}
+          </h1>
+          <p className="mt-1 text-[13.5px] text-slate-500">Here&apos;s what&apos;s happening today, {dateLabel}.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge tone="accent" className="gap-1.5 rounded-full px-3 py-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-success-600" />
+            Live
+          </Badge>
+          <Link
+            href="/settings/dashboard"
+            className="flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+          >
+            <CogIcon className="h-3.5 w-3.5" />
+            Customize
+          </Link>
+        </div>
+      </div>
+
+      <section className="mb-6">
+        <span className="mb-3 block text-xs font-bold uppercase tracking-wide text-slate-400">Quick actions</span>
+        <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+          {QUICK_LINKS.map((q) => (
+            <Link
+              key={q.href}
+              href={q.href}
+              className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-[18px] shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <span className={`flex h-9 w-9 items-center justify-center rounded-[10px] ${q.iconBg} ${q.iconText}`}>
+                <q.icon className="h-[19px] w-[19px]" />
+              </span>
+              <span className="text-[13.5px] font-semibold text-slate-900">{q.label}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {visibleKpis.length > 0 && (
+        <section className="mb-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {visibleKpis.map((key) => <div key={key}>{widgets[key]}</div>)}
+        </section>
+      )}
+
+      {visibleCharts.length > 0 && (
+        <section className="mb-6 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+          {visibleCharts.map((key) => <div key={key}>{widgets[key]}</div>)}
+        </section>
+      )}
+
+      {showRecentInvoices && widgets.recent_invoices}
     </main>
   );
 }

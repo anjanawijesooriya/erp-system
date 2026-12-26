@@ -13,6 +13,9 @@ interface Branding {
   companyAddress: string | null;
   companyPhone: string | null;
   companyEmail: string | null;
+  companyTaxId: string | null;
+  bankDetails: string | null;
+  termsNote: string | null;
   footerNote: string | null;
 }
 
@@ -25,6 +28,9 @@ export function BrandingForm({ branding, tenantName }: { branding: Branding; ten
   const [address, setAddress] = useState(branding.companyAddress ?? "");
   const [phone, setPhone] = useState(branding.companyPhone ?? "");
   const [email, setEmail] = useState(branding.companyEmail ?? "");
+  const [taxId, setTaxId] = useState(branding.companyTaxId ?? "");
+  const [bankDetails, setBankDetails] = useState(branding.bankDetails ?? "");
+  const [terms, setTerms] = useState(branding.termsNote ?? "");
   const [footer, setFooter] = useState(branding.footerNote ?? "");
 
   return (
@@ -92,6 +98,10 @@ export function BrandingForm({ branding, tenantName }: { branding: Branding; ten
             </div>
           </div>
           <div>
+            <Label htmlFor="companyTaxId">Tax / registration ID</Label>
+            <Input id="companyTaxId" name="companyTaxId" value={taxId} onChange={(e) => setTaxId(e.target.value)} placeholder="e.g. VAT/TIN number" />
+          </div>
+          <div>
             <Label htmlFor="footerNote">Footer note</Label>
             <textarea
               id="footerNote"
@@ -100,6 +110,34 @@ export function BrandingForm({ branding, tenantName }: { branding: Branding; ten
               onChange={(e) => setFooter(e.target.value)}
               rows={3}
               placeholder="e.g. Thank you for your business. Goods once sold are not returnable."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+        </Card>
+
+        <Card className="flex flex-col gap-4 p-5">
+          <h3 className="text-sm font-bold text-slate-900">Payment & terms</h3>
+          <div>
+            <Label htmlFor="bankDetails">Bank / payment details</Label>
+            <textarea
+              id="bankDetails"
+              name="bankDetails"
+              value={bankDetails}
+              onChange={(e) => setBankDetails(e.target.value)}
+              rows={2}
+              placeholder="e.g. Bank XYZ, A/C 0001234567"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+          </div>
+          <div>
+            <Label htmlFor="termsNote">Terms & conditions</Label>
+            <textarea
+              id="termsNote"
+              name="termsNote"
+              value={terms}
+              onChange={(e) => setTerms(e.target.value)}
+              rows={3}
+              placeholder="e.g. Payment due within 14 days. Late payments incur a 2% monthly charge."
               className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
             />
           </div>

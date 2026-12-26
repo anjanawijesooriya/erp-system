@@ -11,6 +11,9 @@ export const documentBrandingInput = z.object({
   companyAddress: z.string().max(300).optional(),
   companyPhone: z.string().max(40).optional(),
   companyEmail: z.string().email().optional().or(z.literal("")),
+  companyTaxId: z.string().max(80).optional(),
+  bankDetails: z.string().max(500).optional(),
+  termsNote: z.string().max(1000).optional(),
   footerNote: z.string().max(500).optional(),
 });
 export type DocumentBrandingInput = z.infer<typeof documentBrandingInput>;
@@ -21,6 +24,9 @@ const DEFAULTS = {
   companyAddress: null as string | null,
   companyPhone: null as string | null,
   companyEmail: null as string | null,
+  companyTaxId: null as string | null,
+  bankDetails: null as string | null,
+  termsNote: null as string | null,
   footerNote: null as string | null,
 };
 
@@ -40,6 +46,9 @@ export async function upsertDocumentBranding(tenantId: string, input: DocumentBr
       companyAddress: input.companyAddress || null,
       companyPhone: input.companyPhone || null,
       companyEmail: input.companyEmail || null,
+      companyTaxId: input.companyTaxId || null,
+      bankDetails: input.bankDetails || null,
+      termsNote: input.termsNote || null,
       footerNote: input.footerNote || null,
       updatedAt: new Date(),
     })
@@ -51,6 +60,9 @@ export async function upsertDocumentBranding(tenantId: string, input: DocumentBr
         companyAddress: input.companyAddress || null,
         companyPhone: input.companyPhone || null,
         companyEmail: input.companyEmail || null,
+        companyTaxId: input.companyTaxId || null,
+        bankDetails: input.bankDetails || null,
+        termsNote: input.termsNote || null,
         footerNote: input.footerNote || null,
         updatedAt: new Date(),
       },

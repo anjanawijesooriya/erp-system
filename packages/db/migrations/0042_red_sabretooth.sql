@@ -1,0 +1,2 @@
+CREATE TYPE "public"."inventory_valuation_method" AS ENUM('weighted_average', 'latest_cost');--> statement-breakpoint
+ALTER TABLE "tenants" ADD COLUMN "inventory_valuation_method" "inventory_valuation_method" DEFAULT 'weighted_average' NOT NULL;

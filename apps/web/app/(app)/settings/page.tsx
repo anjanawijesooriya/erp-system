@@ -118,6 +118,30 @@ export default async function SettingsPage() {
                 description="Turn optional modules on or off — service jobs, appointments, loyalty, and more."
                 href="/settings/features"
               />
+              <SettingsCard
+                icon={<PackageIcon className="h-5 w-5" />}
+                iconBg="bg-violet-50"
+                iconText="text-violet-700"
+                title="Custom fields"
+                description="Add extra fields to a module so it fits your business — vehicle details, device info, and more."
+                href="/settings/custom-fields"
+              />
+              <SettingsCard
+                icon={<PackageIcon className="h-5 w-5" />}
+                iconBg="bg-danger-50"
+                iconText="text-danger-700"
+                title="Recycle bin"
+                description="Restore a deleted customer, supplier, or product — nothing is ever permanently removed."
+                href="/settings/recycle-bin"
+              />
+              <SettingsCard
+                icon={<PackageIcon className="h-5 w-5" />}
+                iconBg="bg-sky-50"
+                iconText="text-sky-700"
+                title="Inventory valuation"
+                description="Choose how stock value on hand is costed — weighted average or latest cost."
+                href="/settings/inventory-valuation"
+              />
             </div>
           </section>
 

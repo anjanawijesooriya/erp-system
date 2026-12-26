@@ -10,10 +10,21 @@ export async function listSuppliers(tenantId: string) {
   });
 }
 
+/** Soft-delete ("move to recycle bin") / restore — never a hard delete, so purchase history referencing this supplier stays intact. */
+export async function setSupplierActive(tenantId: string, supplierId: string, isActive: boolean) {
+  const [row] = await db
+    .update(suppliers)
+    .set({ isActive, updatedAt: new Date() })
+    .where(and(eq(suppliers.id, supplierId), eq(suppliers.tenantId, tenantId)))
+    .returning();
+  if (!row) throw new Error("Supplier not found");
+  return row;
+}
+
 /** Suppliers with their lifetime purchases total and current outstanding balance — what the "People & suppliers" list shows per row. */
-export async function listSuppliersWithStats(tenantId: string) {
+export async function listSuppliersWithStats(tenantId: string, onlyActive = true) {
   const rows = await db.query.suppliers.findMany({
-    where: eq(suppliers.tenantId, tenantId),
+    where: onlyActive ? and(eq(suppliers.tenantId, tenantId), eq(suppliers.isActive, true)) : eq(suppliers.tenantId, tenantId),
     orderBy: (s, { asc }) => [asc(s.name)],
   });
   if (rows.length === 0) return [];

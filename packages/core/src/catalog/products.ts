@@ -93,6 +93,25 @@ export async function updateProduct(tenantId: string, productId: string, input: 
   });
 }
 
+/** Soft-delete ("move to recycle bin") / restore — flips the product and its variants' isActive flag; never a hard delete, so stock/sales history stays intact. */
+export async function setProductActive(tenantId: string, productId: string, isActive: boolean) {
+  return db.transaction(async (tx) => {
+    const [product] = await tx
+      .update(products)
+      .set({ isActive, updatedAt: new Date() })
+      .where(and(eq(products.id, productId), eq(products.tenantId, tenantId)))
+      .returning();
+    if (!product) throw new Error("Product not found");
+
+    await tx
+      .update(productVariants)
+      .set({ isActive, updatedAt: new Date() })
+      .where(and(eq(productVariants.productId, productId), eq(productVariants.tenantId, tenantId)));
+
+    return product;
+  });
+}
+
 export async function listProducts(tenantId: string) {
   return db.query.products.findMany({
     where: eq(products.tenantId, tenantId),

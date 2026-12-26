@@ -23,7 +23,13 @@
     "./manufacturing": "./src/manufacturing/index.ts",
     "./ecommerce": "./src/ecommerce/index.ts",
     "./accountant-portal": "./src/accountant-portal/index.ts",
-    "./pos": "./src/pos/index.ts"
+    "./pos": "./src/pos/index.ts",
+    "./custom-fields": "./src/custom-fields/index.ts",
+    "./custom-fields/constants": "./src/custom-fields/constants.ts",
+    "./dashboard": "./src/dashboard/index.ts",
+    "./dashboard/constants": "./src/dashboard/constants.ts",
+    "./recycle-bin": "./src/recycle-bin/index.ts",
+    "./recycle-bin/constants": "./src/recycle-bin/constants.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

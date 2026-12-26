@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { tenants } from "./tenants";
 import { customers } from "./parties";
 
@@ -31,6 +31,10 @@ export const serviceJobs = pgTable("service_jobs", {
   itemDescription: text("item_description").notNull(),
   status: serviceJobStatusEnum("status").notNull().default("open"),
   note: text("note"),
+  // Tenant-defined extra fields (see packages/core/src/custom-fields) — e.g.
+  // vehicle plate/model for an auto-repair tenant, device IMEI for an
+  // electronics-repair tenant. Keyed by customFieldDefinitions.fieldKey.
+  customFieldValues: jsonb("custom_field_values").notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

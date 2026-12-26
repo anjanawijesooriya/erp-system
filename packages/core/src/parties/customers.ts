@@ -12,10 +12,21 @@ export async function listCustomers(tenantId: string) {
   });
 }
 
+/** Soft-delete ("move to recycle bin") / restore — never a hard delete, so sales history referencing this customer stays intact. */
+export async function setCustomerActive(tenantId: string, customerId: string, isActive: boolean) {
+  const [row] = await db
+    .update(customers)
+    .set({ isActive, updatedAt: new Date() })
+    .where(and(eq(customers.id, customerId), eq(customers.tenantId, tenantId)))
+    .returning();
+  if (!row) throw new Error("Customer not found");
+  return row;
+}
+
 /** Customers with their lifetime sales total and current outstanding balance — what the "People & suppliers" list shows per row. */
-export async function listCustomersWithStats(tenantId: string) {
+export async function listCustomersWithStats(tenantId: string, onlyActive = true) {
   const rows = await db.query.customers.findMany({
-    where: eq(customers.tenantId, tenantId),
+    where: onlyActive ? and(eq(customers.tenantId, tenantId), eq(customers.isActive, true)) : eq(customers.tenantId, tenantId),
     orderBy: (c, { asc }) => [asc(c.name)],
   });
   if (rows.length === 0) return [];

@@ -4,6 +4,7 @@ import { UserMenu } from "./user-menu";
 import { Breadcrumbs } from "./breadcrumbs";
 import { MobileNavToggle } from "./mobile-nav";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationBell } from "./notification-bell";
 
 export function Topbar({ tenantName, email }: { tenantName: string; email: string }) {
   return (
@@ -13,6 +14,7 @@ export function Topbar({ tenantName, email }: { tenantName: string; email: strin
         <Breadcrumbs />
       </div>
       <div className="flex shrink-0 items-center gap-3">
+        <NotificationBell />
         <ThemeToggle />
         <span className="h-6 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
         <UserMenu tenantName={tenantName} email={email}>

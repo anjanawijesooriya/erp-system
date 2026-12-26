@@ -5,6 +5,16 @@ import { boolean, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "dr
  * `shopId` (= tenants.id) is the scoping column on every tenant-owned table
  * and the basis for Postgres RLS policies — see migrations/0000_*_rls.sql.
  */
+/**
+ * How "stock value on hand" is costed tenant-wide (reports/stock-valuation.ts).
+ * "weighted_average": stockBalances.averageCost, rolled forward on every
+ * "in" movement (the default, and the only method stockBalances itself
+ * ever stores). "latest_cost": each variant's most recent "in" movement's
+ * unitCost, read from the stockMovements ledger instead — no extra column
+ * needed since the ledger already carries it.
+ */
+export const inventoryValuationMethodEnum = pgEnum("inventory_valuation_method", ["weighted_average", "latest_cost"]);
+
 export const tenants = pgTable("tenants", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -16,6 +26,7 @@ export const tenants = pgTable("tenants", {
   // the recipient (defaults to the Owner user's own login email when null).
   dailySummaryEmailEnabled: boolean("daily_summary_email_enabled").notNull().default(true),
   dailySummaryEmail: text("daily_summary_email"),
+  inventoryValuationMethod: inventoryValuationMethodEnum("inventory_valuation_method").notNull().default("weighted_average"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -55,6 +66,23 @@ export const tenantFeatures = pgTable(
   (table) => [uniqueIndex("tenant_features_tenant_feature_idx").on(table.tenantId, table.feature)],
 );
 
+/**
+ * How a non-head-office branch's stock is kept in step with head office's.
+ * "none": fully independent — the branch's own GRNs/sales/transfers are the
+ * only thing that ever change its stock (the default). "sync_with_main":
+ * the branch can be mirrored to head office's stock levels on demand, one
+ * branch at a time, from Warehouses & branches. "sync_all": included
+ * whenever a tenant runs a tenant-wide "sync all branches" pass. The
+ * catalog itself (products/variants) is always shared tenant-wide — this
+ * only governs on-hand quantities, which are already tracked separately
+ * per branch's warehouse(s).
+ */
+export const branchStockSyncModeEnum = pgEnum("branch_stock_sync_mode", [
+  "none",
+  "sync_with_main",
+  "sync_all",
+]);
+
 export const branches = pgTable(
   "branches",
   {
@@ -67,6 +95,8 @@ export const branches = pgTable(
     address: text("address"),
     isHeadOffice: boolean("is_head_office").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
+    stockSyncMode: branchStockSyncModeEnum("stock_sync_mode").notNull().default("none"),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

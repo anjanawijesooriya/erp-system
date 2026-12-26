@@ -18,10 +18,20 @@ export async function listServiceJobs(tenantId: string) {
   });
 }
 
-export async function createServiceJob(tenantId: string, input: ServiceJobInput) {
+export async function createServiceJob(
+  tenantId: string,
+  input: ServiceJobInput,
+  customFieldValues?: Record<string, string | number>,
+) {
   const [job] = await db
     .insert(serviceJobs)
-    .values({ tenantId, customerId: input.customerId, itemDescription: input.itemDescription, note: input.note })
+    .values({
+      tenantId,
+      customerId: input.customerId,
+      itemDescription: input.itemDescription,
+      note: input.note,
+      customFieldValues: customFieldValues ?? {},
+    })
     .returning();
   if (!job) throw new Error("Failed to create service job");
   return job;

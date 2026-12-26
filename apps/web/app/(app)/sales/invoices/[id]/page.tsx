@@ -60,6 +60,7 @@ export default async function SalesInvoiceDetailPage({ params }: { params: Promi
                 {branding.companyEmail}
               </p>
             )}
+            {branding.companyTaxId && <p className="text-sm text-slate-500">Tax ID: {branding.companyTaxId}</p>}
           </div>
           {branding.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -141,6 +142,22 @@ export default async function SalesInvoiceDetailPage({ params }: { params: Promi
           </div>
         </div>
 
+        {(branding.bankDetails || branding.termsNote) && (
+          <div className="grid grid-cols-2 gap-4 border-t border-slate-100 px-8 py-4 text-xs text-slate-500">
+            {branding.bankDetails && (
+              <div>
+                <p className="font-semibold uppercase tracking-wide text-slate-400">Payment details</p>
+                <p className="mt-1 whitespace-pre-line">{branding.bankDetails}</p>
+              </div>
+            )}
+            {branding.termsNote && (
+              <div>
+                <p className="font-semibold uppercase tracking-wide text-slate-400">Terms & conditions</p>
+                <p className="mt-1 whitespace-pre-line">{branding.termsNote}</p>
+              </div>
+            )}
+          </div>
+        )}
         {branding.footerNote && (
           <div className="border-t border-slate-100 px-8 py-4 text-sm text-slate-500">{branding.footerNote}</div>
         )}

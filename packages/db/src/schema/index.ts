@@ -24,3 +24,5 @@ export * from "./branding";
 export * from "./deposits";
 export * from "./verticals";
 export * from "./verticals2";
+export * from "./custom-fields";
+export * from "./dashboard";

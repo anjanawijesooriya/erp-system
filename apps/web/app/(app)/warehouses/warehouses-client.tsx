@@ -1,13 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Card, EmptyState } from "@erp/ui/card";
 import { Badge, toneForStatus } from "@erp/ui/badge";
 import { Button } from "@erp/ui/button";
 import { Sheet } from "@erp/ui/sheet";
+import { useToast } from "@erp/ui/toast";
 import { PlusIcon, BuildingIcon, SwapIcon } from "@/components/icons";
 import { WarehouseForm } from "./warehouse-form";
+import { setBranchSyncModeAction, syncBranchNowAction, syncAllBranchesAction } from "./actions";
+
+interface BranchSync {
+  id: string;
+  name: string;
+  stockSyncMode: "none" | "sync_with_main" | "sync_all";
+  lastSyncedAt: string | null;
+}
+
+const SYNC_MODE_LABEL: Record<BranchSync["stockSyncMode"], string> = {
+  none: "Independent",
+  sync_with_main: "Sync with main",
+  sync_all: "Sync all",
+};
 
 interface WarehouseStat {
   id: string;
@@ -32,14 +47,49 @@ export function WarehousesClient({
   warehouseStats,
   recentTransfers,
   branches,
+  branchSync,
+  hasHeadOffice,
   canManage,
 }: {
   warehouseStats: WarehouseStat[];
   recentTransfers: RecentTransfer[];
   branches: { id: string; name: string }[];
+  branchSync: BranchSync[];
+  hasHeadOffice: boolean;
   canManage: boolean;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [syncingId, setSyncingId] = useState<string | null>(null);
+  const show = useToast();
+
+  function changeSyncMode(branchId: string, mode: BranchSync["stockSyncMode"]) {
+    startTransition(async () => {
+      try {
+        await setBranchSyncModeAction(branchId, mode);
+      } catch (err) {
+        show(err instanceof Error ? err.message : "Failed to update sync mode", "error");
+      }
+    });
+  }
+
+  function syncNow(branchId: string) {
+    setSyncingId(branchId);
+    startTransition(async () => {
+      const result = await syncBranchNowAction(branchId);
+      setSyncingId(null);
+      if (result.error) show(result.error, "error");
+      else show(`Synced ${result.syncedVariantCount ?? 0} product variant(s) from head office`, "success");
+    });
+  }
+
+  function syncAll() {
+    startTransition(async () => {
+      const result = await syncAllBranchesAction();
+      if (result.error) show(result.error, "error");
+      else show(`Synced ${result.syncedCount ?? 0} branch(es) set to "Sync all"`, "success");
+    });
+  }
 
   return (
     <>
@@ -86,6 +136,66 @@ export function WarehousesClient({
             </Card>
           ))}
         </div>
+      )}
+
+      {hasHeadOffice && branchSync.length > 0 && (
+        <Card className="mb-6 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <h3 className="text-sm font-semibold text-slate-900">Branch stock sync</h3>
+            {canManage && (
+              <Button onClick={syncAll} disabled={pending} className="gap-1.5 bg-slate-800 hover:bg-slate-900">
+                <SwapIcon className="h-4 w-4" />
+                Sync all branches
+              </Button>
+            )}
+          </div>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr>
+                <th className="px-4 py-2.5">Branch</th>
+                <th className="px-4 py-2.5">Sync mode</th>
+                <th className="px-4 py-2.5">Last synced</th>
+                <th className="px-4 py-2.5" />
+              </tr>
+            </thead>
+            <tbody>
+              {branchSync.map((b) => (
+                <tr key={b.id} className="border-t border-slate-100">
+                  <td className="px-4 py-2.5 font-medium text-slate-900">{b.name}</td>
+                  <td className="px-4 py-2.5">
+                    {canManage ? (
+                      <select
+                        value={b.stockSyncMode}
+                        disabled={pending}
+                        onChange={(e) => changeSyncMode(b.id, e.target.value as BranchSync["stockSyncMode"])}
+                        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                      >
+                        {(["none", "sync_with_main", "sync_all"] as const).map((m) => (
+                          <option key={m} value={m}>{SYNC_MODE_LABEL[m]}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Badge tone="slate">{SYNC_MODE_LABEL[b.stockSyncMode]}</Badge>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 text-slate-500">{b.lastSyncedAt ? new Date(b.lastSyncedAt).toLocaleString() : "Never"}</td>
+                  <td className="px-4 py-2.5 text-right">
+                    {canManage && b.stockSyncMode !== "none" && (
+                      <button
+                        type="button"
+                        onClick={() => syncNow(b.id)}
+                        disabled={pending}
+                        className="text-sm font-semibold text-brand-700 hover:text-brand-800 disabled:opacity-50"
+                      >
+                        {syncingId === b.id ? "Syncing…" : "Sync now"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
       )}
 
       <Card className="overflow-hidden">

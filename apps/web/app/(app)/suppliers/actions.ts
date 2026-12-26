@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSupplier, partyInput } from "@erp/core/parties";
+import { createSupplier, partyInput, setSupplierActive } from "@erp/core/parties";
 import { importSuppliersFromExcel } from "@erp/core/import";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
@@ -63,4 +63,17 @@ export async function importSuppliersAction(
     return { summary: `${summary} ${detail}` };
   }
   return { summary };
+}
+
+export async function deleteSupplierAction(supplierId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.SUPPLIER_MANAGE);
+  try {
+    await setSupplierActive(tenantId, supplierId, false);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to delete supplier" };
+  }
+  revalidatePath("/suppliers");
+  revalidatePath("/settings/recycle-bin");
+  return {};
 }

@@ -14,6 +14,16 @@ interface ServiceJob {
   itemDescription: string;
   status: "open" | "in_progress" | "completed" | "cancelled";
   customer: { name: string } | null;
+  customFieldValues?: unknown;
+}
+
+interface CustomFieldDef {
+  id: string;
+  fieldKey: string;
+  label: string;
+  fieldType: "text" | "number" | "date" | "select";
+  options: unknown;
+  required: boolean;
 }
 
 const STATUS_TONE: Record<ServiceJob["status"], "sky" | "amber" | "accent" | "slate"> = {
@@ -27,10 +37,12 @@ export function ServiceJobsClient({
   jobs,
   customers,
   canManage,
+  customFields,
 }: {
   jobs: ServiceJob[];
   customers: { id: string; label: string }[];
   canManage: boolean;
+  customFields: CustomFieldDef[];
 }) {
   const [state, formAction, pending] = useActionState(createServiceJobAction, undefined);
   useActionToast(state, pending, "Service job created.");
@@ -71,6 +83,31 @@ export function ServiceJobsClient({
               <Label htmlFor="note">Note (optional)</Label>
               <Input id="note" name="note" />
             </div>
+            {customFields.map((f) => (
+              <div key={f.id}>
+                <Label htmlFor={`cf_${f.fieldKey}`}>
+                  {f.label}
+                  {!f.required && " (optional)"}
+                </Label>
+                {f.fieldType === "select" ? (
+                  <Select id={`cf_${f.fieldKey}`} name={`cf_${f.fieldKey}`} required={f.required} defaultValue="">
+                    <option value="" disabled={f.required}>
+                      Select {f.label.toLowerCase()}
+                    </option>
+                    {(Array.isArray(f.options) ? (f.options as string[]) : []).map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </Select>
+                ) : (
+                  <Input
+                    id={`cf_${f.fieldKey}`}
+                    name={`cf_${f.fieldKey}`}
+                    type={f.fieldType === "number" ? "number" : f.fieldType === "date" ? "date" : "text"}
+                    required={f.required}
+                  />
+                )}
+              </div>
+            ))}
             <Button type="submit" disabled={pending} className="sm:col-span-3 sm:w-fit">
               {pending ? "Saving..." : "Open job"}
             </Button>
@@ -99,7 +136,19 @@ export function ServiceJobsClient({
             {jobs.map((j) => (
               <tr key={j.id}>
                 <td className="px-4 py-2.5">{j.customer?.name ?? "—"}</td>
-                <td className="px-4 py-2.5">{j.itemDescription}</td>
+                <td className="px-4 py-2.5">
+                  {j.itemDescription}
+                  {(() => {
+                    const values = (j.customFieldValues ?? {}) as Record<string, string | number>;
+                    const shown = customFields.filter((f) => values[f.fieldKey] !== undefined && values[f.fieldKey] !== "");
+                    if (shown.length === 0) return null;
+                    return (
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {shown.map((f) => `${f.label}: ${values[f.fieldKey]}`).join(" · ")}
+                      </p>
+                    );
+                  })()}
+                </td>
                 <td className="px-4 py-2.5">
                   <Badge tone={STATUS_TONE[j.status]}>{j.status.replace("_", " ")}</Badge>
                 </td>

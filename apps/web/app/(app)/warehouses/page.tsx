@@ -60,6 +60,15 @@ export default async function WarehousesPage() {
         warehouseStats={warehouseStats}
         recentTransfers={recentTransfers}
         branches={tenantBranches}
+        branchSync={tenantBranches
+          .filter((b) => !b.isHeadOffice)
+          .map((b) => ({
+            id: b.id,
+            name: b.name,
+            stockSyncMode: b.stockSyncMode,
+            lastSyncedAt: b.lastSyncedAt ? b.lastSyncedAt.toISOString() : null,
+          }))}
+        hasHeadOffice={tenantBranches.some((b) => b.isHeadOffice)}
         canManage={canManage}
       />
     </main>

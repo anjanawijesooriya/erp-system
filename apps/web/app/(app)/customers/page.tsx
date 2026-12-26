@@ -6,7 +6,7 @@ import { ImportForm } from "@/components/import-form";
 import { PartyForm } from "@/components/party-form";
 import { PartyStatsList } from "@/components/party-stats-list";
 import { UsersIcon } from "@/components/icons";
-import { createCustomerAction, importCustomersAction } from "./actions";
+import { createCustomerAction, importCustomersAction, deleteCustomerAction } from "./actions";
 
 export default async function CustomersPage() {
   const { tenantId, userId } = await requireSession();
@@ -40,6 +40,8 @@ export default async function CustomersPage() {
         totalValueLabel="Total sales"
         emptyLabel="No customers match these filters."
         basePath="/customers"
+        canManage={canManage}
+        onDelete={deleteCustomerAction}
       />
     </main>
   );

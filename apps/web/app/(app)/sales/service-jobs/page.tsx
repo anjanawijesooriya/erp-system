@@ -1,6 +1,7 @@
 import { listServiceJobs } from "@erp/core/sales";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
+import { listCustomFieldDefinitions } from "@erp/core/custom-fields";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getCustomerOptions } from "@/lib/party-options";
@@ -35,11 +36,12 @@ export default async function ServiceJobsPage() {
 }
 
 async function ServiceJobsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
-  const [jobs, customers, canManage] = await Promise.all([
+  const [jobs, customers, canManage, customFields] = await Promise.all([
     listServiceJobs(tenantId),
     getCustomerOptions(tenantId),
     can(userId, PERMISSIONS.SERVICE_JOB_MANAGE),
+    listCustomFieldDefinitions(tenantId, "service_job"),
   ]);
 
-  return <ServiceJobsClient jobs={jobs} customers={customers} canManage={canManage} />;
+  return <ServiceJobsClient jobs={jobs} customers={customers} canManage={canManage} customFields={customFields} />;
 }

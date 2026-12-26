@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Card, EmptyState, StatTile } from "@erp/ui/card";
 import { Pagination } from "@erp/ui/pagination";
+import { useToast } from "@erp/ui/toast";
 import { UsersIcon } from "./icons";
 
 export interface PartyStatsRow {
@@ -45,6 +46,8 @@ export function PartyStatsList({
   totalValueLabel,
   emptyLabel,
   basePath,
+  canManage,
+  onDelete,
 }: {
   parties: PartyStatsRow[];
   /** e.g. "customers" / "suppliers", used in stat tile and empty-state copy. */
@@ -54,10 +57,25 @@ export function PartyStatsList({
   emptyLabel: string;
   /** e.g. "/customers" / "/suppliers" — each row links to `${basePath}/${id}`. */
   basePath: string;
+  /** Shows a "Delete" action per row when true and onDelete is given — moves the record to the recycle bin (soft-delete), never a hard delete. */
+  canManage?: boolean;
+  onDelete?: (id: string) => Promise<{ error?: string }>;
 }) {
   const [search, setSearch] = useState("");
   const [balanceFilter, setBalanceFilter] = useState("");
   const [page, setPage] = useState(1);
+  const [pending, startTransition] = useTransition();
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const toast = useToast();
+
+  function handleDelete(id: string) {
+    if (!onDelete) return;
+    startTransition(async () => {
+      const result = await onDelete(id);
+      setConfirmingId(null);
+      toast(result.error ?? "Moved to the recycle bin.", result.error ? "error" : "success");
+    });
+  }
 
   const monthAgo = useMemo(() => {
     const d = new Date();
@@ -157,6 +175,7 @@ export function PartyStatsList({
                 <th className="px-4 py-2.5">Phone</th>
                 <th className="px-4 py-2.5 text-right">{totalValueLabel}</th>
                 <th className="px-4 py-2.5 text-right">Balance</th>
+                {canManage && onDelete && <th className="px-4 py-2.5" />}
               </tr>
             </thead>
             <tbody>
@@ -175,6 +194,33 @@ export function PartyStatsList({
                   <td className={`px-4 py-2.5 text-right ${p.balance > 0.0001 ? "font-medium text-danger-700" : "text-slate-400"}`}>
                     {p.balance.toLocaleString()}
                   </td>
+                  {canManage && onDelete && (
+                    <td className="px-4 py-2.5 text-right">
+                      {confirmingId === p.id ? (
+                        <span className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={pending}
+                            onClick={() => handleDelete(p.id)}
+                            className="text-xs font-semibold text-rose-700 hover:underline disabled:opacity-50"
+                          >
+                            Confirm
+                          </button>
+                          <button type="button" onClick={() => setConfirmingId(null)} className="text-xs font-medium text-slate-400 hover:underline">
+                            Cancel
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingId(p.id)}
+                          className="text-xs font-medium text-slate-400 hover:text-rose-700 hover:underline"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
