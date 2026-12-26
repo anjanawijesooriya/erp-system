@@ -33,6 +33,7 @@ export async function createSalesInvoiceAction(
     invoiceDate: formData.get("invoiceDate"),
     note: formData.get("note") || undefined,
     discountPercent: formData.get("discountPercent") || undefined,
+    extraChargeAmount: formData.get("extraChargeAmount") || undefined,
     lines,
   });
 

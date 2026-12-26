@@ -27,6 +27,8 @@ export const quotations = pgTable("quotations", {
   quoteDate: date("quote_date").notNull(),
   validUntil: date("valid_until"),
   note: text("note"),
+  discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+  extraChargeAmount: numeric("extra_charge_amount", { precision: 14, scale: 4 }).notNull().default("0"),
   createdByUserId: uuid("created_by_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
@@ -65,6 +67,8 @@ export const salesOrders = pgTable("sales_orders", {
   status: salesOrderStatusEnum("status").notNull().default("open"),
   orderDate: date("order_date").notNull(),
   note: text("note"),
+  discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+  extraChargeAmount: numeric("extra_charge_amount", { precision: 14, scale: 4 }).notNull().default("0"),
   createdByUserId: uuid("created_by_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),

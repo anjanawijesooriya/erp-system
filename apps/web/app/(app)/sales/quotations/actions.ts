@@ -33,6 +33,8 @@ export async function createQuotationAction(
     quoteDate: formData.get("quoteDate"),
     validUntil: formData.get("validUntil") || undefined,
     note: formData.get("note") || undefined,
+    discountPercent: formData.get("discountPercent") || undefined,
+    extraChargeAmount: formData.get("extraChargeAmount") || undefined,
     lines,
   });
 

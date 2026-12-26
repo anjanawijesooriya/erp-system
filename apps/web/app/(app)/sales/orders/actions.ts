@@ -32,6 +32,8 @@ export async function createSalesOrderAction(
     customerId: formData.get("customerId"),
     orderDate: formData.get("orderDate"),
     note: formData.get("note") || undefined,
+    discountPercent: formData.get("discountPercent") || undefined,
+    extraChargeAmount: formData.get("extraChargeAmount") || undefined,
     lines,
   });
 

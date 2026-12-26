@@ -24,6 +24,7 @@ export interface ProductRow {
   barcode: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  itemType: "stock" | "service";
 }
 
 const PAGE_SIZE = 8;

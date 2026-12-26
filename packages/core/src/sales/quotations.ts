@@ -19,6 +19,8 @@ export async function createQuotation(tenantId: string, userId: string, input: Q
         quoteDate: input.quoteDate,
         validUntil: input.validUntil,
         note: input.note,
+        discountPercent: (input.discountPercent ?? 0).toString(),
+        extraChargeAmount: (input.extraChargeAmount ?? 0).toString(),
         createdByUserId: userId,
       })
       .returning();
@@ -92,6 +94,8 @@ export async function convertQuotationToOrder(tenantId: string, userId: string, 
     quotationId: quotation.id,
     orderDate: new Date().toISOString().slice(0, 10),
     note: `From quotation ${quotation.docNumber}`,
+    discountPercent: Number(quotation.discountPercent),
+    extraChargeAmount: Number(quotation.extraChargeAmount),
     lines: quotation.lines.map((l) => ({
       productVariantId: l.productVariantId,
       quantity: Number(l.qty),

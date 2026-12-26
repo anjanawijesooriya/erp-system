@@ -1,6 +1,9 @@
 import { relations } from "drizzle-orm";
-import { boolean, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { tenants } from "./tenants";
+
+/** "stock" products carry real inventory (stock movements, warehouse quantities); "service" products are sellable line items with no stock to track — a repair fee, a consultation, a labour charge. */
+export const productItemTypeEnum = pgEnum("product_item_type", ["stock", "service"]);
 
 /**
  * A unit of measure a tenant sells or buys in, e.g. "Piece", "Box", "Kg".
@@ -48,6 +51,7 @@ export const products = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     categoryId: uuid("category_id").references(() => productCategories.id, { onDelete: "set null" }),
+    itemType: productItemTypeEnum("item_type").notNull().default("stock"),
     baseUomId: uuid("base_uom_id")
       .notNull()
       .references(() => unitsOfMeasure.id, { onDelete: "restrict" }),

@@ -11,11 +11,14 @@ export const uomConversionInput = z.object({
   factor: z.coerce.number().positive(),
 });
 
+export const PRODUCT_ITEM_TYPES = ["stock", "service"] as const;
+
 export const productInput = z.object({
   sku: z.string().min(1).max(64),
   name: z.string().min(1).max(200),
   description: z.string().max(2000).optional(),
   categoryId: z.string().uuid().nullable().optional(),
+  itemType: z.enum(PRODUCT_ITEM_TYPES).optional().default("stock"),
   baseUomCode: z.string().min(1),
   tracksBatches: z.boolean().optional().default(false),
   costPrice: z.coerce.number().nonnegative().optional().default(0),
@@ -29,6 +32,7 @@ export const updateProductInput = z.object({
   name: z.string().min(1).max(200),
   description: z.string().max(2000).optional(),
   categoryId: z.string().uuid().nullable().optional(),
+  itemType: z.enum(PRODUCT_ITEM_TYPES).optional().default("stock"),
   tracksBatches: z.boolean().optional().default(false),
   isActive: z.boolean().optional().default(true),
   costPrice: z.coerce.number().nonnegative().optional().default(0),

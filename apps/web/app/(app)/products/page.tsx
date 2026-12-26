@@ -38,6 +38,7 @@ export default async function ProductsPage() {
       barcode: variant?.barcode ?? null,
       categoryId: p.categoryId,
       categoryName: p.category?.name ?? null,
+      itemType: p.itemType,
     };
   });
 

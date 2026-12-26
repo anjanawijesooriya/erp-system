@@ -16,6 +16,8 @@ export const quotationInput = z.object({
   validUntil: z.string().optional(),
   note: z.string().max(500).optional(),
   lines: z.array(lineInput).min(1),
+  discountPercent: z.coerce.number().min(0).max(100).optional(),
+  extraChargeAmount: z.coerce.number().nonnegative().optional(),
 });
 export type QuotationInput = z.infer<typeof quotationInput>;
 
@@ -26,6 +28,8 @@ export const salesOrderInput = z.object({
   orderDate: z.string().min(1),
   note: z.string().max(500).optional(),
   lines: z.array(lineInput).min(1),
+  discountPercent: z.coerce.number().min(0).max(100).optional(),
+  extraChargeAmount: z.coerce.number().nonnegative().optional(),
 });
 export type SalesOrderInput = z.infer<typeof salesOrderInput>;
 

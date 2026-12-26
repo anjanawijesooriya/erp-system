@@ -18,6 +18,8 @@ interface Quotation {
   quoteDate: string;
   validUntil: string | null;
   note: string | null;
+  discountPercent: string;
+  extraChargeAmount: string;
   customer: { name: string } | null;
   lines: { productVariantId: string; qty: string; unitPrice: string }[];
 }
@@ -174,6 +176,37 @@ export function QuotationsClient({
                   </tbody>
                 </table>
               </div>
+              {(() => {
+                const subtotal = selected.lines.reduce((sum, l) => sum + Number(l.qty) * Number(l.unitPrice), 0);
+                const discount = Number(selected.discountPercent);
+                const extraCharge = Number(selected.extraChargeAmount);
+                const total = Math.max(0, subtotal * (1 - discount / 100) + extraCharge);
+                if (discount === 0 && extraCharge === 0) return null;
+                return (
+                  <div className="mt-3 space-y-1 border-t border-slate-200 pt-3 text-sm">
+                    <div className="flex items-center justify-between text-slate-600">
+                      <span>Subtotal</span>
+                      <span>{subtotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    </div>
+                    {discount > 0 && (
+                      <div className="flex items-center justify-between text-slate-600">
+                        <span>Discount</span>
+                        <span>{discount}%</span>
+                      </div>
+                    )}
+                    {extraCharge > 0 && (
+                      <div className="flex items-center justify-between text-slate-600">
+                        <span>Extra charge</span>
+                        <span>{extraCharge.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between font-semibold text-slate-900">
+                      <span>Total</span>
+                      <span>{total.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    </div>
+                  </div>
+                );
+              })()}
             </DetailSection>
             <div className="flex gap-2 px-5 py-4">
               {canConvert && selected.status === "open" && (

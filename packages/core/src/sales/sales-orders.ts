@@ -19,6 +19,8 @@ export async function createSalesOrder(tenantId: string, userId: string, input: 
         docNumber,
         orderDate: input.orderDate,
         note: input.note,
+        discountPercent: (input.discountPercent ?? 0).toString(),
+        extraChargeAmount: (input.extraChargeAmount ?? 0).toString(),
         createdByUserId: userId,
       })
       .returning();

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@erp/db";
 import { productUomConversions, productVariants, products } from "@erp/db/schema";
 import { getOrCreateUomByCode } from "./uom";
@@ -26,6 +26,7 @@ export async function createProduct(tenantId: string, input: ProductInput) {
         name: input.name,
         description: input.description,
         categoryId: input.categoryId ?? null,
+        itemType: input.itemType,
         baseUomId: baseUom.id,
         tracksBatches: input.tracksBatches,
       })
@@ -72,6 +73,7 @@ export async function updateProduct(tenantId: string, productId: string, input: 
         name: input.name,
         description: input.description,
         categoryId: input.categoryId ?? null,
+        itemType: input.itemType,
         tracksBatches: input.tracksBatches,
         isActive: input.isActive,
         updatedAt: new Date(),
@@ -123,6 +125,17 @@ export async function listProducts(tenantId: string) {
       category: true,
     },
   });
+}
+
+/** Which of these variants belong to a "stock" product vs. a "service" one — used to skip stock movements for service line items (e.g. in a POS sale's auto-delivery). */
+export async function getVariantItemTypes(tenantId: string, variantIds: string[]): Promise<Map<string, "stock" | "service">> {
+  if (variantIds.length === 0) return new Map();
+  const rows = await db
+    .select({ variantId: productVariants.id, itemType: products.itemType })
+    .from(productVariants)
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(and(eq(productVariants.tenantId, tenantId), inArray(productVariants.id, variantIds)));
+  return new Map(rows.map((r) => [r.variantId, r.itemType]));
 }
 
 export async function getProductVariantBySkuOrBarcode(tenantId: string, code: string) {

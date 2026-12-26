@@ -2,6 +2,7 @@ import { db } from "@erp/db";
 import { salesInvoices } from "@erp/db/schema";
 import { eq } from "drizzle-orm";
 import { getOrCreateWalkInCustomer } from "../parties/customers";
+import { getVariantItemTypes } from "../catalog/products";
 import { insertSalesInvoice } from "./sales-invoices";
 import { insertDelivery } from "./deliveries";
 import { insertSalesPayment } from "./sales-payments";
@@ -52,14 +53,21 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
       tradeInCreditAmount: input.tradeInCreditAmount,
     });
 
-    await insertDelivery(tx, tenantId, userId, {
-      branchId: input.branchId,
-      warehouseId: input.warehouseId,
-      customerId,
-      invoiceId: invoice.id,
-      deliveryDate: today,
-      lines: input.lines.map((l) => ({ productVariantId: l.productVariantId, quantity: l.quantity })),
-    });
+    const itemTypes = await getVariantItemTypes(
+      tenantId,
+      input.lines.map((l) => l.productVariantId),
+    );
+    const stockLines = input.lines.filter((l) => itemTypes.get(l.productVariantId) !== "service");
+    if (stockLines.length > 0) {
+      await insertDelivery(tx, tenantId, userId, {
+        branchId: input.branchId,
+        warehouseId: input.warehouseId,
+        customerId,
+        invoiceId: invoice.id,
+        deliveryDate: today,
+        lines: stockLines.map((l) => ({ productVariantId: l.productVariantId, quantity: l.quantity })),
+      });
+    }
 
     for (const payment of input.payments) {
       await insertSalesPayment(tx, tenantId, userId, {

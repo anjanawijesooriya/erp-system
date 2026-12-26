@@ -53,6 +53,7 @@ export function ProductForm({
     setNewCategoryName("");
   }
 
+  const [itemType, setItemType] = useState<"stock" | "service">(product?.itemType ?? "stock");
   const [costPrice, setCostPrice] = useState(product?.costPrice ?? "0");
   const [sellingPrice, setSellingPrice] = useState(product?.sellingPrice ?? "0");
   const [unitChoice, setUnitChoice] = useState(unitCodes[0] ?? "PCS");
@@ -121,6 +122,33 @@ export function ProductForm({
           )}
         </div>
       )}
+      <div className="col-span-3">
+        <Label>Item type</Label>
+        <div className="flex gap-4 text-sm text-slate-700">
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="itemType"
+              value="stock"
+              checked={itemType === "stock"}
+              onChange={() => setItemType("stock")}
+              className="h-4 w-4 accent-brand-700"
+            />
+            Stock item (tracked inventory)
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="itemType"
+              value="service"
+              checked={itemType === "service"}
+              onChange={() => setItemType("service")}
+              className="h-4 w-4 accent-brand-700"
+            />
+            Service (no stock — a fee, labour, consultation)
+          </label>
+        </div>
+      </div>
       <div className="col-span-2">
         <Label>Barcode (optional)</Label>
         <input name="barcode" defaultValue={product?.barcode ?? ""} className={inputClass} />
@@ -188,21 +216,25 @@ export function ProductForm({
         />
       </div>
 
-      <FormSectionLabel>Inventory tracking</FormSectionLabel>
-      <div className="col-span-3">
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            name="tracksBatches"
-            value="true"
-            defaultChecked={product?.tracksBatches ?? false}
-            className="h-4 w-4 accent-brand-700"
-          />
-          Track batch number &amp; expiry for this item
-        </label>
-      </div>
+      {itemType === "stock" && (
+        <>
+          <FormSectionLabel>Inventory tracking</FormSectionLabel>
+          <div className="col-span-3">
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                name="tracksBatches"
+                value="true"
+                defaultChecked={product?.tracksBatches ?? false}
+                className="h-4 w-4 accent-brand-700"
+              />
+              Track batch number &amp; expiry for this item
+            </label>
+          </div>
+        </>
+      )}
 
-      {mode === "create" && warehouses.length > 0 && (
+      {itemType === "stock" && mode === "create" && warehouses.length > 0 && (
         <>
           <FormSectionLabel>Initial stock (optional)</FormSectionLabel>
           <div>

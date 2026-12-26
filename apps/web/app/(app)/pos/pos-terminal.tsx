@@ -433,7 +433,7 @@ export function PosTerminal({
 
   function addToCart(variant: PosVariantOption) {
     const available = stockMap.get(variant.id) ?? 0;
-    if (available <= 0) {
+    if (variant.itemType !== "service" && available <= 0) {
       setScanError(`${variant.name} is out of stock.`);
       return;
     }
@@ -807,7 +807,8 @@ export function PosTerminal({
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
             {filteredVariants.map((v) => {
               const qty = stockMap.get(v.id) ?? 0;
-              const outOfStock = qty <= 0;
+              const isService = v.itemType === "service";
+              const outOfStock = !isService && qty <= 0;
               return (
               <button
                 key={v.id}
@@ -822,8 +823,8 @@ export function PosTerminal({
                   <div className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold ${colorFor(v.id)}`}>
                     {v.name.charAt(0).toUpperCase()}
                   </div>
-                  <Badge tone={qty > 0 ? "accent" : "slate"} className="px-2 py-0.5 text-[10px]">
-                    {qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
+                  <Badge tone={isService ? "accent" : qty > 0 ? "accent" : "slate"} className="px-2 py-0.5 text-[10px]">
+                    {isService ? "Service" : qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
                   </Badge>
                 </div>
                 <p className="mt-2 line-clamp-2 text-sm font-medium text-slate-900">{v.name}</p>
@@ -840,7 +841,8 @@ export function PosTerminal({
           <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             {filteredVariants.map((v) => {
               const qty = stockMap.get(v.id) ?? 0;
-              const outOfStock = qty <= 0;
+              const isService = v.itemType === "service";
+              const outOfStock = !isService && qty <= 0;
               return (
                 <button
                   key={v.id}
@@ -858,8 +860,8 @@ export function PosTerminal({
                     <p className="truncate text-sm font-medium text-slate-900">{v.name}</p>
                     <p className="text-xs text-slate-400">{v.sku}</p>
                   </div>
-                  <Badge tone={qty > 0 ? "accent" : "slate"} className="shrink-0 px-2 py-0.5 text-[10px]">
-                    {qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
+                  <Badge tone={isService ? "accent" : qty > 0 ? "accent" : "slate"} className="shrink-0 px-2 py-0.5 text-[10px]">
+                    {isService ? "Service" : qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
                   </Badge>
                   <p className="w-20 shrink-0 text-right text-sm font-semibold text-brand-700">{Number(v.sellingPrice).toLocaleString()}</p>
                 </button>
