@@ -1,10 +1,21 @@
 "use client";
 
-import { useCallback, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@erp/ui/button";
-import { Select } from "@erp/ui/input";
+import { Label, Select } from "@erp/ui/input";
 import { Badge } from "@erp/ui/badge";
-import { checkoutPosSaleAction, closeRegisterAction, discardHeldSaleAction, holdSaleAction, resumeHeldSaleAction } from "./actions";
+import {
+  breakPackageAction,
+  checkoutPosSaleAction,
+  closeRegisterAction,
+  discardHeldSaleAction,
+  holdSaleAction,
+  lookupInvoiceForReturnAction,
+  posCustomerReturnAction,
+  processTradeInAction,
+  quickAddCustomerAction,
+  resumeHeldSaleAction,
+} from "./actions";
 import { OpenRegisterForm } from "./open-register-form";
 import { RegisterStatusBar } from "./register-status-bar";
 import type { PosVariantOption } from "@/lib/pos-options";
@@ -42,22 +53,46 @@ function colorFor(id: string) {
   return CARD_COLORS[hash % CARD_COLORS.length];
 }
 
+type PaymentMethod = "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex";
+
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: "Cash",
+  card: "Card",
+  bank: "Bank",
+  online: "Online",
+  cheque: "Cheque",
+  koko: "Koko",
+  mintpay: "Mintpay",
+  payzy: "Payzy",
+  amex: "Amex",
+};
+
+/** BNPL/wallet providers — only usable against a named, registered customer, same as the real-world checkout these mirror. */
+const REGISTERED_CUSTOMER_ONLY_METHODS: PaymentMethod[] = ["koko", "mintpay", "payzy", "amex"];
+
+interface PaymentLine {
+  method: PaymentMethod;
+  amount: string;
+}
+
 interface HeldSale {
   id: string;
   cart: CartLine[];
   customerId: string;
-  method: "cash" | "bank" | "cheque";
+  method: PaymentMethod;
   tendered: string;
   overallDiscountPercent: number;
   createdAt: string;
 }
 
 const MAX_HELD_SALES = 5;
+const CASH_DENOMINATIONS = [1, 2, 5, 10, 20, 50, 100, 500, 1000, 5000];
 
 interface CompletedSale {
   docNumber: string;
   total: number;
-  method: "cash" | "bank" | "cheque";
+  method: PaymentMethod;
+  paymentsSummary: { method: PaymentMethod; amount: number }[];
   amountTendered: number | null;
   customerName: string | null;
   items: ReceiptPrintItem[];
@@ -75,10 +110,11 @@ export function PosTerminal({
   shopPhone,
   openSession,
   initialHeldSales,
+  categories,
 }: {
   branches: { id: string; name: string }[];
   warehouses: { id: string; name: string }[];
-  customers: { id: string; label: string }[];
+  customers: { id: string; label: string; defaultDiscountPercent?: number }[];
   variants: PosVariantOption[];
   stock: StockRow[];
   shopName: string;
@@ -86,13 +122,216 @@ export function PosTerminal({
   shopPhone?: string | null;
   openSession: { id: string; openingBalance: string; openedAt: string; openedByName: string } | null;
   initialHeldSales: HeldSale[];
+  categories: { id: string; name: string }[];
 }) {
   const [branchId] = useState(branches[0]?.id ?? "");
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id ?? "");
   const [customerId, setCustomerId] = useState("");
-  const [method, setMethod] = useState<"cash" | "bank" | "cheque">("cash");
+  const [categoryId, setCategoryId] = useState<string | "all">("all");
+  const [viewMode, setViewMode] = useState<"tile" | "list">("tile");
+  const [customerList, setCustomerList] = useState(customers);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickAddName, setQuickAddName] = useState("");
+  const [quickAddPhone, setQuickAddPhone] = useState("");
+  const [quickAddError, setQuickAddError] = useState<string | null>(null);
+  const [quickAddPending, startQuickAddTransition] = useTransition();
+
+  function submitQuickAddCustomer() {
+    const name = quickAddName.trim();
+    if (!name) {
+      setQuickAddError("Name is required.");
+      return;
+    }
+    const formData = new FormData();
+    formData.set("name", name);
+    formData.set("phone", quickAddPhone.trim());
+    startQuickAddTransition(async () => {
+      const result = await quickAddCustomerAction(undefined, formData);
+      if (result.error) {
+        setQuickAddError(result.error);
+        return;
+      }
+      setCustomerList((prev) => [...prev, { id: result.id!, label: result.label! }]);
+      setCustomerId(result.id!);
+      setQuickAddOpen(false);
+      setQuickAddName("");
+      setQuickAddPhone("");
+      setQuickAddError(null);
+    });
+  }
+
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnDocNumber, setReturnDocNumber] = useState("");
+  const [returnLookupError, setReturnLookupError] = useState<string | null>(null);
+  const [returnLookupPending, startReturnLookupTransition] = useTransition();
+  const [returnInvoice, setReturnInvoice] = useState<Awaited<ReturnType<typeof lookupInvoiceForReturnAction>> | null>(null);
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
+  const [returnSubmitPending, startReturnSubmitTransition] = useTransition();
+  const [returnSubmitError, setReturnSubmitError] = useState<string | null>(null);
+  const [returnDone, setReturnDone] = useState<string | null>(null);
+
+  function openReturnModal() {
+    setReturnOpen(true);
+    setReturnDocNumber("");
+    setReturnLookupError(null);
+    setReturnInvoice(null);
+    setReturnQuantities({});
+    setReturnSubmitError(null);
+    setReturnDone(null);
+  }
+
+  function lookupReturnInvoice() {
+    if (!returnDocNumber.trim()) return;
+    setReturnLookupError(null);
+    startReturnLookupTransition(async () => {
+      const result = await lookupInvoiceForReturnAction(returnDocNumber.trim());
+      if ("error" in result) {
+        setReturnLookupError(result.error);
+        setReturnInvoice(null);
+        return;
+      }
+      setReturnInvoice(result);
+      setReturnQuantities(Object.fromEntries(result.lines.map((l) => [l.productVariantId, ""])));
+    });
+  }
+
+  function submitReturn() {
+    if (!returnInvoice || "error" in returnInvoice) return;
+    const lines = returnInvoice.lines
+      .map((l) => ({ productVariantId: l.productVariantId, quantity: Number(returnQuantities[l.productVariantId] || 0), unitPrice: l.unitPrice }))
+      .filter((l) => l.quantity > 0);
+    if (lines.length === 0) {
+      setReturnSubmitError("Enter a quantity to return for at least one item.");
+      return;
+    }
+    const formData = new FormData();
+    formData.set("branchId", branchId);
+    formData.set("warehouseId", warehouseId);
+    formData.set("customerId", returnInvoice.customerId);
+    formData.set("invoiceId", returnInvoice.invoiceId);
+    formData.set("lines", JSON.stringify(lines));
+    setReturnSubmitError(null);
+    startReturnSubmitTransition(async () => {
+      const result = await posCustomerReturnAction(undefined, formData);
+      if (result.error) {
+        setReturnSubmitError(result.error);
+        return;
+      }
+      setReturnDone(result.docNumber ?? null);
+      setReturnInvoice(null);
+      setReturnQuantities({});
+    });
+  }
+
+  const [tradeInOpen, setTradeInOpen] = useState(false);
+  const [tradeInVariantId, setTradeInVariantId] = useState("");
+  const [tradeInQuantity, setTradeInQuantity] = useState("1");
+  const [tradeInValue, setTradeInValue] = useState("");
+  const [tradeInCondition, setTradeInCondition] = useState<"A" | "B" | "C" | "D" | "scrap">("A");
+  const [tradeInSerial, setTradeInSerial] = useState("");
+  const [tradeInIdNumber, setTradeInIdNumber] = useState("");
+  const [tradeInError, setTradeInError] = useState<string | null>(null);
+  const [tradeInPending, startTradeInTransition] = useTransition();
+  const [tradeInDone, setTradeInDone] = useState(false);
+
+  function openTradeInModal() {
+    setTradeInOpen(true);
+    setTradeInVariantId("");
+    setTradeInQuantity("1");
+    setTradeInValue("");
+    setTradeInCondition("A");
+    setTradeInSerial("");
+    setTradeInIdNumber("");
+    setTradeInError(null);
+    setTradeInDone(false);
+  }
+
+  function submitTradeIn() {
+    if (!tradeInVariantId) {
+      setTradeInError("Choose the item being traded in.");
+      return;
+    }
+    const formData = new FormData();
+    formData.set("warehouseId", warehouseId);
+    formData.set("productVariantId", tradeInVariantId);
+    formData.set("quantity", tradeInQuantity);
+    formData.set("tradeInValue", tradeInValue || "0");
+    formData.set("condition", tradeInCondition);
+    formData.set("serialOrImei", tradeInSerial);
+    formData.set("idNumber", tradeInIdNumber);
+    setTradeInError(null);
+    startTradeInTransition(async () => {
+      const result = await processTradeInAction(undefined, formData);
+      if (result.error) {
+        setTradeInError(result.error);
+        return;
+      }
+      setTradeInCredit((prev) => prev + (result.creditValue ?? 0));
+      setTradeInDone(true);
+    });
+  }
+
+  const [breakPackageOpen, setBreakPackageOpen] = useState(false);
+  const [breakPackageVariantId, setBreakPackageVariantId] = useState("");
+  const [breakLooseVariantId, setBreakLooseVariantId] = useState("");
+  const [breakPackageQuantity, setBreakPackageQuantity] = useState("1");
+  const [breakUnitsPerPackage, setBreakUnitsPerPackage] = useState("");
+  const [breakPackageCost, setBreakPackageCost] = useState("");
+  const [breakPackageError, setBreakPackageError] = useState<string | null>(null);
+  const [breakPackagePending, startBreakPackageTransition] = useTransition();
+  const [breakPackageResult, setBreakPackageResult] = useState<number | null>(null);
+
+  function openBreakPackageModal() {
+    setBreakPackageOpen(true);
+    setBreakPackageVariantId("");
+    setBreakLooseVariantId("");
+    setBreakPackageQuantity("1");
+    setBreakUnitsPerPackage("");
+    setBreakPackageCost("");
+    setBreakPackageError(null);
+    setBreakPackageResult(null);
+  }
+
+  function submitBreakPackage() {
+    if (!breakPackageVariantId || !breakLooseVariantId) {
+      setBreakPackageError("Choose both the packaged item and the loose item.");
+      return;
+    }
+    const formData = new FormData();
+    formData.set("warehouseId", warehouseId);
+    formData.set("packageVariantId", breakPackageVariantId);
+    formData.set("looseVariantId", breakLooseVariantId);
+    formData.set("packageQuantity", breakPackageQuantity);
+    formData.set("unitsPerPackage", breakUnitsPerPackage);
+    formData.set("packageCost", breakPackageCost || "0");
+    setBreakPackageError(null);
+    startBreakPackageTransition(async () => {
+      const result = await breakPackageAction(undefined, formData);
+      if (result.error) {
+        setBreakPackageError(result.error);
+        return;
+      }
+      setBreakPackageResult(result.looseQuantity ?? null);
+    });
+  }
+
+  const [method, setMethod] = useState<PaymentMethod>("cash");
   const [tendered, setTendered] = useState("");
+  const [splitMode, setSplitMode] = useState(false);
+  const [payments, setPayments] = useState<PaymentLine[]>([
+    { method: "cash", amount: "" },
+    { method: "card", amount: "" },
+  ]);
   const [overallDiscountPercent, setOverallDiscountPercent] = useState(0);
+  const [extraChargeEnabled, setExtraChargeEnabled] = useState(false);
+  const [extraChargeAmount, setExtraChargeAmount] = useState("");
+
+  useEffect(() => {
+    if (customerId) return;
+    if (REGISTERED_CUSTOMER_ONLY_METHODS.includes(method)) setMethod("cash");
+    setPayments((prev) => prev.map((p) => (REGISTERED_CUSTOMER_ONLY_METHODS.includes(p.method) ? { ...p, method: "cash" } : p)));
+  }, [customerId, method]);
+  const [tradeInCredit, setTradeInCredit] = useState(0);
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [heldSales, setHeldSales] = useState<HeldSale[]>(initialHeldSales);
@@ -122,9 +361,12 @@ export function PosTerminal({
 
   const filteredVariants = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return variants;
-    return variants.filter((v) => v.name.toLowerCase().includes(q) || v.sku.toLowerCase().includes(q));
-  }, [search, variants]);
+    return variants.filter((v) => {
+      if (categoryId !== "all" && v.categoryId !== categoryId) return false;
+      if (!q) return true;
+      return v.name.toLowerCase().includes(q) || v.sku.toLowerCase().includes(q);
+    });
+  }, [search, variants, categoryId]);
 
   const stockMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -138,14 +380,56 @@ export function PosTerminal({
     () => cart.reduce((sum, l) => sum + l.quantity * l.unitPrice * (1 - l.discountPercent / 100), 0),
     [cart],
   );
+  const extraCharge = extraChargeEnabled ? Number(extraChargeAmount) || 0 : 0;
   const total = useMemo(
-    () => subtotalAfterLineDiscounts * (1 - overallDiscountPercent / 100),
-    [subtotalAfterLineDiscounts, overallDiscountPercent],
+    () => Math.max(0, subtotalAfterLineDiscounts * (1 - overallDiscountPercent / 100) + extraCharge - tradeInCredit),
+    [subtotalAfterLineDiscounts, overallDiscountPercent, extraCharge, tradeInCredit],
   );
   const itemCount = useMemo(() => cart.reduce((sum, l) => sum + l.quantity, 0), [cart]);
   const tenderedAmount = tendered.trim() === "" ? null : Number(tendered);
   const change = tenderedAmount !== null ? tenderedAmount - total : null;
   const tenderedTooLow = method === "cash" && tenderedAmount !== null && tenderedAmount < total;
+
+  const splitTotal = useMemo(() => payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0), [payments]);
+  const splitRemaining = total - splitTotal;
+  const splitMismatch = splitMode && Math.abs(splitRemaining) > 0.01;
+
+  function setPaymentLineMethod(index: number, m: PaymentMethod) {
+    setPayments((prev) => prev.map((p, i) => (i === index ? { ...p, method: m } : p)));
+  }
+  function setPaymentLineAmount(index: number, amount: string) {
+    setPayments((prev) => prev.map((p, i) => (i === index ? { ...p, amount } : p)));
+  }
+  function addPaymentLine() {
+    const unused = (Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).find((m) => !payments.some((p) => p.method === m));
+    setPayments((prev) => [...prev, { method: unused ?? "cash", amount: "" }]);
+  }
+  function removePaymentLine(index: number) {
+    setPayments((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== index) : prev));
+  }
+  function addCashDenomination(value: number) {
+    const current = tenderedAmount ?? 0;
+    setTendered((current + value).toString());
+  }
+  function appendKeypadDigit(digit: string) {
+    setTendered((prev) => {
+      if (digit === "." && prev.includes(".")) return prev;
+      return prev + digit;
+    });
+  }
+  function keypadBackspace() {
+    setTendered((prev) => prev.slice(0, -1));
+  }
+
+  function fillRemainingOn(index: number) {
+    setPayments((prev) =>
+      prev.map((p, i) => {
+        if (i !== index) return p;
+        const others = prev.reduce((sum, p2, j) => sum + (j === index ? 0 : Number(p2.amount) || 0), 0);
+        return { ...p, amount: Math.max(0, total - others).toFixed(2) };
+      }),
+    );
+  }
 
   function addToCart(variant: PosVariantOption) {
     const available = stockMap.get(variant.id) ?? 0;
@@ -275,8 +559,16 @@ export function PosTerminal({
 
   function checkout() {
     if (cart.length === 0) return;
-    if (tenderedTooLow) {
+    if (!splitMode && tenderedTooLow) {
       setError("Amount tendered must be at least the total.");
+      return;
+    }
+    if (splitMismatch) {
+      setError(
+        splitRemaining > 0
+          ? `Still ${splitRemaining.toLocaleString()} left to assign across payment methods.`
+          : `Payments exceed the total by ${Math.abs(splitRemaining).toLocaleString()}.`,
+      );
       return;
     }
     setError(null);
@@ -291,12 +583,18 @@ export function PosTerminal({
       lineTotal: l.quantity * l.unitPrice * (1 - l.discountPercent / 100),
     }));
 
+    const paymentsPayload = splitMode
+      ? payments.filter((p) => Number(p.amount) > 0).map((p) => ({ method: p.method, amount: Number(p.amount) }))
+      : [{ method, amount: total }];
+
     const formData = new FormData();
     formData.set("branchId", branchId);
     formData.set("warehouseId", warehouseId);
     if (customerId) formData.set("customerId", customerId);
-    formData.set("method", method);
     if (overallDiscountPercent > 0) formData.set("discountPercent", String(overallDiscountPercent));
+    if (extraCharge > 0) formData.set("extraChargeAmount", String(extraCharge));
+    if (tradeInCredit > 0) formData.set("tradeInCreditAmount", String(tradeInCredit));
+    formData.set("payments", JSON.stringify(paymentsPayload));
     formData.set(
       "lines",
       JSON.stringify(
@@ -317,8 +615,9 @@ export function PosTerminal({
       setCompletedSale({
         docNumber: result.docNumber ?? "",
         total: Number(result.total ?? 0),
-        method,
-        amountTendered: method === "cash" ? (tenderedAmount ?? Number(result.total ?? 0)) : null,
+        method: splitMode ? "cash" : method,
+        paymentsSummary: paymentsPayload,
+        amountTendered: !splitMode && method === "cash" ? (tenderedAmount ?? Number(result.total ?? 0)) : null,
         customerName,
         items: soldItems,
         completedAt: new Date().toISOString(),
@@ -326,8 +625,30 @@ export function PosTerminal({
       setCart([]);
       setTendered("");
       setOverallDiscountPercent(0);
+      setExtraChargeEnabled(false);
+      setExtraChargeAmount("");
+      setTradeInCredit(0);
+      setPayments([
+        { method: "cash", amount: "" },
+        { method: "card", amount: "" },
+      ]);
     });
   }
+
+  const checkoutRef = useCallback(() => checkout(), [checkout]);
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "F10") {
+        e.preventDefault();
+        checkoutRef();
+      } else if (e.key === "F7") {
+        e.preventDefault();
+        document.getElementById("pos-overall-discount")?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [checkoutRef]);
 
   function printReceipt() {
     if (!completedSale) return;
@@ -382,15 +703,28 @@ export function PosTerminal({
   return (
     <div>
       {varianceBanner}
-      <RegisterStatusBar
-        branchId={branchId}
-        openingBalance={openSession.openingBalance}
-        openedAt={openSession.openedAt}
-        openedByName={openSession.openedByName}
-        pending={closePending}
-        error={closeError}
-        onClose={closeRegister}
-      />
+      <div className="flex items-center justify-between gap-3">
+        <RegisterStatusBar
+          branchId={branchId}
+          openingBalance={openSession.openingBalance}
+          openedAt={openSession.openedAt}
+          openedByName={openSession.openedByName}
+          pending={closePending}
+          error={closeError}
+          onClose={closeRegister}
+        />
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" onClick={openReturnModal}>
+            Customer Return
+          </Button>
+          <Button type="button" variant="outline" onClick={openTradeInModal}>
+            Trade-In
+          </Button>
+          <Button type="button" variant="outline" onClick={openBreakPackageModal}>
+            Break Package
+          </Button>
+        </div>
+      </div>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
       {/* Product grid */}
       <div className="lg:col-span-3">
@@ -421,41 +755,121 @@ export function PosTerminal({
               </option>
             ))}
           </Select>
+          <div className="flex overflow-hidden rounded-lg border border-slate-300">
+            <button
+              type="button"
+              title="Tile view"
+              onClick={() => setViewMode("tile")}
+              className={`px-2.5 py-2 text-xs font-semibold ${viewMode === "tile" ? "bg-brand-700 text-white" : "text-slate-500 hover:bg-slate-50"}`}
+            >
+              ▦
+            </button>
+            <button
+              type="button"
+              title="List view"
+              onClick={() => setViewMode("list")}
+              className={`px-2.5 py-2 text-xs font-semibold ${viewMode === "list" ? "bg-brand-700 text-white" : "text-slate-500 hover:bg-slate-50"}`}
+            >
+              ☰
+            </button>
+          </div>
         </div>
         {scanError && <p className="mt-2 text-xs font-medium text-danger-600">{scanError}</p>}
+        <p className="mt-1 text-[11px] text-slate-400">Shortcuts: F7 bill discount · F10 complete sale</p>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-          {filteredVariants.map((v) => {
-            const qty = stockMap.get(v.id) ?? 0;
-            const outOfStock = qty <= 0;
-            return (
+        {categories.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
             <button
-              key={v.id}
               type="button"
-              disabled={outOfStock}
-              onClick={() => addToCart(v)}
-              className={`group flex flex-col items-start rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-all ${
-                outOfStock ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
+              onClick={() => setCategoryId("all")}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                categoryId === "all" ? "bg-brand-700 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50"
               }`}
             >
-              <div className="flex w-full items-start justify-between">
-                <div className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold ${colorFor(v.id)}`}>
-                  {v.name.charAt(0).toUpperCase()}
-                </div>
-                <Badge tone={qty > 0 ? "accent" : "slate"} className="px-2 py-0.5 text-[10px]">
-                  {qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
-                </Badge>
-              </div>
-              <p className="mt-2 line-clamp-2 text-sm font-medium text-slate-900">{v.name}</p>
-              <p className="text-xs text-slate-400">{v.sku}</p>
-              <p className="mt-1 text-sm font-semibold text-brand-700">{Number(v.sellingPrice).toLocaleString()}</p>
+              All
             </button>
-            );
-          })}
-          {filteredVariants.length === 0 && (
-            <p className="col-span-full py-12 text-center text-sm text-slate-400">No products match &quot;{search}&quot;.</p>
-          )}
-        </div>
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategoryId(c.id)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                  categoryId === c.id ? "bg-brand-700 text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {viewMode === "tile" ? (
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            {filteredVariants.map((v) => {
+              const qty = stockMap.get(v.id) ?? 0;
+              const outOfStock = qty <= 0;
+              return (
+              <button
+                key={v.id}
+                type="button"
+                disabled={outOfStock}
+                onClick={() => addToCart(v)}
+                className={`group flex flex-col items-start rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-all ${
+                  outOfStock ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
+                }`}
+              >
+                <div className="flex w-full items-start justify-between">
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold ${colorFor(v.id)}`}>
+                    {v.name.charAt(0).toUpperCase()}
+                  </div>
+                  <Badge tone={qty > 0 ? "accent" : "slate"} className="px-2 py-0.5 text-[10px]">
+                    {qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
+                  </Badge>
+                </div>
+                <p className="mt-2 line-clamp-2 text-sm font-medium text-slate-900">{v.name}</p>
+                <p className="text-xs text-slate-400">{v.sku}</p>
+                <p className="mt-1 text-sm font-semibold text-brand-700">{Number(v.sellingPrice).toLocaleString()}</p>
+              </button>
+              );
+            })}
+            {filteredVariants.length === 0 && (
+              <p className="col-span-full py-12 text-center text-sm text-slate-400">No products match &quot;{search}&quot;.</p>
+            )}
+          </div>
+        ) : (
+          <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            {filteredVariants.map((v) => {
+              const qty = stockMap.get(v.id) ?? 0;
+              const outOfStock = qty <= 0;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  disabled={outOfStock}
+                  onClick={() => addToCart(v)}
+                  className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors ${
+                    outOfStock ? "cursor-not-allowed opacity-50" : "hover:bg-slate-50"
+                  }`}
+                >
+                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${colorFor(v.id)}`}>
+                    {v.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-slate-900">{v.name}</p>
+                    <p className="text-xs text-slate-400">{v.sku}</p>
+                  </div>
+                  <Badge tone={qty > 0 ? "accent" : "slate"} className="shrink-0 px-2 py-0.5 text-[10px]">
+                    {qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
+                  </Badge>
+                  <p className="w-20 shrink-0 text-right text-sm font-semibold text-brand-700">{Number(v.sellingPrice).toLocaleString()}</p>
+                </button>
+              );
+            })}
+            {filteredVariants.length === 0 && (
+              <p className="py-12 text-center text-sm text-slate-400">No products match &quot;{search}&quot;.</p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Cart */}
@@ -483,15 +897,55 @@ export function PosTerminal({
               })}
             </div>
           )}
-          <div className="space-y-3 border-b border-slate-100 p-4">
-            <Select value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-              <option value="">Walk-in customer</option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
+          <div className="space-y-2 border-b border-slate-100 p-4">
+            <div className="flex gap-2">
+              <Select
+                value={customerId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setCustomerId(id);
+                  const picked = customerList.find((c) => c.id === id);
+                  if (picked?.defaultDiscountPercent) setOverallDiscountPercent(picked.defaultDiscountPercent);
+                }}
+                className="flex-1"
+              >
+                <option value="">Walk-in customer</option>
+                {customerList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+              <Button type="button" variant="outline" onClick={() => setQuickAddOpen((v) => !v)}>
+                + New
+              </Button>
+            </div>
+            {quickAddOpen && (
+              <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <input
+                  autoFocus
+                  placeholder="Customer name"
+                  value={quickAddName}
+                  onChange={(e) => setQuickAddName(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                />
+                <input
+                  placeholder="Phone (optional)"
+                  value={quickAddPhone}
+                  onChange={(e) => setQuickAddPhone(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                />
+                {quickAddError && <p className="text-xs font-medium text-danger-600">{quickAddError}</p>}
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" disabled={quickAddPending} onClick={submitQuickAddCustomer}>
+                    {quickAddPending ? "Adding..." : "Add customer"}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setQuickAddOpen(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="max-h-[360px] overflow-y-auto p-4">
@@ -600,38 +1054,191 @@ export function PosTerminal({
                 <span>{subtotalAfterLineDiscounts.toLocaleString()}</span>
               </div>
             )}
+            {cart.length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-sm text-slate-500">
+                  <input
+                    type="checkbox"
+                    checked={extraChargeEnabled}
+                    onChange={(e) => {
+                      setExtraChargeEnabled(e.target.checked);
+                      if (!e.target.checked) setExtraChargeAmount("");
+                    }}
+                  />
+                  Extra charge
+                </label>
+                {extraChargeEnabled && (
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={extraChargeAmount}
+                    onChange={(e) => setExtraChargeAmount(e.target.value)}
+                    placeholder="0.00"
+                    className="w-24 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm font-mono focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                  />
+                )}
+              </div>
+            )}
+            {tradeInCredit > 0 && (
+              <div className="flex items-center justify-between gap-2 text-sm text-accent-700">
+                <span>Trade-in credit</span>
+                <div className="flex items-center gap-2">
+                  <span>− {tradeInCredit.toLocaleString()}</span>
+                  <button type="button" onClick={() => setTradeInCredit(0)} className="text-xs text-slate-400 hover:text-slate-600" title="Remove trade-in credit">
+                    ×
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="flex items-baseline justify-between">
               <span className="text-sm text-slate-500">{itemCount} item{itemCount === 1 ? "" : "s"}</span>
               <span className="text-2xl font-semibold text-slate-900">{total.toLocaleString()}</span>
             </div>
-            <Select value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
-              <option value="cash">Cash</option>
-              <option value="bank">Bank</option>
-              <option value="cheque">Cheque</option>
-            </Select>
-            {method === "cash" && (
-              <div className="space-y-2">
-                <input
-                  type="number"
-                  step="0.01"
-                  min={total}
-                  value={tendered}
-                  onChange={(e) => setTendered(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !tenderedTooLow) checkout();
-                  }}
-                  placeholder={`Amount tendered (${total.toLocaleString()})`}
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base font-mono shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
-                />
-                {change !== null && !tenderedTooLow && (
-                  <div className="flex items-center justify-between rounded-lg border border-accent-200 bg-accent-50 px-3.5 py-2">
-                    <span className="text-sm font-medium text-accent-700">Change</span>
-                    <span className="font-mono text-lg font-bold text-accent-700">{change.toLocaleString()}</span>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Payment</span>
+              <button
+                type="button"
+                onClick={() => setSplitMode((v) => !v)}
+                className="text-xs font-semibold text-brand-700 hover:text-brand-800"
+              >
+                {splitMode ? "Use single method" : "Split payment"}
+              </button>
+            </div>
+            {!splitMode && (
+              <>
+                <Select value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>
+                  {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[])
+                    .filter((m) => customerId || !REGISTERED_CUSTOMER_ONLY_METHODS.includes(m))
+                    .map((m) => (
+                      <option key={m} value={m}>
+                        {PAYMENT_METHOD_LABELS[m]}
+                        {REGISTERED_CUSTOMER_ONLY_METHODS.includes(m) ? " (registered customers)" : ""}
+                      </option>
+                    ))}
+                </Select>
+                {method === "cash" && (
+                  <div className="space-y-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={total}
+                      value={tendered}
+                      onChange={(e) => setTendered(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !tenderedTooLow) checkout();
+                      }}
+                      placeholder={`Amount tendered (${total.toLocaleString()})`}
+                      className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-base font-mono shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                    />
+                    {change !== null && !tenderedTooLow && (
+                      <div className="flex items-center justify-between rounded-lg border border-accent-200 bg-accent-50 px-3.5 py-2">
+                        <span className="text-sm font-medium text-accent-700">Change</span>
+                        <span className="font-mono text-lg font-bold text-accent-700">{change.toLocaleString()}</span>
+                      </div>
+                    )}
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Quick cash</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setTendered(total.toString())}
+                          className="rounded-md border border-brand-200 bg-brand-50 px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                        >
+                          Exact · {total.toLocaleString()}
+                        </button>
+                        {CASH_DENOMINATIONS.map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => addCashDenomination(d)}
+                            className="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                          >
+                            +{d.toLocaleString()}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {["7", "8", "9", "4", "5", "6", "1", "2", "3", ".", "0", "⌫"].map((key) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => (key === "⌫" ? keypadBackspace() : appendKeypadDigit(key))}
+                            className="rounded-md border border-slate-200 py-1.5 text-sm font-mono font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            {key}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTendered("")}
+                        className="w-full rounded-md border border-slate-200 py-1 text-xs font-medium text-slate-500 hover:bg-slate-50"
+                      >
+                        Clear amount
+                      </button>
+                    </div>
                   </div>
                 )}
+              </>
+            )}
+            {splitMode && (
+              <div className="space-y-2">
+                {payments.map((p, i) => (
+                  <div key={i} className="flex items-center gap-1.5">
+                    <Select value={p.method} onChange={(e) => setPaymentLineMethod(i, e.target.value as PaymentMethod)} className="flex-1">
+                      {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[])
+                        .filter((m) => customerId || !REGISTERED_CUSTOMER_ONLY_METHODS.includes(m))
+                        .map((m) => (
+                          <option key={m} value={m}>
+                            {PAYMENT_METHOD_LABELS[m]}
+                          </option>
+                        ))}
+                    </Select>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={p.amount}
+                      onChange={(e) => setPaymentLineAmount(i, e.target.value)}
+                      placeholder="0.00"
+                      className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-sm font-mono focus:border-brand-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fillRemainingOn(i)}
+                      title="Fill remaining balance"
+                      className="rounded-lg border border-slate-200 px-1.5 py-1.5 text-[10px] font-semibold text-slate-500 hover:border-brand-300 hover:text-brand-700"
+                    >
+                      Fill
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removePaymentLine(i)}
+                      disabled={payments.length <= 1}
+                      className="px-1 text-slate-400 hover:text-danger-600 disabled:opacity-30"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                <button type="button" onClick={addPaymentLine} className="text-xs font-semibold text-brand-700 hover:text-brand-800">
+                  + Add payment method
+                </button>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-slate-500">Remaining</span>
+                  <span className={`font-mono font-semibold ${splitMismatch ? "text-danger-600" : "text-accent-600"}`}>
+                    {splitRemaining.toLocaleString()}
+                  </span>
+                </div>
               </div>
             )}
-            <Button type="button" onClick={checkout} disabled={pending || cart.length === 0 || tenderedTooLow} size="lg" className="w-full">
+            <Button
+              type="button"
+              onClick={checkout}
+              disabled={pending || cart.length === 0 || (splitMode ? splitMismatch : tenderedTooLow)}
+              size="lg"
+              className="w-full"
+            >
               {pending ? "Processing..." : "Complete sale"}
             </Button>
             {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
@@ -646,6 +1253,11 @@ export function PosTerminal({
                     {(completedSale.amountTendered - completedSale.total).toLocaleString()}
                   </p>
                 )}
+                {completedSale.paymentsSummary.length > 1 && (
+                  <p>
+                    Split: {completedSale.paymentsSummary.map((p) => `${PAYMENT_METHOD_LABELS[p.method]} ${p.amount.toLocaleString()}`).join(" + ")}
+                  </p>
+                )}
                 <Button type="button" variant="outline" size="sm" onClick={printReceipt} className="w-full">
                   Print receipt
                 </Button>
@@ -655,6 +1267,261 @@ export function PosTerminal({
         </div>
       </div>
       </div>
+
+      {returnOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">Customer Return</h2>
+              <button type="button" onClick={() => setReturnOpen(false)} className="text-slate-400 hover:text-slate-600">
+                ×
+              </button>
+            </div>
+
+            {returnDone ? (
+              <div className="space-y-3">
+                <p className="rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-sm text-accent-700">Return {returnDone} processed.</p>
+                <Button type="button" className="w-full" onClick={() => setReturnOpen(false)}>
+                  Close
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex gap-2">
+                  <input
+                    autoFocus
+                    placeholder="Invoice number (e.g. INV-HO-000027)"
+                    value={returnDocNumber}
+                    onChange={(e) => setReturnDocNumber(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") lookupReturnInvoice();
+                    }}
+                    className="flex-1 rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                  />
+                  <Button type="button" variant="outline" disabled={returnLookupPending} onClick={lookupReturnInvoice}>
+                    {returnLookupPending ? "..." : "Find"}
+                  </Button>
+                </div>
+                {returnLookupError && <p className="text-xs font-medium text-danger-600">{returnLookupError}</p>}
+
+                {returnInvoice && !("error" in returnInvoice) && (
+                  <div className="space-y-3">
+                    <p className="text-xs text-slate-500">
+                      {returnInvoice.docNumber} · {returnInvoice.customerLabel}
+                    </p>
+                    <div className="max-h-56 space-y-2 overflow-y-auto">
+                      {returnInvoice.lines.map((l) => (
+                        <div key={l.productVariantId} className="flex items-center justify-between gap-2 text-sm">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium text-slate-800">{l.name}</p>
+                            <p className="text-xs text-slate-500">
+                              Sold {l.quantity} @ {l.unitPrice.toLocaleString()}
+                            </p>
+                          </div>
+                          <input
+                            type="number"
+                            min={0}
+                            max={l.quantity}
+                            placeholder="Qty"
+                            value={returnQuantities[l.productVariantId] ?? ""}
+                            onChange={(e) => setReturnQuantities((prev) => ({ ...prev, [l.productVariantId]: e.target.value }))}
+                            className="w-20 rounded-md border border-slate-300 px-2 py-1 text-sm"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    {returnSubmitError && <p className="text-xs font-medium text-danger-600">{returnSubmitError}</p>}
+                    <Button type="button" className="w-full" disabled={returnSubmitPending} onClick={submitReturn}>
+                      {returnSubmitPending ? "Processing..." : "Process return"}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tradeInOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">Item Trade-In / Exchange</h2>
+              <button type="button" onClick={() => setTradeInOpen(false)} className="text-slate-400 hover:text-slate-600">
+                ×
+              </button>
+            </div>
+
+            {tradeInDone ? (
+              <div className="space-y-3">
+                <p className="rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-sm text-accent-700">
+                  Item received into stock. Credit applied to this sale.
+                </p>
+                <Button type="button" className="w-full" onClick={() => setTradeInOpen(false)}>
+                  Close
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <Label>Item taken in</Label>
+                  <Select value={tradeInVariantId} onChange={(e) => setTradeInVariantId(e.target.value)}>
+                    <option value="">Select a catalog item...</option>
+                    {variants.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label>Quantity</Label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={tradeInQuantity}
+                      onChange={(e) => setTradeInQuantity(e.target.value)}
+                      className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <Label>Trade-in value</Label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={tradeInValue}
+                      onChange={(e) => setTradeInValue(e.target.value)}
+                      placeholder="0.00"
+                      className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label>Condition grade</Label>
+                  <Select value={tradeInCondition} onChange={(e) => setTradeInCondition(e.target.value as typeof tradeInCondition)}>
+                    <option value="A">A — Like new</option>
+                    <option value="B">B — Good</option>
+                    <option value="C">C — Fair</option>
+                    <option value="D">D — Poor</option>
+                    <option value="scrap">Scrap / parts only</option>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Serial / IMEI (optional)</Label>
+                  <input
+                    value={tradeInSerial}
+                    onChange={(e) => setTradeInSerial(e.target.value)}
+                    className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <Label>ID / NIC on file (optional)</Label>
+                  <input
+                    value={tradeInIdNumber}
+                    onChange={(e) => setTradeInIdNumber(e.target.value)}
+                    placeholder="For anti-theft record-keeping"
+                    className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                  />
+                </div>
+                {tradeInError && <p className="text-xs font-medium text-danger-600">{tradeInError}</p>}
+                <Button type="button" className="w-full" disabled={tradeInPending} onClick={submitTradeIn}>
+                  {tradeInPending ? "Processing..." : "Accept trade-in"}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {breakPackageOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-slate-900">Break Package / Sell Loose Quantity</h2>
+              <button type="button" onClick={() => setBreakPackageOpen(false)} className="text-slate-400 hover:text-slate-600">
+                ×
+              </button>
+            </div>
+
+            {breakPackageResult !== null ? (
+              <div className="space-y-3">
+                <p className="rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-sm text-accent-700">
+                  Package broken — {breakPackageResult} loose unit(s) added to stock.
+                </p>
+                <Button type="button" className="w-full" onClick={() => setBreakPackageOpen(false)}>
+                  Close
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <Label>Packaged item (bulk)</Label>
+                  <Select value={breakPackageVariantId} onChange={(e) => setBreakPackageVariantId(e.target.value)}>
+                    <option value="">Select the sealed/bulk item...</option>
+                    {variants.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div>
+                  <Label>Loose item (sold individually)</Label>
+                  <Select value={breakLooseVariantId} onChange={(e) => setBreakLooseVariantId(e.target.value)}>
+                    <option value="">Select the loose-sale item...</option>
+                    {variants.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label>Packages to break</Label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={breakPackageQuantity}
+                      onChange={(e) => setBreakPackageQuantity(e.target.value)}
+                      className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <Label>Loose units per package</Label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={breakUnitsPerPackage}
+                      onChange={(e) => setBreakUnitsPerPackage(e.target.value)}
+                      placeholder="e.g. 50"
+                      className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Label>Package cost (optional, for costing the loose units)</Label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={breakPackageCost}
+                    onChange={(e) => setBreakPackageCost(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+                  />
+                </div>
+                {breakPackageError && <p className="text-xs font-medium text-danger-600">{breakPackageError}</p>}
+                <Button type="button" className="w-full" disabled={breakPackagePending} onClick={submitBreakPackage}>
+                  {breakPackagePending ? "Processing..." : "Break package"}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

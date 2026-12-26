@@ -22,6 +22,8 @@ export interface ProductRow {
   costPrice: string | null;
   sellingPrice: string;
   barcode: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
 }
 
 const PAGE_SIZE = 8;
@@ -32,12 +34,14 @@ export function ProductsClient({
   canManage,
   warehouses,
   unitCodes,
+  categories,
 }: {
   products: ProductRow[];
   canSeeCost: boolean;
   canManage: boolean;
   warehouses: { id: string; label: string }[];
   unitCodes: string[];
+  categories: { id: string; name: string }[];
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<ProductRow | null>(null);
@@ -231,7 +235,7 @@ export function ProductsClient({
         description="Define a product or service once — used across invoices, POS and purchase orders."
         icon={<PackageIcon className="h-4 w-4" />}
       >
-        <ProductForm mode="create" warehouses={warehouses} unitCodes={unitCodes} onDone={() => setCreateOpen(false)} />
+        <ProductForm mode="create" warehouses={warehouses} unitCodes={unitCodes} categories={categories} onDone={() => setCreateOpen(false)} />
       </Sheet>
 
       <Sheet
@@ -241,7 +245,7 @@ export function ProductsClient({
         description="Edit product details and pricing."
         icon={<PackageIcon className="h-4 w-4" />}
       >
-        {editing && <ProductForm mode="edit" product={editing} onDone={() => setEditing(null)} />}
+        {editing && <ProductForm mode="edit" product={editing} categories={categories} onDone={() => setEditing(null)} />}
       </Sheet>
 
       <LabelPrintSheet

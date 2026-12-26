@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createProduct, getProductVariantBySkuOrBarcode, productInput, updateProduct, updateProductInput } from "@erp/core/catalog";
+import { createCategory, createProduct, getProductVariantBySkuOrBarcode, productInput, updateProduct, updateProductInput } from "@erp/core/catalog";
 import { createAdjustment } from "@erp/core/inventory";
 import { importProductsFromExcel } from "@erp/core/import";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
@@ -18,6 +18,7 @@ export async function createProductAction(
     sku: formData.get("sku"),
     name: formData.get("name"),
     description: formData.get("description") || undefined,
+    categoryId: formData.get("categoryId") || undefined,
     baseUomCode: formData.get("baseUomCode"),
     tracksBatches: formData.get("tracksBatches") === "true",
     costPrice: formData.get("costPrice") || undefined,
@@ -80,6 +81,7 @@ export async function updateProductAction(
   const parsed = updateProductInput.safeParse({
     name: formData.get("name"),
     description: formData.get("description") || undefined,
+    categoryId: formData.get("categoryId") || null,
     tracksBatches: formData.get("tracksBatches") === "true",
     isActive: formData.get("isActive") === "true",
     costPrice: formData.get("costPrice") || undefined,
@@ -99,6 +101,23 @@ export async function updateProductAction(
 
   revalidatePath("/products");
   return {};
+}
+
+export async function createCategoryAction(name: string): Promise<{ id: string; name: string } | { error: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+
+  const trimmed = name.trim();
+  if (!trimmed) return { error: "Category name is required." };
+
+  try {
+    const category = await createCategory(tenantId, trimmed);
+    revalidatePath("/products");
+    revalidatePath("/pos");
+    return { id: category.id, name: category.name };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to create category" };
+  }
 }
 
 export async function importProductsAction(

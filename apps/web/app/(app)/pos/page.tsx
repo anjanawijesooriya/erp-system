@@ -4,6 +4,7 @@ import { tenants } from "@erp/db/schema";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { listWarehouses, listStockOnHand } from "@erp/core/inventory";
 import { getOpenRegisterSession, listHeldSales } from "@erp/core/pos";
+import { listCategories } from "@erp/core/catalog";
 import { getDocumentBranding } from "@erp/core/tenants";
 import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
@@ -12,7 +13,7 @@ import { PosTerminal } from "./pos-terminal";
 
 export default async function PosPage() {
   const { tenantId, userId } = await requireSession();
-  const [canSell, branches, warehouses, customers, variants, stock, branding, tenant] = await Promise.all([
+  const [canSell, branches, warehouses, customers, variants, stock, branding, tenant, categories] = await Promise.all([
     can(userId, PERMISSIONS.POS_SELL),
     getBranchOptions(tenantId),
     listWarehouses(tenantId),
@@ -21,6 +22,7 @@ export default async function PosPage() {
     listStockOnHand(tenantId),
     getDocumentBranding(tenantId),
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
+    listCategories(tenantId),
   ]);
 
   const branchId = branches[0]?.id;
@@ -47,6 +49,7 @@ export default async function PosPage() {
           warehouses={warehouses}
           customers={customers}
           variants={variants}
+          categories={categories.map((c) => ({ id: c.id, name: c.name }))}
           stock={stock.map((s) => ({ warehouseId: s.warehouseId, productVariantId: s.productVariantId, quantity: s.quantity }))}
           shopName={tenant?.name ?? ""}
           shopAddress={branding.companyAddress}

@@ -6,7 +6,7 @@ import { Label, Select } from "@erp/ui/input";
 import { FormBody, FormFooter, FormSectionLabel } from "@erp/ui/form";
 import { useToast } from "@erp/ui/toast";
 import { PlusIcon } from "@/components/icons";
-import { createProductAction, updateProductAction } from "./actions";
+import { createCategoryAction, createProductAction, updateProductAction } from "./actions";
 import type { ProductRow } from "./products-client";
 
 const inputClass =
@@ -17,18 +17,41 @@ export function ProductForm({
   product,
   warehouses = [],
   unitCodes = [],
+  categories = [],
   onDone,
 }: {
   mode: "create" | "edit";
   product?: ProductRow;
   warehouses?: { id: string; label: string }[];
   unitCodes?: string[];
+  categories?: { id: string; name: string }[];
   onDone: () => void;
 }) {
   const action = mode === "edit" ? updateProductAction : createProductAction;
   const [state, formAction, pending] = useActionState(action, undefined);
   const toast = useToast();
   const wasPending = useRef(false);
+
+  const [categoryList, setCategoryList] = useState(categories);
+  const [categoryChoice, setCategoryChoice] = useState(product?.categoryId ?? "");
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const isNewCategory = categoryChoice === "__new__";
+
+  async function handleCreateCategory() {
+    const name = newCategoryName.trim();
+    if (!name) return;
+    setCreatingCategory(true);
+    const result = await createCategoryAction(name);
+    setCreatingCategory(false);
+    if ("error" in result) {
+      toast(result.error, "error");
+      return;
+    }
+    setCategoryList((prev) => [...prev, result]);
+    setCategoryChoice(result.id);
+    setNewCategoryName("");
+  }
 
   const [costPrice, setCostPrice] = useState(product?.costPrice ?? "0");
   const [sellingPrice, setSellingPrice] = useState(product?.sellingPrice ?? "0");
@@ -101,6 +124,34 @@ export function ProductForm({
       <div className="col-span-2">
         <Label>Barcode (optional)</Label>
         <input name="barcode" defaultValue={product?.barcode ?? ""} className={inputClass} />
+      </div>
+      <div className="col-span-3">
+        <Label>Category (optional)</Label>
+        <Select value={categoryChoice} onChange={(e) => setCategoryChoice(e.target.value)}>
+          <option value="">No category</option>
+          {categoryList.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+          <option value="__new__">+ New category…</option>
+        </Select>
+        {isNewCategory ? (
+          <div className="mt-2 flex gap-2">
+            <input
+              autoFocus
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              placeholder="e.g. Clothing & Apparel"
+              className={inputClass}
+            />
+            <Button type="button" variant="outline" disabled={creatingCategory || !newCategoryName.trim()} onClick={handleCreateCategory}>
+              {creatingCategory ? "Adding..." : "Add"}
+            </Button>
+          </div>
+        ) : (
+          <input type="hidden" name="categoryId" value={categoryChoice} />
+        )}
       </div>
 
       <FormSectionLabel>Pricing</FormSectionLabel>

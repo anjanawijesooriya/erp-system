@@ -1,4 +1,4 @@
-import { listProducts, listUnitsOfMeasure } from "@erp/core/catalog";
+import { listCategories, listProducts, listUnitsOfMeasure } from "@erp/core/catalog";
 import { listWarehouses } from "@erp/core/inventory";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
@@ -10,12 +10,13 @@ const COMMON_UNITS = ["PCS", "BOX", "KG", "G", "L", "ML", "M", "DZ", "PACK", "SE
 
 export default async function ProductsPage() {
   const { tenantId, userId } = await requireSession();
-  const [products, canSeeCost, canManage, warehouses, tenantUnits] = await Promise.all([
+  const [products, canSeeCost, canManage, warehouses, tenantUnits, categories] = await Promise.all([
     listProducts(tenantId),
     can(userId, PERMISSIONS.PRODUCT_COST_PRICE_VIEW),
     can(userId, PERMISSIONS.PRODUCT_MANAGE),
     listWarehouses(tenantId),
     listUnitsOfMeasure(tenantId),
+    listCategories(tenantId),
   ]);
 
   const unitCodes = Array.from(new Set([...tenantUnits.map((u) => u.code), ...COMMON_UNITS])).sort();
@@ -35,6 +36,8 @@ export default async function ProductsPage() {
       costPrice: canSeeCost ? (variant?.costPrice ?? "0") : null,
       sellingPrice: variant?.sellingPrice ?? "0",
       barcode: variant?.barcode ?? null,
+      categoryId: p.categoryId,
+      categoryName: p.category?.name ?? null,
     };
   });
 
@@ -48,6 +51,7 @@ export default async function ProductsPage() {
         canManage={canManage}
         warehouses={warehouses.map((w) => ({ id: w.id, label: `${w.branch.name} — ${w.name}` }))}
         unitCodes={unitCodes}
+        categories={categories.map((c) => ({ id: c.id, name: c.name }))}
       />
     </main>
   );

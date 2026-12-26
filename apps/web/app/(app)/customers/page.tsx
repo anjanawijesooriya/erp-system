@@ -26,6 +26,7 @@ export default async function CustomersPage() {
             submitLabel="Add customer"
             title="New customer"
             icon={<UsersIcon className="h-4 w-4" />}
+            showAdvanced
           />
           <ImportForm
             action={importCustomersAction}

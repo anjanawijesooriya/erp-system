@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createCustomer, partyInput, setCustomerActive } from "@erp/core/parties";
+import { advancedCustomerInput, createCustomer, setCustomerActive } from "@erp/core/parties";
 import { importCustomersFromExcel } from "@erp/core/import";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
@@ -13,7 +13,7 @@ export async function createCustomerAction(
   const { tenantId, userId } = await requireSession();
   await assertCan(userId, PERMISSIONS.CUSTOMER_MANAGE);
 
-  const parsed = partyInput.safeParse({
+  const parsed = advancedCustomerInput.safeParse({
     code: formData.get("code") || undefined,
     name: formData.get("name"),
     phone: formData.get("phone") || undefined,
@@ -22,6 +22,13 @@ export async function createCustomerAction(
     taxId: formData.get("taxId") || undefined,
     creditLimit: formData.get("creditLimit") || undefined,
     creditTermDays: formData.get("creditTermDays") || undefined,
+    pricingCategory: formData.get("pricingCategory") || undefined,
+    customerCategory: formData.get("customerCategory") || undefined,
+    distributionRoute: formData.get("distributionRoute") || undefined,
+    customerIndexNumber: formData.get("customerIndexNumber") || undefined,
+    defaultDiscountPercent: formData.get("defaultDiscountPercent") || undefined,
+    gpsLat: formData.get("gpsLat") || undefined,
+    gpsLng: formData.get("gpsLng") || undefined,
   });
 
   if (!parsed.success) {

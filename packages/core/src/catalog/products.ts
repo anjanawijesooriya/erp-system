@@ -25,6 +25,7 @@ export async function createProduct(tenantId: string, input: ProductInput) {
         sku: input.sku,
         name: input.name,
         description: input.description,
+        categoryId: input.categoryId ?? null,
         baseUomId: baseUom.id,
         tracksBatches: input.tracksBatches,
       })
@@ -70,6 +71,7 @@ export async function updateProduct(tenantId: string, productId: string, input: 
       .set({
         name: input.name,
         description: input.description,
+        categoryId: input.categoryId ?? null,
         tracksBatches: input.tracksBatches,
         isActive: input.isActive,
         updatedAt: new Date(),
@@ -118,6 +120,7 @@ export async function listProducts(tenantId: string) {
     orderBy: (p, { asc }) => [asc(p.name)],
     with: {
       variants: true,
+      category: true,
     },
   });
 }

@@ -7,6 +7,8 @@ export interface PosVariantOption {
   name: string;
   label: string;
   sellingPrice: string;
+  categoryId: string | null;
+  categoryName: string | null;
 }
 
 export async function getPosVariantOptions(tenantId: string): Promise<PosVariantOption[]> {
@@ -22,6 +24,8 @@ export async function getPosVariantOptions(tenantId: string): Promise<PosVariant
           name: v.name !== "Default" ? `${p.name} — ${v.name}` : p.name,
           label: `${v.sku} — ${p.name}`,
           sellingPrice: v.sellingPrice,
+          categoryId: p.categoryId,
+          categoryName: p.category?.name ?? null,
         })),
     );
 }
@@ -34,5 +38,7 @@ export async function getPosVariantOptions(tenantId: string): Promise<PosVariant
  */
 export async function getPosCustomerOptions(tenantId: string) {
   const customers = await listCustomers(tenantId);
-  return customers.filter((c) => c.code !== WALK_IN_CUSTOMER_CODE).map((c) => ({ id: c.id, label: c.name }));
+  return customers
+    .filter((c) => c.code !== WALK_IN_CUSTOMER_CODE)
+    .map((c) => ({ id: c.id, label: c.name, defaultDiscountPercent: Number(c.defaultDiscountPercent) }));
 }

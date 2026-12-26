@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const PAYMENT_METHODS = ["cash", "bank", "cheque", "card", "online", "koko", "mintpay", "payzy", "amex"] as const;
+const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+
 const lineInput = z.object({
   productVariantId: z.string().uuid(),
   quantity: z.coerce.number().positive(),
@@ -35,6 +38,10 @@ export const salesInvoiceInput = z.object({
   lines: z.array(lineInput).min(1),
   /** Flat percentage off the line-item subtotal, applied once at invoice creation — not stored as its own field, just baked into totalAmount (and the journal amount) like a settlement discount. */
   discountPercent: z.coerce.number().min(0).max(100).optional(),
+  /** Flat add-on (e.g. a service/delivery charge), added after the discount — also just baked into totalAmount, not its own invoice line. */
+  extraChargeAmount: z.coerce.number().nonnegative().optional(),
+  /** Credit from a trade-in item accepted against this sale (the item itself is received into stock separately, via a stock adjustment) — subtracted from totalAmount like a discount. */
+  tradeInCreditAmount: z.coerce.number().nonnegative().optional(),
 });
 export type SalesInvoiceInput = z.infer<typeof salesInvoiceInput>;
 
@@ -59,7 +66,7 @@ export const salesPaymentInput = z.object({
   branchId: z.string().uuid(),
   customerId: z.string().uuid(),
   paymentDate: z.string().min(1),
-  method: z.enum(["cash", "bank", "cheque"]),
+  method: paymentMethodSchema,
   amount: z.coerce.number().positive(),
   note: z.string().max(500).optional(),
 });
@@ -77,13 +84,23 @@ export const salesReturnInput = z.object({
 });
 export type SalesReturnInput = z.infer<typeof salesReturnInput>;
 
+const posPaymentInput = z.object({
+  method: paymentMethodSchema,
+  amount: z.coerce.number().positive(),
+});
+
 export const posSaleInput = z.object({
   branchId: z.string().uuid(),
   warehouseId: z.string().uuid(),
   customerId: z.string().uuid().optional(), // omitted = walk-in
-  method: z.enum(["cash", "bank", "cheque"]),
   lines: z.array(lineInput).min(1),
   /** Flat percentage off the whole sale, on top of any per-line discount already baked into each line's unitPrice. */
   discountPercent: z.coerce.number().min(0).max(100).optional(),
+  /** Flat add-on charge (e.g. delivery/service fee), added after the discount. */
+  extraChargeAmount: z.coerce.number().nonnegative().optional(),
+  /** Credit from a trade-in item accepted against this sale — subtracted from the total. */
+  tradeInCreditAmount: z.coerce.number().nonnegative().optional(),
+  /** One entry for a single-method sale, several for a split payment — amounts must sum to the sale total (checked in createPosSale). */
+  payments: z.array(posPaymentInput).min(1),
 });
 export type PosSaleInput = z.infer<typeof posSaleInput>;

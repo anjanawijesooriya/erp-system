@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { customers, salesInvoices, salesInvoiceLines, salesPaymentAllocations } from "@erp/db/schema";
-import type { PartyInput } from "./schemas";
+import type { AdvancedCustomerInput, PartyInput } from "./schemas";
 
 export const WALK_IN_CUSTOMER_CODE = "WALK-IN";
 
@@ -62,7 +62,8 @@ export async function listCustomersWithStats(tenantId: string, onlyActive = true
   }));
 }
 
-export async function createCustomer(tenantId: string, input: PartyInput) {
+export async function createCustomer(tenantId: string, input: PartyInput | AdvancedCustomerInput) {
+  const advanced = input as Partial<AdvancedCustomerInput>;
   const [row] = await db
     .insert(customers)
     .values({
@@ -75,6 +76,13 @@ export async function createCustomer(tenantId: string, input: PartyInput) {
       taxId: input.taxId,
       creditLimit: input.creditLimit.toString(),
       creditTermDays: input.creditTermDays,
+      pricingCategory: advanced.pricingCategory,
+      customerCategory: advanced.customerCategory,
+      distributionRoute: advanced.distributionRoute,
+      customerIndexNumber: advanced.customerIndexNumber,
+      defaultDiscountPercent: advanced.defaultDiscountPercent?.toString(),
+      gpsLat: advanced.gpsLat?.toString(),
+      gpsLng: advanced.gpsLng?.toString(),
     })
     .returning();
   return row;

@@ -15,6 +15,7 @@ export const productInput = z.object({
   sku: z.string().min(1).max(64),
   name: z.string().min(1).max(200),
   description: z.string().max(2000).optional(),
+  categoryId: z.string().uuid().nullable().optional(),
   baseUomCode: z.string().min(1),
   tracksBatches: z.boolean().optional().default(false),
   costPrice: z.coerce.number().nonnegative().optional().default(0),
@@ -27,6 +28,7 @@ export type ProductInput = z.infer<typeof productInput>;
 export const updateProductInput = z.object({
   name: z.string().min(1).max(200),
   description: z.string().max(2000).optional(),
+  categoryId: z.string().uuid().nullable().optional(),
   tracksBatches: z.boolean().optional().default(false),
   isActive: z.boolean().optional().default(true),
   costPrice: z.coerce.number().nonnegative().optional().default(0),

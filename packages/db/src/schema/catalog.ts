@@ -21,6 +21,22 @@ export const unitsOfMeasure = pgTable(
   (table) => [uniqueIndex("uom_tenant_code_idx").on(table.tenantId, table.code)],
 );
 
+/** A simple, flat tag for grouping products in the POS product grid and catalog filters — no hierarchy/nesting. */
+export const productCategories = pgTable(
+  "product_categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sortOrder: numeric("sort_order", { precision: 10, scale: 0 }).notNull().default("0"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("product_categories_tenant_name_idx").on(table.tenantId, table.name)],
+);
+
 export const products = pgTable(
   "products",
   {
@@ -31,6 +47,7 @@ export const products = pgTable(
     sku: text("sku").notNull(),
     name: text("name").notNull(),
     description: text("description"),
+    categoryId: uuid("category_id").references(() => productCategories.id, { onDelete: "set null" }),
     baseUomId: uuid("base_uom_id")
       .notNull()
       .references(() => unitsOfMeasure.id, { onDelete: "restrict" }),
@@ -105,6 +122,11 @@ export const productsRelations = relations(products, ({ many, one }) => ({
   variants: many(productVariants),
   baseUom: one(unitsOfMeasure, { fields: [products.baseUomId], references: [unitsOfMeasure.id] }),
   uomConversions: many(productUomConversions),
+  category: one(productCategories, { fields: [products.categoryId], references: [productCategories.id] }),
+}));
+
+export const productCategoriesRelations = relations(productCategories, ({ many }) => ({
+  products: many(products),
 }));
 
 export const productVariantsRelations = relations(productVariants, ({ one }) => ({

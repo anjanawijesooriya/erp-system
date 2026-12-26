@@ -14,7 +14,7 @@ export interface HeldSaleCartLine {
 export interface HeldSaleInput {
   branchId: string;
   customerId?: string;
-  method: "cash" | "bank" | "cheque";
+  method: "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex";
   tendered?: string;
   overallDiscountPercent: number;
   cart: HeldSaleCartLine[];

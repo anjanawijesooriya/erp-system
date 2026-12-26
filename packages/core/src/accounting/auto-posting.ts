@@ -187,10 +187,26 @@ export async function postDeliveryJournal(
 export async function postSalesPaymentJournal(
   tx: DbTx,
   ctx: Ctx,
-  params: { paymentId: string; paymentDate: string; amount: number; method: "cash" | "bank" | "cheque" },
+  params: {
+    paymentId: string;
+    paymentDate: string;
+    amount: number;
+    method: "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex";
+  },
 ) {
   if (params.amount <= 0) return;
-  const debitAccount = params.method === "cheque" ? "1300" : params.method === "bank" ? "1010" : "1000";
+  const debitAccount =
+    params.method === "cheque"
+      ? "1300"
+      : params.method === "bank" ||
+          params.method === "card" ||
+          params.method === "online" ||
+          params.method === "koko" ||
+          params.method === "mintpay" ||
+          params.method === "payzy" ||
+          params.method === "amex"
+        ? "1010"
+        : "1000";
   return postJournalEntry(tx, {
     tenantId: ctx.tenantId,
     branchId: ctx.branchId,

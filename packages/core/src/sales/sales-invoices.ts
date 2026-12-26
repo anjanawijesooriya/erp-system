@@ -28,7 +28,7 @@ export async function insertSalesInvoice(
 
   const subtotal = input.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
   const discountFactor = 1 - (input.discountPercent ?? 0) / 100;
-  const totalAmount = subtotal * discountFactor;
+  const totalAmount = Math.max(0, subtotal * discountFactor + (input.extraChargeAmount ?? 0) - (input.tradeInCreditAmount ?? 0));
 
   const [invoice] = await tx
     .insert(salesInvoices)
@@ -78,6 +78,14 @@ export async function listSalesInvoices(tenantId: string) {
     where: eq(salesInvoices.tenantId, tenantId),
     orderBy: (i, { desc }) => [desc(i.createdAt)],
     with: { lines: true, customer: true, allocations: true },
+  });
+}
+
+/** Looks up an invoice by its printed document number, for the POS-integrated return flow (customer hands over a receipt, not an id). */
+export async function findSalesInvoiceByDocNumber(tenantId: string, docNumber: string) {
+  return db.query.salesInvoices.findFirst({
+    where: and(eq(salesInvoices.tenantId, tenantId), eq(salesInvoices.docNumber, docNumber)),
+    with: { lines: { with: { productVariant: true } }, customer: true },
   });
 }
 

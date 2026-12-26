@@ -21,7 +21,21 @@ const partyColumns = {
 
 export const customers = pgTable(
   "customers",
-  { ...partyColumns },
+  {
+    ...partyColumns,
+    /** Retail vs. wholesale price book selection — a future pricing-tier feature can key off this; for now it's informational and drives the default discount's framing. */
+    pricingCategory: text("pricing_category").notNull().default("retail"),
+    /** Free-text grouping (e.g. "VIP", "Corporate") distinct from pricingCategory, which is strictly retail/wholesale. */
+    customerCategory: text("customer_category"),
+    /** Delivery route grouping, for route-based delivery planning. */
+    distributionRoute: text("distribution_route"),
+    /** Tenant-facing index/reference number shown on a route sheet, distinct from the internal `code`. */
+    customerIndexNumber: text("customer_index_number"),
+    /** Applied automatically wherever this customer is selected (POS, invoices, quotations) — on top of any manually entered discount. */
+    defaultDiscountPercent: numeric("default_discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+    gpsLat: numeric("gps_lat", { precision: 9, scale: 6 }),
+    gpsLng: numeric("gps_lng", { precision: 9, scale: 6 }),
+  },
   (table) => [uniqueIndex("customers_tenant_code_idx").on(table.tenantId, table.code)],
 );
 
