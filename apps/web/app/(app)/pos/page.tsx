@@ -3,7 +3,7 @@ import { db } from "@erp/db";
 import { tenants } from "@erp/db/schema";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { listWarehouses, listStockOnHand } from "@erp/core/inventory";
-import { getOpenRegisterSession } from "@erp/core/pos";
+import { getOpenRegisterSession, listHeldSales } from "@erp/core/pos";
 import { getDocumentBranding } from "@erp/core/tenants";
 import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
@@ -25,6 +25,7 @@ export default async function PosPage() {
 
   const branchId = branches[0]?.id;
   const openSession = branchId ? await getOpenRegisterSession(tenantId, branchId) : null;
+  const heldSales = branchId ? await listHeldSales(tenantId, branchId) : [];
 
   return (
     <main className="mx-auto max-w-7xl p-6 sm:p-8">
@@ -55,6 +56,15 @@ export default async function PosPage() {
               ? { id: openSession.id, openingBalance: openSession.openingBalance, openedAt: openSession.openedAt.toISOString(), openedByName: openSession.openedBy?.name ?? "" }
               : null
           }
+          initialHeldSales={heldSales.map((h) => ({
+            id: h.id,
+            cart: h.cart as { productVariantId: string; name: string; sku: string; quantity: number; unitPrice: number; discountPercent: number }[],
+            customerId: h.customerId ?? "",
+            method: h.method as "cash" | "bank" | "cheque",
+            tendered: h.tendered ?? "",
+            overallDiscountPercent: Number(h.overallDiscountPercent),
+            createdAt: h.createdAt.toISOString(),
+          }))}
         />
       )}
     </main>

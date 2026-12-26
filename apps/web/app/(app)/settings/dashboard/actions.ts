@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { setWidgetPreference, moveWidget, DASHBOARD_WIDGET_KEYS } from "@erp/core/dashboard";
+import { setWidgetPreference, moveWidget, reorderWidgets, DASHBOARD_WIDGET_KEYS } from "@erp/core/dashboard";
 import { requireSession } from "@/lib/session";
 
 function assertKey(key: string): asserts key is (typeof DASHBOARD_WIDGET_KEYS)[number] {
@@ -22,6 +22,14 @@ export async function moveWidgetAction(widgetKey: string, direction: "up" | "dow
   const { tenantId, userId } = await requireSession();
   assertKey(widgetKey);
   await moveWidget(tenantId, userId, widgetKey, direction);
+  revalidatePath("/settings/dashboard");
+  revalidatePath("/dashboard");
+}
+
+export async function reorderWidgetsAction(orderedKeys: string[]) {
+  const { tenantId, userId } = await requireSession();
+  orderedKeys.forEach(assertKey);
+  await reorderWidgets(tenantId, userId, orderedKeys as (typeof DASHBOARD_WIDGET_KEYS)[number][]);
   revalidatePath("/settings/dashboard");
   revalidatePath("/dashboard");
 }

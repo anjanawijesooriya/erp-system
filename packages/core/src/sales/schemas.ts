@@ -83,5 +83,7 @@ export const posSaleInput = z.object({
   customerId: z.string().uuid().optional(), // omitted = walk-in
   method: z.enum(["cash", "bank", "cheque"]),
   lines: z.array(lineInput).min(1),
+  /** Flat percentage off the whole sale, on top of any per-line discount already baked into each line's unitPrice. */
+  discountPercent: z.coerce.number().min(0).max(100).optional(),
 });
 export type PosSaleInput = z.infer<typeof posSaleInput>;

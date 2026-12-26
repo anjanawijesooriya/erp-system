@@ -302,6 +302,20 @@
       "when": 1798250724899,
       "tag": "0042_red_sabretooth",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798294828124,
+      "tag": "0043_wet_tigra",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798294900000,
+      "tag": "0044_enable_rls_pos_held_sales",
+      "breakpoints": true
     }
   ]
 }

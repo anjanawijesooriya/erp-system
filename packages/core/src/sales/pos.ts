@@ -20,7 +20,8 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
   if (!openSession) throw new NoOpenRegisterError();
 
   const customerId = input.customerId ?? (await getOrCreateWalkInCustomer(tenantId)).id;
-  const totalAmount = input.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
+  const subtotal = input.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
+  const totalAmount = subtotal * (1 - (input.discountPercent ?? 0) / 100);
   const today = new Date().toISOString().slice(0, 10);
 
   return db.transaction(async (tx) => {
@@ -29,6 +30,7 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
       customerId,
       invoiceDate: today,
       lines: input.lines,
+      discountPercent: input.discountPercent,
     });
 
     await insertDelivery(tx, tenantId, userId, {

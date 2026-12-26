@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm";
-import { numeric, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { jsonb, numeric, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { branches, tenants } from "./tenants";
 import { users } from "./users";
 
@@ -48,4 +48,40 @@ export const cashRegisterSessionsRelations = relations(cashRegisterSessions, ({ 
   branch: one(branches, { fields: [cashRegisterSessions.branchId], references: [branches.id] }),
   openedBy: one(users, { fields: [cashRegisterSessions.openedByUserId], references: [users.id] }),
   closedBy: one(users, { fields: [cashRegisterSessions.closedByUserId], references: [users.id] }),
+}));
+
+// --- Held POS sales -----------------------------------------------------------------
+
+/**
+ * A cart parked mid-sale ("hold sale" at the POS terminal) so the cashier
+ * can serve another customer and resume it later — persisted server-side
+ * so it survives a refresh, tab close, or browser crash, unlike the
+ * terminal's own in-memory state. `cart` is the raw line-item snapshot
+ * (productVariantId, name, sku, quantity, unitPrice, discountPercent);
+ * it's read back as-is, never re-priced, since prices can move between
+ * hold and resume. Deleted outright on resume or discard — this is a
+ * parking lot, not an audit trail.
+ */
+export const posHeldSales = pgTable("pos_held_sales", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  branchId: uuid("branch_id")
+    .notNull()
+    .references(() => branches.id, { onDelete: "cascade" }),
+  heldByUserId: uuid("held_by_user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id"),
+  method: text("method").notNull(),
+  tendered: text("tendered"),
+  overallDiscountPercent: numeric("overall_discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+  cart: jsonb("cart").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const posHeldSalesRelations = relations(posHeldSales, ({ one }) => ({
+  branch: one(branches, { fields: [posHeldSales.branchId], references: [branches.id] }),
+  heldBy: one(users, { fields: [posHeldSales.heldByUserId], references: [users.id] }),
 }));

@@ -63,6 +63,11 @@ export async function setWidgetPreference(
   return row;
 }
 
+/** Sets the user's full widget ordering at once (drag-and-drop reorder) — `orderedKeys` is the complete new top-to-bottom order. */
+export async function reorderWidgets(tenantId: string, userId: string, orderedKeys: DashboardWidgetKey[]) {
+  await Promise.all(orderedKeys.map((widgetKey, sortOrder) => setWidgetPreference(tenantId, userId, widgetKey, { sortOrder })));
+}
+
 /** Swaps sortOrder with the adjacent (previous/next) widget in the user's current ordering. */
 export async function moveWidget(tenantId: string, userId: string, widgetKey: DashboardWidgetKey, direction: "up" | "down") {
   const ordered = await listWidgetPreferences(tenantId, userId);

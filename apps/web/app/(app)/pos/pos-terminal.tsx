@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, useTransition } from "react";
 import { Button } from "@erp/ui/button";
 import { Select } from "@erp/ui/input";
 import { Badge } from "@erp/ui/badge";
-import { checkoutPosSaleAction, closeRegisterAction } from "./actions";
+import { checkoutPosSaleAction, closeRegisterAction, discardHeldSaleAction, holdSaleAction, resumeHeldSaleAction } from "./actions";
 import { OpenRegisterForm } from "./open-register-form";
 import { RegisterStatusBar } from "./register-status-bar";
 import type { PosVariantOption } from "@/lib/pos-options";
@@ -23,6 +23,7 @@ interface CartLine {
   sku: string;
   quantity: number;
   unitPrice: number;
+  discountPercent: number;
 }
 
 const CARD_COLORS = [
@@ -47,8 +48,11 @@ interface HeldSale {
   customerId: string;
   method: "cash" | "bank" | "cheque";
   tendered: string;
+  overallDiscountPercent: number;
   createdAt: string;
 }
+
+const MAX_HELD_SALES = 5;
 
 interface CompletedSale {
   docNumber: string;
@@ -70,6 +74,7 @@ export function PosTerminal({
   shopAddress,
   shopPhone,
   openSession,
+  initialHeldSales,
 }: {
   branches: { id: string; name: string }[];
   warehouses: { id: string; name: string }[];
@@ -80,15 +85,19 @@ export function PosTerminal({
   shopAddress?: string | null;
   shopPhone?: string | null;
   openSession: { id: string; openingBalance: string; openedAt: string; openedByName: string } | null;
+  initialHeldSales: HeldSale[];
 }) {
   const [branchId] = useState(branches[0]?.id ?? "");
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id ?? "");
   const [customerId, setCustomerId] = useState("");
   const [method, setMethod] = useState<"cash" | "bank" | "cheque">("cash");
   const [tendered, setTendered] = useState("");
+  const [overallDiscountPercent, setOverallDiscountPercent] = useState(0);
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [heldSales, setHeldSales] = useState<HeldSale[]>([]);
+  const [heldSales, setHeldSales] = useState<HeldSale[]>(initialHeldSales);
+  const [heldError, setHeldError] = useState<string | null>(null);
+  const [heldPending, startHeldTransition] = useTransition();
   const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -125,7 +134,14 @@ export function PosTerminal({
     return map;
   }, [stock, warehouseId]);
 
-  const total = useMemo(() => cart.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0), [cart]);
+  const subtotalAfterLineDiscounts = useMemo(
+    () => cart.reduce((sum, l) => sum + l.quantity * l.unitPrice * (1 - l.discountPercent / 100), 0),
+    [cart],
+  );
+  const total = useMemo(
+    () => subtotalAfterLineDiscounts * (1 - overallDiscountPercent / 100),
+    [subtotalAfterLineDiscounts, overallDiscountPercent],
+  );
   const itemCount = useMemo(() => cart.reduce((sum, l) => sum + l.quantity, 0), [cart]);
   const tenderedAmount = tendered.trim() === "" ? null : Number(tendered);
   const change = tenderedAmount !== null ? tenderedAmount - total : null;
@@ -150,7 +166,7 @@ export function PosTerminal({
       }
       return [
         ...prev,
-        { productVariantId: variant.id, name: variant.name, sku: variant.sku, quantity: 1, unitPrice: Number(variant.sellingPrice) },
+        { productVariantId: variant.id, name: variant.name, sku: variant.sku, quantity: 1, unitPrice: Number(variant.sellingPrice), discountPercent: 0 },
       ];
     });
   }
@@ -172,42 +188,77 @@ export function PosTerminal({
   function clearCart() {
     setCart([]);
     setTendered("");
+    setOverallDiscountPercent(0);
     setCompletedSale(null);
     setError(null);
   }
 
   function holdSale() {
     if (cart.length === 0) return;
-    if (heldSales.length >= 5) {
-      setError("You can hold up to 5 sales at once — resume or clear one first.");
+    if (heldSales.length >= MAX_HELD_SALES) {
+      setHeldError(`You can hold up to ${MAX_HELD_SALES} sales at once — resume or discard one first.`);
       return;
     }
-    setHeldSales((prev) => [...prev, { id: crypto.randomUUID(), cart, customerId, method, tendered, createdAt: new Date().toISOString() }]);
+    setHeldError(null);
+    const formData = new FormData();
+    formData.set("branchId", branchId);
+    if (customerId) formData.set("customerId", customerId);
+    formData.set("method", method);
+    if (tendered) formData.set("tendered", tendered);
+    formData.set("overallDiscountPercent", String(overallDiscountPercent));
+    formData.set("cart", JSON.stringify(cart));
+    startHeldTransition(async () => {
+      const result = await holdSaleAction(undefined, formData);
+      if (result.error || !result.id) {
+        setHeldError(result.error ?? "Failed to hold sale");
+        return;
+      }
+      setHeldSales((prev) => [
+        ...prev,
+        { id: result.id!, cart, customerId, method, tendered, overallDiscountPercent, createdAt: new Date().toISOString() },
+      ]);
+    });
     setCart([]);
     setTendered("");
+    setOverallDiscountPercent(0);
     setCustomerId("");
     setCompletedSale(null);
     setError(null);
   }
 
-  function resumeSale(id: string) {
+  function resumeSale(heldId: string) {
     if (cart.length > 0) {
       setError("Clear or hold the current sale before resuming another.");
       return;
     }
-    const held = heldSales.find((h) => h.id === id);
-    if (!held) return;
-    setCart(held.cart);
-    setCustomerId(held.customerId);
-    setMethod(held.method);
-    setTendered(held.tendered);
-    setHeldSales((prev) => prev.filter((h) => h.id !== id));
-    setCompletedSale(null);
-    setError(null);
+    setHeldError(null);
+    startHeldTransition(async () => {
+      try {
+        const held = await resumeHeldSaleAction(heldId);
+        setCart(held.cart);
+        setCustomerId(held.customerId);
+        setMethod(held.method);
+        setTendered(held.tendered);
+        setOverallDiscountPercent(held.overallDiscountPercent);
+        setHeldSales((prev) => prev.filter((h) => h.id !== heldId));
+        setCompletedSale(null);
+        setError(null);
+      } catch (err) {
+        setHeldError(err instanceof Error ? err.message : "Failed to resume held sale");
+      }
+    });
   }
 
-  function discardHeldSale(id: string) {
-    setHeldSales((prev) => prev.filter((h) => h.id !== id));
+  function setLineDiscount(productVariantId: string, discountPercent: number) {
+    const clamped = Number.isFinite(discountPercent) ? Math.min(100, Math.max(0, discountPercent)) : 0;
+    setCart((prev) => prev.map((l) => (l.productVariantId === productVariantId ? { ...l, discountPercent: clamped } : l)));
+  }
+
+  function discardHeldSale(heldId: string) {
+    setHeldSales((prev) => prev.filter((h) => h.id !== heldId));
+    startHeldTransition(async () => {
+      await discardHeldSaleAction(heldId);
+    });
   }
 
   function setQuantity(productVariantId: string, quantity: number) {
@@ -236,8 +287,8 @@ export function PosTerminal({
       name: l.name,
       sku: l.sku,
       quantity: l.quantity,
-      unitPrice: l.unitPrice,
-      lineTotal: l.quantity * l.unitPrice,
+      unitPrice: l.unitPrice * (1 - l.discountPercent / 100),
+      lineTotal: l.quantity * l.unitPrice * (1 - l.discountPercent / 100),
     }));
 
     const formData = new FormData();
@@ -245,9 +296,16 @@ export function PosTerminal({
     formData.set("warehouseId", warehouseId);
     if (customerId) formData.set("customerId", customerId);
     formData.set("method", method);
+    if (overallDiscountPercent > 0) formData.set("discountPercent", String(overallDiscountPercent));
     formData.set(
       "lines",
-      JSON.stringify(cart.map((l) => ({ productVariantId: l.productVariantId, quantity: l.quantity, unitPrice: l.unitPrice }))),
+      JSON.stringify(
+        cart.map((l) => ({
+          productVariantId: l.productVariantId,
+          quantity: l.quantity,
+          unitPrice: l.unitPrice * (1 - l.discountPercent / 100),
+        })),
+      ),
     );
 
     startTransition(async () => {
@@ -267,6 +325,7 @@ export function PosTerminal({
       });
       setCart([]);
       setTendered("");
+      setOverallDiscountPercent(0);
     });
   }
 
@@ -402,10 +461,14 @@ export function PosTerminal({
       {/* Cart */}
       <div className="lg:col-span-2">
         <div className="sticky top-20 rounded-xl border border-slate-200 bg-white shadow-sm">
+          {heldError && (
+            <p className="border-b border-slate-100 px-3 py-2 text-xs font-medium text-danger-600">{heldError}</p>
+          )}
           {heldSales.length > 0 && (
             <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
               {heldSales.map((h, i) => {
-                const heldTotal = h.cart.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
+                const heldSubtotal = h.cart.reduce((sum, l) => sum + l.quantity * l.unitPrice * (1 - l.discountPercent / 100), 0);
+                const heldTotal = heldSubtotal * (1 - h.overallDiscountPercent / 100);
                 const heldItems = h.cart.reduce((sum, l) => sum + l.quantity, 0);
                 return (
                   <div key={h.id} className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
@@ -446,11 +509,28 @@ export function PosTerminal({
               </div>
             ) : (
               <ul className="space-y-3">
-                {cart.map((l) => (
+                {cart.map((l) => {
+                  const lineTotal = l.quantity * l.unitPrice * (1 - l.discountPercent / 100);
+                  return (
                   <li key={l.productVariantId} className="flex items-center gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-slate-900">{l.name}</p>
-                      <p className="text-xs text-slate-400">{l.unitPrice.toLocaleString()} each</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-xs text-slate-400">{l.unitPrice.toLocaleString()} each</p>
+                        <span className="text-xs text-slate-300">·</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="1"
+                          value={l.discountPercent || ""}
+                          onChange={(e) => setLineDiscount(l.productVariantId, e.target.value === "" ? 0 : Number(e.target.value))}
+                          placeholder="0"
+                          title="Line discount %"
+                          className="w-10 rounded border border-slate-200 px-1 py-0.5 text-[11px] font-mono focus:border-brand-500 focus:outline-none"
+                        />
+                        <span className="text-[11px] text-slate-400">% off</span>
+                      </div>
                     </div>
                     <div className="flex items-center gap-1.5 rounded-lg border border-slate-200">
                       <button
@@ -470,10 +550,11 @@ export function PosTerminal({
                       </button>
                     </div>
                     <p className="w-20 shrink-0 text-right text-sm font-semibold text-slate-900">
-                      {(l.quantity * l.unitPrice).toLocaleString()}
+                      {lineTotal.toLocaleString()}
                     </p>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -481,12 +562,42 @@ export function PosTerminal({
           <div className="space-y-3 border-t border-slate-100 p-4">
             {cart.length > 0 && (
               <div className="flex gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={holdSale} className="flex-1">
+                <Button type="button" variant="outline" size="sm" onClick={holdSale} disabled={heldPending} className="flex-1">
                   Hold sale
                 </Button>
                 <Button type="button" variant="outline" size="sm" onClick={clearCart} className="flex-1">
                   Clear cart
                 </Button>
+              </div>
+            )}
+            {cart.length > 0 && (
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="pos-overall-discount" className="text-sm text-slate-500">
+                  Overall discount
+                </label>
+                <div className="flex items-center gap-1">
+                  <input
+                    id="pos-overall-discount"
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="1"
+                    value={overallDiscountPercent || ""}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setOverallDiscountPercent(Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 0);
+                    }}
+                    placeholder="0"
+                    className="w-14 rounded-lg border border-slate-300 px-2 py-1 text-right text-sm font-mono focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                  />
+                  <span className="text-sm text-slate-500">%</span>
+                </div>
+              </div>
+            )}
+            {overallDiscountPercent > 0 && (
+              <div className="flex items-baseline justify-between text-sm text-slate-400">
+                <span>Subtotal</span>
+                <span>{subtotalAfterLineDiscounts.toLocaleString()}</span>
               </div>
             )}
             <div className="flex items-baseline justify-between">

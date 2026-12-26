@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createPosSale, posSaleInput } from "@erp/core/sales";
-import { closeRegister, openRegister } from "@erp/core/pos";
+import { closeRegister, discardHeldSale, holdPosSale, openRegister, resumeHeldSale } from "@erp/core/pos";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -28,6 +28,7 @@ export async function checkoutPosSaleAction(
     customerId: customerId ? customerId : undefined,
     method: formData.get("method"),
     lines,
+    discountPercent: formData.get("discountPercent") || undefined,
   });
 
   if (!parsed.success) {
@@ -42,6 +43,65 @@ export async function checkoutPosSaleAction(
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Checkout failed" };
   }
+}
+
+export async function holdSaleAction(
+  _prevState: { error?: string; id?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string; id?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.POS_SELL);
+
+  const branchId = String(formData.get("branchId") ?? "");
+  const customerId = formData.get("customerId");
+  const method = String(formData.get("method") ?? "cash") as "cash" | "bank" | "cheque";
+  const tendered = formData.get("tendered");
+  const overallDiscountPercent = Number(formData.get("overallDiscountPercent") ?? 0);
+
+  let cart;
+  try {
+    cart = JSON.parse(String(formData.get("cart") ?? "[]"));
+  } catch {
+    return { error: "Invalid cart data." };
+  }
+  if (!Array.isArray(cart) || cart.length === 0) return { error: "Cart is empty." };
+
+  let held;
+  try {
+    held = await holdPosSale(tenantId, userId, {
+      branchId,
+      customerId: customerId ? String(customerId) : undefined,
+      method,
+      tendered: tendered ? String(tendered) : undefined,
+      overallDiscountPercent,
+      cart,
+    });
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to hold sale" };
+  }
+  revalidatePath("/pos");
+  return { id: held.id };
+}
+
+export async function resumeHeldSaleAction(id: string) {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.POS_SELL);
+  const row = await resumeHeldSale(tenantId, id);
+  revalidatePath("/pos");
+  return {
+    cart: row.cart as { productVariantId: string; name: string; sku: string; quantity: number; unitPrice: number; discountPercent: number }[],
+    customerId: row.customerId ?? "",
+    method: row.method as "cash" | "bank" | "cheque",
+    tendered: row.tendered ?? "",
+    overallDiscountPercent: Number(row.overallDiscountPercent),
+  };
+}
+
+export async function discardHeldSaleAction(id: string) {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.POS_SELL);
+  await discardHeldSale(tenantId, id);
+  revalidatePath("/pos");
 }
 
 export async function openRegisterAction(
