@@ -23,3 +23,4 @@ export * from "./pos";
 export * from "./branding";
 export * from "./deposits";
 export * from "./verticals";
+export * from "./verticals2";

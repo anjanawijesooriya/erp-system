@@ -1,0 +1,45 @@
+import { listEstimates } from "@erp/core/sales";
+import { can, PERMISSIONS } from "@erp/core/rbac";
+import { hasFeature } from "@erp/core/plans";
+import { PageHeader } from "@erp/ui/card";
+import { requireSession } from "@/lib/session";
+import { getCustomerOptions } from "@/lib/party-options";
+import { ReceiptIcon } from "@/components/icons";
+import { EstimatesClient } from "./estimates-client";
+
+export default async function EstimatesPage() {
+  const { tenantId, userId } = await requireSession();
+  const enabled = await hasFeature(tenantId, "estimates");
+
+  return (
+    <main className="mx-auto max-w-4xl p-8">
+      <PageHeader
+        title="Estimates"
+        description="Pre-sales cost estimates, approved before converting into an invoice."
+        icon={<ReceiptIcon className="h-5 w-5" />}
+      />
+
+      {!enabled ? (
+        <p className="text-sm text-slate-500">
+          This module isn&apos;t enabled for your business. Turn it on from{" "}
+          <a href="/settings/features" className="font-medium text-brand-700 hover:underline">
+            Settings → Modules
+          </a>
+          .
+        </p>
+      ) : (
+        <EstimatesBody tenantId={tenantId} userId={userId} />
+      )}
+    </main>
+  );
+}
+
+async function EstimatesBody({ tenantId, userId }: { tenantId: string; userId: string }) {
+  const [estimates, customers, canManage] = await Promise.all([
+    listEstimates(tenantId),
+    getCustomerOptions(tenantId),
+    can(userId, PERMISSIONS.ESTIMATE_MANAGE),
+  ]);
+
+  return <EstimatesClient estimates={estimates} customers={customers} canManage={canManage} />;
+}

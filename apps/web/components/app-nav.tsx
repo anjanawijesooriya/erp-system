@@ -67,6 +67,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/sales/loyalty", label: "Loyalty Program", feature: "loyalty_program" },
       { href: "/sales/appointments", label: "Appointments", feature: "appointments" },
       { href: "/sales/routes", label: "Delivery Routes", feature: "route_distribution" },
+      { href: "/sales/service-jobs", label: "Service Jobs", feature: "service_jobs" },
+      { href: "/sales/estimates", label: "Estimates", feature: "estimates" },
+      { href: "/sales/gift-vouchers", label: "Gift Vouchers", feature: "gift_vouchers" },
+      { href: "/sales/projects", label: "Projects", feature: "project_costing" },
+      { href: "/sales/multi-option-quotes", label: "Multi-Option Quotes", feature: "multi_option_quotes" },
+      { href: "/sales/shipments", label: "Shipments", feature: "courier_integrations" },
     ],
   },
   {

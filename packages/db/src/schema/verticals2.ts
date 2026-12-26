@@ -1,0 +1,166 @@
+import { relations } from "drizzle-orm";
+import { numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { tenants } from "./tenants";
+import { customers } from "./parties";
+
+/**
+ * Remaining minimal modules behind the business-vertical feature flags
+ * (see packages/core/src/plans/tenant-features.ts): service_jobs,
+ * estimates, gift_vouchers, project_costing, multi_option_quotes,
+ * courier_integrations. Same shape as deposits.ts/verticals.ts — one small
+ * real module per flag rather than a visibility toggle over nothing.
+ */
+
+// --- Service jobs --------------------------------------------------------
+
+export const serviceJobStatusEnum = pgEnum("service_job_status", [
+  "open",
+  "in_progress",
+  "completed",
+  "cancelled",
+]);
+
+export const serviceJobs = pgTable("service_jobs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "restrict" }),
+  itemDescription: text("item_description").notNull(),
+  status: serviceJobStatusEnum("status").notNull().default("open"),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const serviceJobsRelations = relations(serviceJobs, ({ one }) => ({
+  customer: one(customers, { fields: [serviceJobs.customerId], references: [customers.id] }),
+}));
+
+// --- Estimates -------------------------------------------------------------
+
+export const estimateStatusEnum = pgEnum("estimate_status", ["draft", "approved", "rejected"]);
+
+export const estimates = pgTable("estimates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "restrict" }),
+  description: text("description").notNull(),
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  status: estimateStatusEnum("status").notNull().default("draft"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const estimatesRelations = relations(estimates, ({ one }) => ({
+  customer: one(customers, { fields: [estimates.customerId], references: [customers.id] }),
+}));
+
+// --- Gift vouchers -----------------------------------------------------
+
+export const giftVoucherStatusEnum = pgEnum("gift_voucher_status", ["active", "redeemed", "expired"]);
+
+export const giftVouchers = pgTable(
+  "gift_vouchers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    initialAmount: numeric("initial_amount", { precision: 14, scale: 2 }).notNull(),
+    balance: numeric("balance", { precision: 14, scale: 2 }).notNull(),
+    status: giftVoucherStatusEnum("status").notNull().default("active"),
+    issuedToCustomerId: uuid("issued_to_customer_id").references(() => customers.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("gift_vouchers_tenant_code_idx").on(table.tenantId, table.code)],
+);
+
+export const giftVouchersRelations = relations(giftVouchers, ({ one }) => ({
+  issuedToCustomer: one(customers, { fields: [giftVouchers.issuedToCustomerId], references: [customers.id] }),
+}));
+
+// --- Project costing ---------------------------------------------------
+
+export const projectStatusEnum = pgEnum("project_status", ["active", "closed"]);
+
+export const costingProjects = pgTable("costing_projects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  budget: numeric("budget", { precision: 14, scale: 2 }),
+  status: projectStatusEnum("status").notNull().default("active"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const costingProjectsRelations = relations(costingProjects, ({ one }) => ({
+  customer: one(customers, { fields: [costingProjects.customerId], references: [customers.id] }),
+}));
+
+// --- Multi-option quotations ---------------------------------------------
+
+export const multiOptionQuotes = pgTable("multi_option_quotes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "restrict" }),
+  title: text("title").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const multiOptionQuoteOptions = pgTable("multi_option_quote_options", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  quoteId: uuid("quote_id")
+    .notNull()
+    .references(() => multiOptionQuotes.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  price: numeric("price", { precision: 14, scale: 2 }).notNull(),
+  description: text("description"),
+});
+
+export const multiOptionQuotesRelations = relations(multiOptionQuotes, ({ one, many }) => ({
+  customer: one(customers, { fields: [multiOptionQuotes.customerId], references: [customers.id] }),
+  options: many(multiOptionQuoteOptions),
+}));
+
+export const multiOptionQuoteOptionsRelations = relations(multiOptionQuoteOptions, ({ one }) => ({
+  quote: one(multiOptionQuotes, { fields: [multiOptionQuoteOptions.quoteId], references: [multiOptionQuotes.id] }),
+}));
+
+// --- Courier integrations (shipment tracking) ---------------------------
+
+export const shipmentStatusEnum = pgEnum("shipment_status", ["booked", "in_transit", "delivered", "failed"]);
+
+export const shipments = pgTable("shipments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  customerId: uuid("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "restrict" }),
+  courierName: text("courier_name").notNull(),
+  trackingNumber: text("tracking_number"),
+  status: shipmentStatusEnum("status").notNull().default("booked"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const shipmentsRelations = relations(shipments, ({ one }) => ({
+  customer: one(customers, { fields: [shipments.customerId], references: [customers.id] }),
+}));

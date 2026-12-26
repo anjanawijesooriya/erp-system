@@ -48,6 +48,12 @@ export const PERMISSIONS = {
   LOYALTY_MANAGE: "sales.loyalty.manage",
   APPOINTMENT_MANAGE: "sales.appointment.manage",
   DELIVERY_ROUTE_MANAGE: "sales.delivery_route.manage",
+  SERVICE_JOB_MANAGE: "sales.service_job.manage",
+  ESTIMATE_MANAGE: "sales.estimate.manage",
+  GIFT_VOUCHER_MANAGE: "sales.gift_voucher.manage",
+  PROJECT_MANAGE: "sales.project.manage",
+  MULTI_OPTION_QUOTE_MANAGE: "sales.multi_option_quote.manage",
+  SHIPMENT_MANAGE: "sales.shipment.manage",
   RECEIVABLES_VIEW: "sales.receivables.view",
   POS_SELL: "sales.pos.sell",
 
