@@ -144,7 +144,10 @@ export const salesInvoiceLines = pgTable("sales_invoice_lines", {
 
 /** Posts immediately (no draft state), like a GRN — each line writes a
  * "sales" stock movement out of the warehouse at the current weighted-
- * average cost. */
+ * average cost. `status` is tracking-only (the stock movement already
+ * happened at creation, unlike a pre-shipment "packing" stage). */
+export const deliveryStatusEnum = pgEnum("delivery_status", ["dispatched", "delivered", "returned"]);
+
 export const deliveries = pgTable("deliveries", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id")
@@ -162,6 +165,7 @@ export const deliveries = pgTable("deliveries", {
   invoiceId: uuid("invoice_id").references(() => salesInvoices.id, { onDelete: "set null" }),
   docNumber: text("doc_number").notNull(),
   deliveryDate: date("delivery_date").notNull(),
+  status: deliveryStatusEnum("status").notNull().default("dispatched"),
   note: text("note"),
   createdByUserId: uuid("created_by_user_id")
     .notNull()

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createDelivery, deliveryInput } from "@erp/core/sales";
+import { createDelivery, deliveryInput, setDeliveryStatus } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -42,5 +42,22 @@ export async function createDeliveryAction(
 
   revalidatePath("/sales/deliveries");
   revalidatePath("/inventory");
+  return {};
+}
+
+export async function setDeliveryStatusAction(
+  deliveryId: string,
+  status: "dispatched" | "delivered" | "returned",
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.DELIVERY_CREATE);
+
+  try {
+    await setDeliveryStatus(tenantId, deliveryId, status);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update delivery" };
+  }
+
+  revalidatePath("/sales/deliveries");
   return {};
 }

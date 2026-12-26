@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { deliveries, deliveryLines } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
@@ -76,4 +76,22 @@ export async function listDeliveries(tenantId: string) {
     orderBy: (d, { desc }) => [desc(d.createdAt)],
     with: { lines: { with: { productVariant: true } }, customer: true, warehouse: true, invoice: true },
   });
+}
+
+export async function getDelivery(tenantId: string, deliveryId: string) {
+  return db.query.deliveries.findFirst({
+    where: and(eq(deliveries.id, deliveryId), eq(deliveries.tenantId, tenantId)),
+    with: { lines: { with: { productVariant: { with: { product: true } } } }, customer: true, warehouse: true, invoice: true },
+  });
+}
+
+/** Tracking-only — the stock movement already posted at creation, so this never touches inventory or the ledger. */
+export async function setDeliveryStatus(tenantId: string, deliveryId: string, status: "dispatched" | "delivered" | "returned") {
+  const [row] = await db
+    .update(deliveries)
+    .set({ status })
+    .where(and(eq(deliveries.id, deliveryId), eq(deliveries.tenantId, tenantId)))
+    .returning();
+  if (!row) throw new Error("Delivery not found");
+  return row;
 }

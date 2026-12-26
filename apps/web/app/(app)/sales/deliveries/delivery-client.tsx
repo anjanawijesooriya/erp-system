@@ -1,22 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import Link from "next/link";
 import { Card, EmptyState } from "@erp/ui/card";
 import { Button } from "@erp/ui/button";
+import { Badge } from "@erp/ui/badge";
 import { Sheet, DetailRow, DetailSection } from "@erp/ui/sheet";
+import { useToast } from "@erp/ui/toast";
 import { PlusIcon, TruckIcon } from "@/components/icons";
 import { DeliveryForm } from "./delivery-form";
+import { setDeliveryStatusAction } from "./actions";
+
+type DeliveryStatus = "dispatched" | "delivered" | "returned";
 
 interface Delivery {
   id: string;
   docNumber: string;
   deliveryDate: string;
+  status: DeliveryStatus;
   note: string | null;
   customer: { name: string } | null;
   warehouse: { name: string } | null;
   invoice: { docNumber: string } | null;
   lines: { productVariantId: string; qty: string; batchNumber: string | null }[];
 }
+
+const STATUS_TONE: Record<DeliveryStatus, "sky" | "accent" | "slate"> = {
+  dispatched: "sky",
+  delivered: "accent",
+  returned: "slate",
+};
 
 interface InvoiceOption {
   id: string;
@@ -52,9 +65,19 @@ export function DeliveriesClient({
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<Delivery | null>(null);
+  const toast = useToast();
+  const [, startTransition] = useTransition();
 
   const variantLabel = (id: string) => variants.find((v) => v.id === id)?.label ?? id;
   const hasBatchInfo = selected?.lines.some((l) => l.batchNumber) ?? false;
+
+  function handleStatus(id: string, status: DeliveryStatus) {
+    startTransition(async () => {
+      const result = await setDeliveryStatusAction(id, status);
+      toast(result.error ?? "Delivery updated.", result.error ? "error" : "success");
+      setSelected((s) => (s && s.id === id ? { ...s, status } : s));
+    });
+  }
 
   return (
     <>
@@ -80,6 +103,7 @@ export function DeliveriesClient({
                 <th className="px-4 py-2.5">Customer</th>
                 <th className="px-4 py-2.5">Warehouse</th>
                 <th className="px-4 py-2.5">Date</th>
+                <th className="px-4 py-2.5">Status</th>
                 <th className="px-4 py-2.5 text-right">Lines</th>
               </tr>
             </thead>
@@ -94,6 +118,9 @@ export function DeliveriesClient({
                   <td className="px-4 py-2.5 text-slate-600">{d.customer?.name}</td>
                   <td className="px-4 py-2.5 text-slate-600">{d.warehouse?.name}</td>
                   <td className="px-4 py-2.5 text-slate-600">{d.deliveryDate}</td>
+                  <td className="px-4 py-2.5">
+                    <Badge tone={STATUS_TONE[d.status]}>{d.status}</Badge>
+                  </td>
                   <td className="px-4 py-2.5 text-right text-slate-600">{d.lines.length}</td>
                 </tr>
               ))}
@@ -127,8 +154,21 @@ export function DeliveriesClient({
               <DetailRow label="Warehouse" value={selected.warehouse?.name ?? "—"} />
               <DetailRow label="Linked invoice" value={selected.invoice?.docNumber ?? "— delivered directly —"} />
               <DetailRow label="Delivery date" value={selected.deliveryDate} />
+              <DetailRow label="Status" value={<Badge tone={STATUS_TONE[selected.status]}>{selected.status}</Badge>} />
               {selected.note && <DetailRow label="Note" value={selected.note} />}
             </DetailSection>
+            <div className="flex flex-wrap items-center gap-2 px-5 pb-1">
+              {(["dispatched", "delivered", "returned"] as const)
+                .filter((s) => s !== selected.status)
+                .map((s) => (
+                  <Button key={s} variant="outline" onClick={() => handleStatus(selected.id, s)} className="text-xs">
+                    Mark {s}
+                  </Button>
+                ))}
+              <Link href={`/sales/deliveries/${selected.id}`} target="_blank" className="text-xs font-medium text-brand-700 hover:underline">
+                Print delivery note →
+              </Link>
+            </div>
             <DetailSection title="Line items">
               <div className="overflow-hidden rounded-lg border border-slate-200">
                 <table className="w-full text-left text-sm">
