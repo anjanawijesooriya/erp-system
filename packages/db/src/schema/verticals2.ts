@@ -1,7 +1,9 @@
 import { relations } from "drizzle-orm";
 import { jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { tenants } from "./tenants";
+import { users } from "./users";
 import { customers } from "./parties";
+import { productVariants } from "./catalog";
 
 /**
  * Remaining minimal modules behind the business-vertical feature flags
@@ -39,8 +41,29 @@ export const serviceJobs = pgTable("service_jobs", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const serviceJobsRelations = relations(serviceJobs, ({ one }) => ({
+export const serviceJobsRelations = relations(serviceJobs, ({ one, many }) => ({
   customer: one(customers, { fields: [serviceJobs.customerId], references: [customers.id] }),
+  lines: many(serviceJobLines),
+}));
+
+/** A part or service charged against a service job — qty × unitPrice, optionally tied to a catalog item and a technician. Protected transitively through serviceJobId (cascade delete), same as other line tables. */
+export const serviceJobLines = pgTable("service_job_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  serviceJobId: uuid("service_job_id")
+    .notNull()
+    .references(() => serviceJobs.id, { onDelete: "cascade" }),
+  productVariantId: uuid("product_variant_id").references(() => productVariants.id, { onDelete: "set null" }),
+  description: text("description").notNull(),
+  qty: numeric("qty", { precision: 14, scale: 4 }).notNull().default("1"),
+  unitPrice: numeric("unit_price", { precision: 14, scale: 4 }).notNull().default("0"),
+  technicianUserId: uuid("technician_user_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const serviceJobLinesRelations = relations(serviceJobLines, ({ one }) => ({
+  serviceJob: one(serviceJobs, { fields: [serviceJobLines.serviceJobId], references: [serviceJobs.id] }),
+  productVariant: one(productVariants, { fields: [serviceJobLines.productVariantId], references: [productVariants.id] }),
+  technician: one(users, { fields: [serviceJobLines.technicianUserId], references: [users.id] }),
 }));
 
 // --- Estimates -------------------------------------------------------------
