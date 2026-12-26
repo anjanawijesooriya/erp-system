@@ -12,6 +12,14 @@ export const DASHBOARD_WIDGET_KEYS = [
   "sales_chart",
   "revenue_chart",
   "recent_invoices",
+  "top_products",
+  "customer_analytics",
+  "due_payments",
+  "supplier_credits",
+  "daily_collection_chart",
+  "monthly_sales_trend",
+  "recent_activity",
+  "cheques_clearance",
 ] as const;
 export type DashboardWidgetKey = (typeof DASHBOARD_WIDGET_KEYS)[number];
 
@@ -23,4 +31,12 @@ export const DASHBOARD_WIDGET_LABELS: Record<DashboardWidgetKey, string> = {
   sales_chart: "Sales overview chart",
   revenue_chart: "Revenue vs expenses chart",
   recent_invoices: "Recent invoices",
+  top_products: "Top selling products",
+  customer_analytics: "Customer analytics",
+  due_payments: "Due payments table",
+  supplier_credits: "Supplier credits table",
+  daily_collection_chart: "Daily collection chart",
+  monthly_sales_trend: "Monthly sales trend",
+  recent_activity: "Recent activity feed",
+  cheques_clearance: "Cheques clearance table",
 };

@@ -19,6 +19,7 @@ export function DashboardWidgetsForm({ prefs }: { prefs: Pref[] }) {
   const [dragOverKey, setDragOverKey] = useState<DashboardWidgetKey | null>(null);
 
   function toggle(key: DashboardWidgetKey, visible: boolean) {
+    setOrder((prev) => prev.map((p) => (p.widgetKey === key ? { ...p, visible } : p)));
     startTransition(async () => {
       await setWidgetVisibleAction(key, visible);
     });

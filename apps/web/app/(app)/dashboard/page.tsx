@@ -4,13 +4,15 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { customers, suppliers, tenants } from "@erp/db/schema";
 import { requireSession } from "@/lib/session";
-import { getStockValuation, getSalesByDay } from "@erp/core/reports";
-import { getMonthlyRevenueExpense } from "@erp/core/accounting";
+import { getStockValuation, getSalesByDay, getTopProducts, getMonthlySales, getDailyCollectionByMethod } from "@erp/core/reports";
+import { getMonthlyRevenueExpense, listCheques } from "@erp/core/accounting";
 import { listReceivablesAging, listSalesInvoices } from "@erp/core/sales";
-import { listWidgetPreferences, type DashboardWidgetKey } from "@erp/core/dashboard";
+import { listPayablesAging } from "@erp/core/purchasing";
+import { getCustomerDistribution } from "@erp/core/parties";
+import { listWidgetPreferences, listRecentActivity, type DashboardWidgetKey } from "@erp/core/dashboard";
 import { Card } from "@erp/ui/card";
 import { Badge, toneForStatus } from "@erp/ui/badge";
-import { RevenueExpenseChart, SalesTrendChart } from "@/components/charts";
+import { RevenueExpenseChart, SalesTrendChart, TopProductsChart, DailyCollectionChart, MonthlySalesTrendChart } from "@/components/charts";
 import { BillingBanner } from "@/components/billing-banner";
 import { ReceiptIcon, UsersIcon, CreditCardIcon, TruckIcon, PackageIcon, WalletIcon, CogIcon } from "@/components/icons";
 
@@ -62,6 +64,13 @@ export default async function DashboardPage() {
     receivables,
     recentInvoices,
     widgetPrefs,
+    topProducts,
+    customerDistribution,
+    payables,
+    dailyCollection,
+    monthlySales,
+    recentActivity,
+    cheques,
   ] = await Promise.all([
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
     db.select().from(customers).where(eq(customers.tenantId, tenantId)).then((r) => r.length),
@@ -77,6 +86,13 @@ export default async function DashboardPage() {
     listReceivablesAging(tenantId),
     listSalesInvoices(tenantId),
     listWidgetPreferences(tenantId, userId),
+    getTopProducts(tenantId, { from: monthAgo, to: today }, 5),
+    getCustomerDistribution(tenantId),
+    listPayablesAging(tenantId),
+    getDailyCollectionByMethod(tenantId, { from: fortnightAgo, to: today }),
+    getMonthlySales(tenantId, 12),
+    listRecentActivity(tenantId, 10),
+    listCheques(tenantId),
   ]);
 
   const todaysSales = salesByDay.find((d) => d.day === today);
@@ -87,6 +103,10 @@ export default async function DashboardPage() {
   const stockSkuCount = new Set(stockValuation.rows.map((r) => r.productVariantId)).size;
 
   const salesChartData = salesByDay.map((d) => ({ day: d.day, totalSales: Number(d.totalSales) }));
+  const payablesTotal = payables.reduce((sum, r) => sum + Number(r.amountDue), 0);
+  const fortnightFromNow = new Date();
+  fortnightFromNow.setDate(fortnightFromNow.getDate() + 14);
+  const upcomingCheques = cheques.filter((c) => c.status === "pending" && new Date(c.chequeDate) <= fortnightFromNow);
 
   const now = new Date();
   const hour = now.getHours();
@@ -193,13 +213,227 @@ export default async function DashboardPage() {
         </table>
       </Card>
     ),
+    top_products: (
+      <Card className="flex flex-col gap-4 p-5">
+        <div>
+          <h3 className="text-[15px] font-semibold text-slate-900">Top products</h3>
+          <span className="text-xs text-slate-400">By revenue, last 30 days</span>
+        </div>
+        {topProducts.length > 0 ? (
+          <TopProductsChart data={topProducts.map((p) => ({ productName: p.productName, totalRevenue: Number(p.totalRevenue) }))} />
+        ) : (
+          <p className="py-8 text-center text-sm text-slate-400">No sales in this period yet.</p>
+        )}
+      </Card>
+    ),
+    customer_analytics: (
+      <Card className="flex flex-col gap-3 p-5">
+        <div>
+          <h3 className="text-[15px] font-semibold text-slate-900">Customer analytics</h3>
+          <span className="text-xs text-slate-400">Distribution by pricing category</span>
+        </div>
+        {customerDistribution.total > 0 ? (
+          <div className="flex items-center gap-6">
+            <div>
+              <p className="text-2xl font-semibold text-slate-900">{customerDistribution.retail}</p>
+              <p className="text-xs text-slate-500">Retail</p>
+            </div>
+            <div>
+              <p className="text-2xl font-semibold text-slate-900">{customerDistribution.wholesale}</p>
+              <p className="text-xs text-slate-500">Wholesale</p>
+            </div>
+            <div className="ml-auto h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full bg-brand-600"
+                style={{ width: `${(customerDistribution.retail / customerDistribution.total) * 100}%` }}
+              />
+            </div>
+          </div>
+        ) : (
+          <p className="py-8 text-center text-sm text-slate-400">No customer data available.</p>
+        )}
+      </Card>
+    ),
+    due_payments: (
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div>
+            <h3 className="text-[15px] font-semibold text-slate-900">Due payments</h3>
+            <span className="text-xs text-slate-400">{receivables.length} customers with outstanding balance</span>
+          </div>
+          <Link href="/sales/receivables" className="text-sm font-semibold text-brand-700 hover:text-brand-800">
+            View all →
+          </Link>
+        </div>
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="px-5 py-2.5">Customer</th>
+              <th className="px-5 py-2.5">Invoice</th>
+              <th className="px-5 py-2.5 text-right">Due</th>
+              <th className="px-5 py-2.5">Days past due</th>
+            </tr>
+          </thead>
+          <tbody>
+            {receivables.slice(0, 6).map((r) => (
+              <tr key={r.invoiceId} className="border-t border-slate-100 hover:bg-slate-50/70">
+                <td className="px-5 py-2.5 text-slate-700">{r.customerName}</td>
+                <td className="px-5 py-2.5 font-semibold text-brand-700">{r.docNumber}</td>
+                <td className="px-5 py-2.5 text-right font-medium text-slate-900">{Number(r.amountDue).toLocaleString()}</td>
+                <td className="px-5 py-2.5 text-slate-500">{r.daysPastDue > 0 ? `${r.daysPastDue}d` : "Not yet due"}</td>
+              </tr>
+            ))}
+            {receivables.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-5 py-10 text-center text-slate-400">
+                  No due payments.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+    ),
+    supplier_credits: (
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div>
+            <h3 className="text-[15px] font-semibold text-slate-900">Supplier credits</h3>
+            <span className="text-xs text-slate-400">Total owed: {payablesTotal.toLocaleString()}</span>
+          </div>
+          <Link href="/purchasing/payables" className="text-sm font-semibold text-brand-700 hover:text-brand-800">
+            View all →
+          </Link>
+        </div>
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="px-5 py-2.5">Supplier</th>
+              <th className="px-5 py-2.5">Invoice</th>
+              <th className="px-5 py-2.5 text-right">Due</th>
+            </tr>
+          </thead>
+          <tbody>
+            {payables.slice(0, 6).map((p) => (
+              <tr key={p.invoiceId} className="border-t border-slate-100 hover:bg-slate-50/70">
+                <td className="px-5 py-2.5 text-slate-700">{p.supplierName}</td>
+                <td className="px-5 py-2.5 font-semibold text-brand-700">{p.docNumber}</td>
+                <td className="px-5 py-2.5 text-right font-medium text-slate-900">{Number(p.amountDue).toLocaleString()}</td>
+              </tr>
+            ))}
+            {payables.length === 0 && (
+              <tr>
+                <td colSpan={3} className="px-5 py-10 text-center text-slate-400">
+                  No supplier credit balances.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+    ),
+    daily_collection_chart: (
+      <Card className="flex flex-col gap-4 p-5">
+        <div>
+          <h3 className="text-[15px] font-semibold text-slate-900">Daily collection</h3>
+          <span className="text-xs text-slate-400">Last 14 days, by payment method</span>
+        </div>
+        {dailyCollection.length > 0 ? (
+          <DailyCollectionChart data={dailyCollection} />
+        ) : (
+          <p className="py-8 text-center text-sm text-slate-400">No payments collected in this period yet.</p>
+        )}
+      </Card>
+    ),
+    monthly_sales_trend: (
+      <Card className="flex flex-col gap-4 p-5">
+        <div>
+          <h3 className="text-[15px] font-semibold text-slate-900">Monthly sales trend</h3>
+          <span className="text-xs text-slate-400">Last 12 months</span>
+        </div>
+        <MonthlySalesTrendChart data={monthlySales} />
+      </Card>
+    ),
+    recent_activity: (
+      <Card className="flex flex-col gap-1 p-5">
+        <h3 className="mb-2 text-[15px] font-semibold text-slate-900">Recent activity</h3>
+        {recentActivity.length > 0 ? (
+          <ul className="space-y-3">
+            {recentActivity.map((e, i) => (
+              <li key={i} className="flex items-start gap-3 text-sm">
+                <span
+                  className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
+                    e.kind === "invoice" ? "bg-brand-500" : e.kind === "customer" ? "bg-success-500" : "bg-warning-500"
+                  }`}
+                />
+                <div>
+                  <p className="text-slate-700">{e.label}</p>
+                  <p className="text-xs text-slate-400">{new Date(e.at).toLocaleString()}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-8 text-center text-sm text-slate-400">No recent activity.</p>
+        )}
+      </Card>
+    ),
+    cheques_clearance: (
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div>
+            <h3 className="text-[15px] font-semibold text-slate-900">Cheques clearance</h3>
+            <span className="text-xs text-slate-400">{upcomingCheques.length} cheques due soon</span>
+          </div>
+          <Link href="/accounting/cheques" className="text-sm font-semibold text-brand-700 hover:text-brand-800">
+            View all →
+          </Link>
+        </div>
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="px-5 py-2.5">Cheque #</th>
+              <th className="px-5 py-2.5">Party</th>
+              <th className="px-5 py-2.5">Date</th>
+              <th className="px-5 py-2.5 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {upcomingCheques.slice(0, 6).map((c) => (
+              <tr key={c.id} className="border-t border-slate-100 hover:bg-slate-50/70">
+                <td className="px-5 py-2.5 font-semibold text-brand-700">{c.chequeNumber}</td>
+                <td className="px-5 py-2.5 text-slate-700">{c.customer?.name ?? c.supplier?.name ?? "-"}</td>
+                <td className="px-5 py-2.5 text-slate-500">{c.chequeDate}</td>
+                <td className="px-5 py-2.5 text-right font-medium text-slate-900">{Number(c.amount).toLocaleString()}</td>
+              </tr>
+            ))}
+            {upcomingCheques.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-5 py-10 text-center text-slate-400">
+                  No nearby cheques.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+    ),
   };
 
   const visible = widgetPrefs.filter((w) => w.visible).map((w) => w.widgetKey);
   const kpiKeys: DashboardWidgetKey[] = ["todays_sales", "total_customers", "receivables", "stock_value"];
-  const chartKeys: DashboardWidgetKey[] = ["sales_chart", "revenue_chart"];
+  const chartKeys: DashboardWidgetKey[] = [
+    "sales_chart",
+    "revenue_chart",
+    "top_products",
+    "daily_collection_chart",
+    "monthly_sales_trend",
+    "customer_analytics",
+  ];
+  const tableKeys: DashboardWidgetKey[] = ["due_payments", "supplier_credits", "recent_activity", "cheques_clearance"];
   const visibleKpis = visible.filter((k) => kpiKeys.includes(k));
   const visibleCharts = visible.filter((k) => chartKeys.includes(k));
+  const visibleTables = visible.filter((k) => tableKeys.includes(k));
   const showRecentInvoices = visible.includes("recent_invoices");
 
   return (
@@ -258,7 +492,13 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      {showRecentInvoices && widgets.recent_invoices}
+      {showRecentInvoices && <div className="mb-6">{widgets.recent_invoices}</div>}
+
+      {visibleTables.length > 0 && (
+        <section className="mb-6 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+          {visibleTables.map((key) => <div key={key}>{widgets[key]}</div>)}
+        </section>
+      )}
     </main>
   );
 }

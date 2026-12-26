@@ -62,6 +62,16 @@ export async function listCustomersWithStats(tenantId: string, onlyActive = true
   }));
 }
 
+/** Customer counts by pricing category (retail/wholesale) — the data behind the dashboard's Customer Analytics widget. */
+export async function getCustomerDistribution(tenantId: string) {
+  const rows = await db.query.customers.findMany({
+    where: and(eq(customers.tenantId, tenantId), eq(customers.isActive, true)),
+  });
+  const retail = rows.filter((c) => c.pricingCategory === "retail").length;
+  const wholesale = rows.filter((c) => c.pricingCategory === "wholesale").length;
+  return { retail, wholesale, total: rows.length };
+}
+
 export async function createCustomer(tenantId: string, input: PartyInput | AdvancedCustomerInput) {
   const advanced = input as Partial<AdvancedCustomerInput>;
   const [row] = await db

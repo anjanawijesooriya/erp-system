@@ -125,6 +125,38 @@ export function BalanceSheetSummaryChart({
   );
 }
 
+export function DailyCollectionChart({ data }: { data: { day: string; cash: number; card: number; other: number }[] }) {
+  const formatted = data.map((d) => ({ ...d, label: d.day.slice(5) }));
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <BarChart data={formatted} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+        <XAxis dataKey="label" tick={AXIS_STYLE} axisLine={false} tickLine={false} />
+        <YAxis tick={AXIS_STYLE} axisLine={false} tickLine={false} width={48} tickFormatter={formatAxisTick} />
+        <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatMoney(Number(v))} />
+        <Bar dataKey="cash" name="Cash" stackId="collection" fill="#10b981" radius={[0, 0, 0, 0]} maxBarSize={28} />
+        <Bar dataKey="card" name="Card" stackId="collection" fill="#6366f1" radius={[0, 0, 0, 0]} maxBarSize={28} />
+        <Bar dataKey="other" name="Other" stackId="collection" fill="#f59e0b" radius={[6, 6, 0, 0]} maxBarSize={28} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function MonthlySalesTrendChart({ data }: { data: { month: string; totalSales: number }[] }) {
+  const formatted = data.map((d) => ({ ...d, label: MONTH_LABELS[Number(d.month.slice(5, 7)) - 1] }));
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <BarChart data={formatted} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+        <XAxis dataKey="label" tick={AXIS_STYLE} axisLine={false} tickLine={false} />
+        <YAxis tick={AXIS_STYLE} axisLine={false} tickLine={false} width={48} tickFormatter={formatAxisTick} />
+        <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatMoney(Number(v))} />
+        <Bar dataKey="totalSales" name="Sales" fill="#0ea5e9" radius={[6, 6, 0, 0]} maxBarSize={28} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
 export function TopProductsChart({ data }: { data: { productName: string; totalRevenue: number }[] }) {
   return (
     <ResponsiveContainer width="100%" height={220}>
