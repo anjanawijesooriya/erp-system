@@ -376,6 +376,37 @@ export function PosTerminal({
     return map;
   }, [stock, warehouseId]);
 
+  // One tile per product on the grid (like AsipBook), not one per variant —
+  // a product with several variants shows its cheapest/default-first
+  // variant and opens a picker on click instead of listing every SKU.
+  const productTiles = useMemo(() => {
+    const byProduct = new Map<string, PosVariantOption[]>();
+    for (const v of filteredVariants) {
+      const list = byProduct.get(v.productId);
+      if (list) list.push(v);
+      else byProduct.set(v.productId, [v]);
+    }
+    return Array.from(byProduct.values()).map((group) => {
+      const sorted = [...group].sort((a, b) => {
+        if (a.variantName === "Default") return -1;
+        if (b.variantName === "Default") return 1;
+        return (stockMap.get(b.id) ?? 0) - (stockMap.get(a.id) ?? 0);
+      });
+      const primary = sorted[0]!;
+      return { productId: primary.productId, productName: primary.productName, primary, variants: sorted };
+    });
+  }, [filteredVariants, stockMap]);
+
+  const [variantPicker, setVariantPicker] = useState<{ productName: string; variants: PosVariantOption[] } | null>(null);
+
+  function handleTileClick(tile: (typeof productTiles)[number]) {
+    if (tile.variants.length > 1) {
+      setVariantPicker({ productName: tile.productName, variants: tile.variants });
+    } else {
+      addToCart(tile.primary);
+    }
+  }
+
   const subtotalAfterLineDiscounts = useMemo(
     () => cart.reduce((sum, l) => sum + l.quantity * l.unitPrice * (1 - l.discountPercent / 100), 0),
     [cart],
@@ -805,74 +836,128 @@ export function PosTerminal({
 
         {viewMode === "tile" ? (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-            {filteredVariants.map((v) => {
-              const qty = stockMap.get(v.id) ?? 0;
+            {productTiles.map((tile) => {
+              const v = tile.primary;
               const isService = v.itemType === "service";
-              const outOfStock = !isService && qty <= 0;
+              const anyInStock = isService || tile.variants.some((variant) => (stockMap.get(variant.id) ?? 0) > 0);
+              const outOfStock = !anyInStock;
+              const qty = stockMap.get(v.id) ?? 0;
+              const hasVariants = tile.variants.length > 1;
               return (
               <button
-                key={v.id}
+                key={tile.productId}
                 type="button"
                 disabled={outOfStock}
-                onClick={() => addToCart(v)}
+                onClick={() => handleTileClick(tile)}
                 className={`group flex flex-col items-start rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition-all ${
                   outOfStock ? "cursor-not-allowed opacity-50" : "hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
                 }`}
               >
                 <div className="flex w-full items-start justify-between">
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold ${colorFor(v.id)}`}>
-                    {v.name.charAt(0).toUpperCase()}
+                  <div className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold ${colorFor(tile.productId)}`}>
+                    {tile.productName.charAt(0).toUpperCase()}
                   </div>
-                  <Badge tone={isService ? "accent" : qty > 0 ? "accent" : "slate"} className="px-2 py-0.5 text-[10px]">
-                    {isService ? "Service" : qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
+                  <Badge tone={isService ? "accent" : anyInStock ? "accent" : "slate"} className="px-2 py-0.5 text-[10px]">
+                    {isService ? "Service" : hasVariants ? `${tile.variants.length} variants` : anyInStock ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
                   </Badge>
                 </div>
-                <p className="mt-2 line-clamp-2 text-sm font-medium text-slate-900">{v.name}</p>
-                <p className="text-xs text-slate-400">{v.sku}</p>
+                <p className="mt-2 line-clamp-2 text-sm font-medium text-slate-900">{tile.productName}</p>
+                <p className="text-xs text-slate-400">{hasVariants ? `${v.sku} + ${tile.variants.length - 1} more` : v.sku}</p>
                 <p className="mt-1 text-sm font-semibold text-brand-700">{Number(v.sellingPrice).toLocaleString()}</p>
               </button>
               );
             })}
-            {filteredVariants.length === 0 && (
+            {productTiles.length === 0 && (
               <p className="col-span-full py-12 text-center text-sm text-slate-400">No products match &quot;{search}&quot;.</p>
             )}
           </div>
         ) : (
           <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            {filteredVariants.map((v) => {
-              const qty = stockMap.get(v.id) ?? 0;
+            {productTiles.map((tile) => {
+              const v = tile.primary;
               const isService = v.itemType === "service";
-              const outOfStock = !isService && qty <= 0;
+              const anyInStock = isService || tile.variants.some((variant) => (stockMap.get(variant.id) ?? 0) > 0);
+              const outOfStock = !anyInStock;
+              const qty = stockMap.get(v.id) ?? 0;
+              const hasVariants = tile.variants.length > 1;
               return (
                 <button
-                  key={v.id}
+                  key={tile.productId}
                   type="button"
                   disabled={outOfStock}
-                  onClick={() => addToCart(v)}
+                  onClick={() => handleTileClick(tile)}
                   className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors ${
                     outOfStock ? "cursor-not-allowed opacity-50" : "hover:bg-slate-50"
                   }`}
                 >
-                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${colorFor(v.id)}`}>
-                    {v.name.charAt(0).toUpperCase()}
+                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${colorFor(tile.productId)}`}>
+                    {tile.productName.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-slate-900">{v.name}</p>
-                    <p className="text-xs text-slate-400">{v.sku}</p>
+                    <p className="truncate text-sm font-medium text-slate-900">{tile.productName}</p>
+                    <p className="text-xs text-slate-400">{hasVariants ? `${tile.variants.length} variants` : v.sku}</p>
                   </div>
-                  <Badge tone={isService ? "accent" : qty > 0 ? "accent" : "slate"} className="shrink-0 px-2 py-0.5 text-[10px]">
-                    {isService ? "Service" : qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
+                  <Badge tone={isService ? "accent" : anyInStock ? "accent" : "slate"} className="shrink-0 px-2 py-0.5 text-[10px]">
+                    {isService ? "Service" : hasVariants ? `${tile.variants.length} variants` : anyInStock ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
                   </Badge>
                   <p className="w-20 shrink-0 text-right text-sm font-semibold text-brand-700">{Number(v.sellingPrice).toLocaleString()}</p>
                 </button>
               );
             })}
-            {filteredVariants.length === 0 && (
+            {productTiles.length === 0 && (
               <p className="py-12 text-center text-sm text-slate-400">No products match &quot;{search}&quot;.</p>
             )}
           </div>
         )}
       </div>
+
+      {variantPicker && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4" onClick={() => setVariantPicker(null)}>
+          <div
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">{variantPicker.productName} — choose a variant</h3>
+              <button type="button" onClick={() => setVariantPicker(null)} className="text-slate-400 hover:text-slate-600">
+                ×
+              </button>
+            </div>
+            <div className="max-h-80 space-y-1.5 overflow-y-auto">
+              {variantPicker.variants.map((v) => {
+                const qty = stockMap.get(v.id) ?? 0;
+                const isService = v.itemType === "service";
+                const outOfStock = !isService && qty <= 0;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    disabled={outOfStock}
+                    onClick={() => {
+                      addToCart(v);
+                      setVariantPicker(null);
+                    }}
+                    className={`flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-left transition-colors ${
+                      outOfStock ? "cursor-not-allowed opacity-50" : "hover:border-brand-300 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-900">{v.variantName === "Default" ? "Default" : v.variantName}</p>
+                      <p className="text-xs text-slate-400">{v.sku}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge tone={isService ? "accent" : qty > 0 ? "accent" : "slate"} className="px-2 py-0.5 text-[10px]">
+                        {isService ? "Service" : qty > 0 ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
+                      </Badge>
+                      <span className="text-sm font-semibold text-brand-700">{Number(v.sellingPrice).toLocaleString()}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cart */}
       <div className="lg:col-span-2">

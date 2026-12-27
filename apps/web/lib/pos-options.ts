@@ -3,6 +3,9 @@ import { listCustomers, WALK_IN_CUSTOMER_CODE } from "@erp/core/parties";
 
 export interface PosVariantOption {
   id: string;
+  productId: string;
+  productName: string;
+  variantName: string;
   sku: string;
   name: string;
   label: string;
@@ -21,6 +24,9 @@ export async function getPosVariantOptions(tenantId: string): Promise<PosVariant
         .filter((v) => v.isActive)
         .map((v) => ({
           id: v.id,
+          productId: p.id,
+          productName: p.name,
+          variantName: v.name,
           sku: v.sku,
           name: v.name !== "Default" ? `${p.name} — ${v.name}` : p.name,
           label: `${v.sku} — ${p.name}`,
