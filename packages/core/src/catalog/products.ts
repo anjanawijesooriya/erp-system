@@ -43,6 +43,19 @@ export async function createProduct(tenantId: string, input: ProductInput) {
       sellingPrice: input.sellingPrice.toString(),
     });
 
+    for (const variant of input.additionalVariants) {
+      await tx.insert(productVariants).values({
+        tenantId,
+        productId: product.id,
+        sku: variant.sku,
+        name: variant.name,
+        attributes: variant.attributes ?? null,
+        barcode: variant.barcode,
+        costPrice: variant.costPrice.toString(),
+        sellingPrice: variant.sellingPrice.toString(),
+      });
+    }
+
     for (const conversion of input.conversions) {
       if (conversion.uomCode === input.baseUomCode) continue; // base unit has an implicit factor of 1
       const uom = await getOrCreateUomByCode(tx, tenantId, conversion.uomCode);

@@ -35,6 +35,7 @@ export async function createProductAction(
     costPrice: formData.get("costPrice") || undefined,
     sellingPrice: formData.get("sellingPrice") || undefined,
     barcode: formData.get("barcode") || undefined,
+    additionalVariants: JSON.parse((formData.get("additionalVariants") as string) || "[]"),
   });
 
   if (!parsed.success) {

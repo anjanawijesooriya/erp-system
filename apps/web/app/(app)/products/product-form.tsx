@@ -59,6 +59,36 @@ export function ProductForm({
   const [unitChoice, setUnitChoice] = useState(unitCodes[0] ?? "PCS");
   const isCustomUnit = unitChoice === "__custom__";
 
+  interface NewVariantRow {
+    name: string;
+    sku: string;
+    attributeName: string;
+    attributeValue: string;
+    costPrice: string;
+    sellingPrice: string;
+  }
+  const [extraVariants, setExtraVariants] = useState<NewVariantRow[]>([]);
+  function addVariantRow() {
+    setExtraVariants((prev) => [...prev, { name: "", sku: "", attributeName: "", attributeValue: "", costPrice: "0", sellingPrice: "0" }]);
+  }
+  function updateVariantRow(index: number, patch: Partial<NewVariantRow>) {
+    setExtraVariants((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+  function removeVariantRow(index: number) {
+    setExtraVariants((prev) => prev.filter((_, i) => i !== index));
+  }
+  const additionalVariantsPayload = JSON.stringify(
+    extraVariants
+      .filter((v) => v.name.trim() && v.sku.trim())
+      .map((v) => ({
+        name: v.name.trim(),
+        sku: v.sku.trim(),
+        attributes: v.attributeName.trim() && v.attributeValue.trim() ? { [v.attributeName.trim()]: v.attributeValue.trim() } : undefined,
+        costPrice: v.costPrice,
+        sellingPrice: v.sellingPrice,
+      })),
+  );
+
   const cost = Number(costPrice) || 0;
   const price = Number(sellingPrice) || 0;
   const margin = cost > 0 && price > 0 ? ((price - cost) / price) * 100 : null;
@@ -83,6 +113,7 @@ export function ProductForm({
   return (
     <form action={formAction} className="flex h-full flex-col">
       {mode === "edit" && product && <input type="hidden" name="productId" value={product.id} />}
+      {mode === "create" && <input type="hidden" name="additionalVariants" value={additionalVariantsPayload} />}
       <FormBody>
       <div className="col-span-2">
         <Label>Product name</Label>
@@ -215,6 +246,63 @@ export function ProductForm({
           className={`${inputClass} bg-slate-50 font-semibold text-success-700`}
         />
       </div>
+
+      {itemType === "stock" && mode === "create" && (
+        <>
+          <FormSectionLabel>Variants (optional)</FormSectionLabel>
+          <div className="col-span-3 space-y-3">
+            <p className="-mt-1 text-xs text-slate-400">
+              This product is created with a "Default" variant using the SKU and pricing above. Add more here for extra
+              sizes/colours — e.g. "Red / Large" — or add them later from the product's edit page.
+            </p>
+            {extraVariants.map((row, i) => (
+              <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-6">
+                <input
+                  value={row.name}
+                  onChange={(e) => updateVariantRow(i, { name: e.target.value })}
+                  placeholder="Variant name, e.g. Red / Large"
+                  className={`${inputClass} col-span-2`}
+                />
+                <input
+                  value={row.sku}
+                  onChange={(e) => updateVariantRow(i, { sku: e.target.value })}
+                  placeholder="SKU"
+                  className={inputClass}
+                />
+                <input
+                  value={row.attributeName}
+                  onChange={(e) => updateVariantRow(i, { attributeName: e.target.value })}
+                  placeholder="Attribute, e.g. Color"
+                  className={inputClass}
+                />
+                <input
+                  value={row.attributeValue}
+                  onChange={(e) => updateVariantRow(i, { attributeValue: e.target.value })}
+                  placeholder="Value, e.g. Red"
+                  className={inputClass}
+                />
+                <div className="flex gap-2">
+                  <input
+                    value={row.sellingPrice}
+                    onChange={(e) => updateVariantRow(i, { sellingPrice: e.target.value })}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="Price"
+                    className={inputClass}
+                  />
+                  <Button type="button" variant="outline" size="sm" onClick={() => removeVariantRow(i)}>
+                    ✕
+                  </Button>
+                </div>
+              </div>
+            ))}
+            <Button type="button" variant="outline" size="sm" onClick={addVariantRow}>
+              + Add variant
+            </Button>
+          </div>
+        </>
+      )}
 
       {itemType === "stock" && (
         <>

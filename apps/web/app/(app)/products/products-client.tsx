@@ -289,10 +289,10 @@ export function ProductsClient({
         icon={<PackageIcon className="h-4 w-4" />}
       >
         {editing && (
-          <div className="flex h-full flex-col overflow-y-auto">
+          <>
             <ProductForm mode="edit" product={editing} categories={categories} onDone={() => setEditing(null)} />
             {editing.itemType === "stock" && <ProductVariantsSection product={editing} canManage={canManage} />}
-          </div>
+          </>
         )}
       </Sheet>
 
