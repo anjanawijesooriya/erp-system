@@ -7,6 +7,8 @@ import { ModuleGate } from "@/components/module-gate";
 import { getBranchOptions } from "@/lib/branch-options";
 import { ClipboardIcon } from "@/components/icons";
 import { AccessRestricted } from "@/components/access-restricted";
+import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { ProductionClient } from "./production-client";
 
 export default async function ProductionPage() {
@@ -59,14 +61,34 @@ export default async function ProductionPage() {
 
   return (
     <ModuleGate tenantId={tenantId} moduleKey="manufacturing">
-      <main className="mx-auto max-w-5xl p-8">
-        <PageHeader
-          title="Production orders"
-          description="Build finished goods from a BOM, consuming raw material stock."
-          icon={<ClipboardIcon className="h-5 w-5" />}
-        />
+      <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+        <ReportPrintHeader title="Manufacturing Reports" />
+        <div className="print:hidden">
+          <PageHeader
+            title="Production orders"
+            description="Build finished goods from a BOM, consuming raw material stock."
+            icon={<ClipboardIcon className="h-5 w-5" />}
+          />
+        </div>
+
+        {rows.length > 0 && (
+          <ReportExportBar
+            filename="manufacturing-report"
+            headers={["BOM", "Output SKU", "Warehouse", "Planned batches", "Actual output", "Status", "Material cost"]}
+            rows={rows.map((r) => [
+              r.bomName,
+              r.outputSku,
+              r.warehouseName,
+              Number(r.plannedBatches),
+              Number(r.actualOutputQuantity ?? 0),
+              r.status,
+              r.materialCost,
+            ])}
+          />
+        )}
 
         <ProductionClient orders={rows} branches={branches} warehouses={warehouses} boms={bomOptions} canManage={canManage} />
+        <ReportPrintFooter />
       </main>
     </ModuleGate>
   );

@@ -8,6 +8,8 @@ import { requireSession } from "@/lib/session";
 import { getCustomerOptions } from "@/lib/party-options";
 import { getVariantOptions } from "@/lib/product-options";
 import { CogIcon } from "@/components/icons";
+import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { ServiceJobsClient } from "./service-jobs-client";
 
 export default async function ServiceJobsPage() {
@@ -15,12 +17,14 @@ export default async function ServiceJobsPage() {
   const enabled = await hasFeature(tenantId, "service_jobs");
 
   return (
-    <main className="mx-auto max-w-4xl p-8">
-      <PageHeader
-        title="Service jobs"
-        description="Repair/service job tickets — equipment intake through completion."
-        icon={<CogIcon className="h-5 w-5" />}
-      />
+    <main className="mx-auto max-w-4xl p-8 print:max-w-none">
+      <div className="print:hidden">
+        <PageHeader
+          title="Service jobs"
+          description="Repair/service job tickets — equipment intake through completion."
+          icon={<CogIcon className="h-5 w-5" />}
+        />
+      </div>
 
       {!enabled ? (
         <p className="text-sm text-slate-500">
@@ -48,13 +52,31 @@ async function ServiceJobsBody({ tenantId, userId }: { tenantId: string; userId:
   ]);
 
   return (
-    <ServiceJobsClient
-      jobs={jobs}
-      customers={customers}
-      canManage={canManage}
-      customFields={customFields}
-      variants={variants}
-      technicians={staff.map((s) => ({ id: s.id, label: s.name }))}
-    />
+    <>
+      <ReportPrintHeader title="Service Jobs Report" />
+      {jobs.length > 0 && (
+        <ReportExportBar
+          filename="service-jobs-report"
+          headers={["Ref", "Date", "Customer", "Item", "Status", "Total charge"]}
+          rows={jobs.map((j) => [
+            j.id.slice(0, 8),
+            j.createdAt instanceof Date ? j.createdAt.toISOString().slice(0, 10) : String(j.createdAt).slice(0, 10),
+            j.customer.name,
+            j.itemDescription,
+            j.status,
+            j.lines.reduce((sum, l) => sum + Number(l.qty) * Number(l.unitPrice), 0),
+          ])}
+        />
+      )}
+      <ServiceJobsClient
+        jobs={jobs}
+        customers={customers}
+        canManage={canManage}
+        customFields={customFields}
+        variants={variants}
+        technicians={staff.map((s) => ({ id: s.id, label: s.name }))}
+      />
+      <ReportPrintFooter />
+    </>
   );
 }

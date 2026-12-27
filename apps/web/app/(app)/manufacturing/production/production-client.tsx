@@ -61,7 +61,7 @@ export function ProductionClient({
 
   return (
     <>
-      <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-4 print:hidden">
         <StatTile label="In progress" value={inProgress.length} tone="amber" />
         <StatTile label="Completed this month" value={completedThisMonth.length} tone="accent" />
         <StatTile label="Units produced" value={unitsProduced} />
@@ -69,7 +69,7 @@ export function ProductionClient({
       </div>
 
       {canManage && (
-        <div className="mb-6 flex justify-end">
+        <div className="mb-6 flex justify-end print:hidden">
           <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
             <PlusIcon className="h-4 w-4" />
             New production order

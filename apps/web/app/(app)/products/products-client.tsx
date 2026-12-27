@@ -6,7 +6,7 @@ import { Badge } from "@erp/ui/badge";
 import { Button } from "@erp/ui/button";
 import { Pagination } from "@erp/ui/pagination";
 import { Sheet } from "@erp/ui/sheet";
-import { PlusIcon, PackageIcon, SearchIcon } from "@/components/icons";
+import { PlusIcon, PackageIcon, PrinterIcon, SearchIcon } from "@/components/icons";
 import { ImportForm } from "@/components/import-form";
 import { ProductForm } from "./product-form";
 import { ProductVariantsSection } from "./product-variants-section";
@@ -141,8 +141,12 @@ export function ProductsClient({
   return (
     <>
       {canManage && (
-        <div className="mb-6 flex flex-col gap-3">
+        <div className="mb-6 flex flex-col gap-3 print:hidden">
           <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => window.print()} className="gap-1.5">
+              <PrinterIcon className="h-3.5 w-3.5" />
+              Print
+            </Button>
             <Button variant="outline" onClick={() => downloadProductsCsv(filtered)}>
               Export CSV
             </Button>
@@ -158,7 +162,7 @@ export function ProductsClient({
         </div>
       )}
 
-      <Card className="mb-4 flex flex-wrap items-center gap-3 p-4">
+      <Card className="mb-4 flex flex-wrap items-center gap-3 p-4 print:hidden">
         <div className="relative min-w-[240px] flex-1">
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -179,7 +183,7 @@ export function ProductsClient({
       </Card>
 
       {selected.size > 0 && (
-        <Card className="mb-4 flex items-center justify-between p-3">
+        <Card className="mb-4 flex items-center justify-between p-3 print:hidden">
           <span className="text-sm font-medium text-slate-700">{selected.size} selected</span>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set())}>
@@ -267,12 +271,14 @@ export function ProductsClient({
               })}
             </tbody>
           </table>
-          <Pagination
-            page={pageSafe}
-            totalPages={totalPages}
-            onChange={setPage}
-            summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          />
+          <div className="print:hidden">
+            <Pagination
+              page={pageSafe}
+              totalPages={totalPages}
+              onChange={setPage}
+              summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+            />
+          </div>
         </Card>
       )}
 

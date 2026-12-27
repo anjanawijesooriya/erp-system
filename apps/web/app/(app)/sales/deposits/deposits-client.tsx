@@ -43,7 +43,7 @@ export function DepositsClient({
   return (
     <div className="flex flex-col gap-6">
       {canManage && (
-        <Card className="p-5">
+        <Card className="p-5 print:hidden">
           <h3 className="mb-3 text-sm font-bold text-slate-900">Issue a new deposit</h3>
           <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <div>

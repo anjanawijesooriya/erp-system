@@ -8,6 +8,8 @@ import { getBranchOptions } from "@/lib/branch-options";
 import { getSupplierOptions } from "@/lib/party-options";
 import { getVariantOptions } from "@/lib/product-options";
 import { ReceiptIcon } from "@/components/icons";
+import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { PurchaseOrdersClient } from "./po-client";
 
 export default async function PurchaseOrdersPage() {
@@ -26,17 +28,34 @@ export default async function PurchaseOrdersPage() {
 
   return (
     <ModuleGate tenantId={tenantId} moduleKey="purchasing">
-    <main className="mx-auto max-w-5xl p-8">
-      <PageHeader
-        title="Purchase orders"
-        description="Request stock from suppliers before it's received."
-        icon={<ReceiptIcon className="h-5 w-5" />}
-      />
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Purchase Order Report" />
+      <div className="print:hidden">
+        <PageHeader
+          title="Purchase orders"
+          description="Request stock from suppliers before it's received."
+          icon={<ReceiptIcon className="h-5 w-5" />}
+        />
 
-      {canCreate && !ready && (
-        <p className="mb-6 text-sm text-slate-500">
-          Add a supplier and a product before creating a purchase order.
-        </p>
+        {canCreate && !ready && (
+          <p className="mb-6 text-sm text-slate-500">
+            Add a supplier and a product before creating a purchase order.
+          </p>
+        )}
+      </div>
+
+      {orders.length > 0 && (
+        <ReportExportBar
+          filename="purchase-order-report"
+          headers={["Doc #", "Date", "Supplier", "Status", "Total"]}
+          rows={orders.map((o) => [
+            o.docNumber,
+            o.orderDate,
+            o.supplier.name,
+            o.status,
+            o.lines.reduce((sum, l) => sum + Number(l.orderedQty) * Number(l.unitCost), 0),
+          ])}
+        />
       )}
 
       <PurchaseOrdersClient
@@ -48,6 +67,7 @@ export default async function PurchaseOrdersPage() {
         canCancel={canCancel}
         reorderSuggestions={reorderSuggestions}
       />
+      <ReportPrintFooter />
     </main>
     </ModuleGate>
   );

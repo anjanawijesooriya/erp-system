@@ -85,7 +85,7 @@ export function PurchaseOrdersClient({
   return (
     <>
       {canCreate && reorderSuggestions.length > 0 && (
-        <Card className="mb-6 border-warning-200 bg-warning-50/50 p-4">
+        <Card className="mb-6 border-warning-200 bg-warning-50/50 p-4 print:hidden">
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-warning-800">
@@ -108,7 +108,7 @@ export function PurchaseOrdersClient({
       )}
 
       {canCreate && (
-        <div className="mb-6 flex justify-end">
+        <div className="mb-6 flex justify-end print:hidden">
           <Button onClick={openCreateBlank} className="gap-1.5">
             <PlusIcon className="h-4 w-4" />
             New purchase order

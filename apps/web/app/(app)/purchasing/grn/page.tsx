@@ -8,6 +8,8 @@ import { getBranchOptions } from "@/lib/branch-options";
 import { getSupplierOptions } from "@/lib/party-options";
 import { getVariantOptions } from "@/lib/product-options";
 import { PackageIcon } from "@/components/icons";
+import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { GrnClient } from "./grn-client";
 
 export default async function GrnPage() {
@@ -26,17 +28,34 @@ export default async function GrnPage() {
 
   return (
     <ModuleGate tenantId={tenantId} moduleKey="purchasing">
-    <main className="mx-auto max-w-5xl p-8">
-      <PageHeader
-        title="Goods received notes"
-        description="Record stock as it physically arrives, optionally against an open PO."
-        icon={<PackageIcon className="h-5 w-5" />}
-      />
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="GRN Report" />
+      <div className="print:hidden">
+        <PageHeader
+          title="Goods received notes"
+          description="Record stock as it physically arrives, optionally against an open PO."
+          icon={<PackageIcon className="h-5 w-5" />}
+        />
 
-      {canCreate && !ready && (
-        <p className="mb-6 text-sm text-slate-500">
-          Add a warehouse, a supplier and a product before posting a GRN.
-        </p>
+        {canCreate && !ready && (
+          <p className="mb-6 text-sm text-slate-500">
+            Add a warehouse, a supplier and a product before posting a GRN.
+          </p>
+        )}
+      </div>
+
+      {grns.length > 0 && (
+        <ReportExportBar
+          filename="grn-report"
+          headers={["Doc #", "Date", "Supplier", "Warehouse", "Total value"]}
+          rows={grns.map((g) => [
+            g.docNumber,
+            g.receivedDate,
+            g.supplier.name,
+            g.warehouse.name,
+            g.lines.reduce((sum, l) => sum + Number(l.receivedQty) * Number(l.unitCost), 0),
+          ])}
+        />
       )}
 
       <GrnClient
@@ -48,6 +67,7 @@ export default async function GrnPage() {
         purchaseOrders={purchaseOrders}
         canCreate={canCreate && ready}
       />
+      <ReportPrintFooter />
     </main>
     </ModuleGate>
   );

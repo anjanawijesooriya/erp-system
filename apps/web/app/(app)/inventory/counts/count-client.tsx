@@ -47,7 +47,7 @@ export function StockCountsClient({
   return (
     <>
       {canCreate && (
-        <div className="mb-6 flex justify-end">
+        <div className="mb-6 flex justify-end print:hidden">
           <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
             <PlusIcon className="h-4 w-4" />
             New stock count

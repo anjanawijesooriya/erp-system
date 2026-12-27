@@ -4,6 +4,7 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { PackageIcon } from "@/components/icons";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { ProductsClient } from "./products-client";
 
 const COMMON_UNITS = ["PCS", "BOX", "KG", "G", "L", "ML", "M", "DZ", "PACK", "SET"];
@@ -57,8 +58,11 @@ export default async function ProductsPage() {
   });
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
-      <PageHeader title="Products" description={`${rows.length} product${rows.length === 1 ? "" : "s"}`} icon={<PackageIcon className="h-5 w-5" />} />
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Product Report" />
+      <div className="print:hidden">
+        <PageHeader title="Products" description={`${rows.length} product${rows.length === 1 ? "" : "s"}`} icon={<PackageIcon className="h-5 w-5" />} />
+      </div>
 
       <ProductsClient
         products={rows}
@@ -68,6 +72,7 @@ export default async function ProductsPage() {
         unitCodes={unitCodes}
         categories={categories.map((c) => ({ id: c.id, name: c.name }))}
       />
+      <ReportPrintFooter />
     </main>
   );
 }

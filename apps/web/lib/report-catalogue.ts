@@ -104,8 +104,8 @@ export const ADVANCED_REPORT_CATEGORIES: ReportCategory[] = [
   {
     category: "Operations",
     reports: [
-      { title: "Manufacturing Reports", description: "Production jobs, materials and output.", href: "/manufacturing" },
-      { title: "Service Jobs Report", description: "Service job charges, parts and technicians.", href: "/services" },
+      { title: "Manufacturing Reports", description: "Production jobs, materials and output.", href: "/manufacturing/production" },
+      { title: "Service Jobs Report", description: "Service job charges, parts and technicians.", href: "/sales/service-jobs" },
       { title: "Route History Report", description: "Distribution route and field collection history." },
     ],
   },
