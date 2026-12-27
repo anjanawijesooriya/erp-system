@@ -1,4 +1,4 @@
-import { listShipments, listSalesInvoices, listCourierIntegrations, COURIER_PROVIDER_LABELS } from "@erp/core/sales";
+import { listShipments, listSalesInvoices, listCourierIntegrations, COURIER_PROVIDER_LABELS, isDhlConfigured } from "@erp/core/sales";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
@@ -35,12 +35,13 @@ export default async function ShipmentsPage() {
 }
 
 async function ShipmentsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
-  const [shipments, customers, invoices, integrations, canManage] = await Promise.all([
+  const [shipments, customers, invoices, integrations, canManage, dhlConfigured] = await Promise.all([
     listShipments(tenantId),
     getCustomerOptions(tenantId),
     listSalesInvoices(tenantId),
     listCourierIntegrations(tenantId),
     can(userId, PERMISSIONS.SHIPMENT_MANAGE),
+    isDhlConfigured(tenantId),
   ]);
 
   const invoiceOptions = invoices
@@ -61,6 +62,7 @@ async function ShipmentsBody({ tenantId, userId }: { tenantId: string; userId: s
       customers={customers}
       invoices={invoiceOptions}
       enabledProviders={enabledProviders}
+      dhlConfigured={dhlConfigured}
       canManage={canManage}
     />
   );

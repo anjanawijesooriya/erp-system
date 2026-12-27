@@ -33,9 +33,10 @@ export default async function CourierIntegrationsPage() {
       )}
 
       <p className="mb-6 text-sm text-slate-500">
-        There&apos;s no live booking API wired up for any of these yet — enabling a courier here just makes it
-        selectable on a shipment, and lets you keep its account details in one place. Book the parcel on the
-        courier&apos;s own portal and enter the waybill/tracking number on the shipment by hand.
+        Fardar Express and Koombiyo Delivery have no public booking API, so enabling them here just makes them
+        selectable on a shipment and keeps their account details in one place — book the parcel on the courier&apos;s
+        own portal and enter the waybill/tracking number on the shipment by hand. DHL Express is different: it has a
+        real, documented API, so once configured below, shipments can be booked with it directly from this system.
       </p>
 
       <div className="flex flex-col gap-4">
@@ -49,6 +50,15 @@ export default async function CourierIntegrationsPage() {
             apiKey={integration.apiKey}
             defaultParcelWeightKg={integration.defaultParcelWeightKg}
             defaultParcelDescription={integration.defaultParcelDescription}
+            accountNumber={integration.accountNumber}
+            sandboxMode={integration.sandboxMode}
+            shipperName={integration.shipperName}
+            shipperPhone={integration.shipperPhone}
+            shipperEmail={integration.shipperEmail}
+            shipperAddressLine={integration.shipperAddressLine}
+            shipperCity={integration.shipperCity}
+            shipperPostalCode={integration.shipperPostalCode}
+            shipperCountryCode={integration.shipperCountryCode}
             canManage={canManage}
           />
         ))}

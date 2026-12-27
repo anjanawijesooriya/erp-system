@@ -18,4 +18,5 @@ export * from "./costing-projects";
 export * from "./multi-option-quotes";
 export * from "./shipments";
 export * from "./courier-integrations";
+export * from "./dhl";
 export * from "./spare-part-requests";

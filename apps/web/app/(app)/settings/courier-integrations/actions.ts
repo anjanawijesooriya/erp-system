@@ -19,6 +19,15 @@ export async function saveCourierIntegrationAction(
     apiKey: formData.get("apiKey") || undefined,
     defaultParcelWeightKg: formData.get("defaultParcelWeightKg") || undefined,
     defaultParcelDescription: formData.get("defaultParcelDescription") || undefined,
+    accountNumber: formData.get("accountNumber") || undefined,
+    sandboxMode: formData.get("sandboxMode") ? formData.get("sandboxMode") === "true" : undefined,
+    shipperName: formData.get("shipperName") || undefined,
+    shipperPhone: formData.get("shipperPhone") || undefined,
+    shipperEmail: formData.get("shipperEmail") || undefined,
+    shipperAddressLine: formData.get("shipperAddressLine") || undefined,
+    shipperCity: formData.get("shipperCity") || undefined,
+    shipperPostalCode: formData.get("shipperPostalCode") || undefined,
+    shipperCountryCode: formData.get("shipperCountryCode") || undefined,
   });
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };

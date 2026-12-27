@@ -1,7 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createShipment, setShipmentStatus, shipmentInput, markShipmentCodCollected } from "@erp/core/sales";
+import { z } from "zod";
+import {
+  createShipment,
+  setShipmentStatus,
+  shipmentInput,
+  markShipmentCodCollected,
+  createDhlShipment,
+  dhlShipmentInput,
+  DhlApiError,
+  DhlNotConfiguredError,
+} from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
@@ -55,6 +65,61 @@ export async function setShipmentStatusAction(
 
   revalidatePath("/sales/shipments");
   return {};
+}
+
+const bookDhlShipmentFormInput = dhlShipmentInput.extend({
+  customerId: z.string().uuid(),
+  invoiceId: z.string().uuid().optional(),
+  codAmount: z.coerce.number().positive().optional(),
+});
+
+export async function bookDhlShipmentAction(
+  _prevState: { error?: string; trackingNumber?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string; trackingNumber?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertFeature(tenantId, "courier_integrations");
+  await assertCan(userId, PERMISSIONS.SHIPMENT_MANAGE);
+
+  const parsed = bookDhlShipmentFormInput.safeParse({
+    customerId: formData.get("customerId"),
+    invoiceId: formData.get("invoiceId") || undefined,
+    receiverName: formData.get("receiverName"),
+    receiverPhone: formData.get("receiverPhone"),
+    receiverEmail: formData.get("receiverEmail") || undefined,
+    receiverAddressLine: formData.get("receiverAddressLine"),
+    receiverCity: formData.get("receiverCity"),
+    receiverPostalCode: formData.get("receiverPostalCode"),
+    receiverCountryCode: formData.get("receiverCountryCode"),
+    weightKg: formData.get("weightKg") || undefined,
+    description: formData.get("description") || undefined,
+    codAmount: formData.get("codAmount") || undefined,
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    const { trackingNumber } = await createDhlShipment(tenantId, parsed.data);
+
+    await createShipment(tenantId, {
+      customerId: parsed.data.customerId,
+      invoiceId: parsed.data.invoiceId,
+      courierName: "DHL Express",
+      provider: "dhl",
+      trackingNumber,
+      destinationAddress: `${parsed.data.receiverAddressLine}, ${parsed.data.receiverCity} ${parsed.data.receiverPostalCode}, ${parsed.data.receiverCountryCode}`,
+      customerMobile: parsed.data.receiverPhone,
+      codAmount: parsed.data.codAmount,
+    });
+
+    revalidatePath("/sales/shipments");
+    return { trackingNumber };
+  } catch (err) {
+    if (err instanceof DhlNotConfiguredError) return { error: err.message };
+    if (err instanceof DhlApiError) return { error: `DHL rejected the shipment: ${err.message}` };
+    return { error: err instanceof Error ? err.message : "Failed to book DHL shipment" };
+  }
 }
 
 export async function markShipmentCodCollectedAction(shipmentId: string): Promise<{ error?: string }> {

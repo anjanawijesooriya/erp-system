@@ -19,6 +19,16 @@ export const courierIntegrationInput = z.object({
   apiKey: z.string().max(200).optional(),
   defaultParcelWeightKg: z.coerce.number().positive().optional(),
   defaultParcelDescription: z.string().max(200).optional(),
+  // DHL only — see packages/core/src/sales/dhl.ts.
+  accountNumber: z.string().max(50).optional(),
+  sandboxMode: z.boolean().optional(),
+  shipperName: z.string().max(200).optional(),
+  shipperPhone: z.string().max(30).optional(),
+  shipperEmail: z.string().email().optional().or(z.literal("")),
+  shipperAddressLine: z.string().max(200).optional(),
+  shipperCity: z.string().max(100).optional(),
+  shipperPostalCode: z.string().max(20).optional(),
+  shipperCountryCode: z.string().length(2).optional(),
 });
 export type CourierIntegrationInput = z.infer<typeof courierIntegrationInput>;
 
@@ -43,6 +53,15 @@ export async function listCourierIntegrations(tenantId: string) {
         apiKey: null,
         defaultParcelWeightKg: null,
         defaultParcelDescription: null,
+        accountNumber: null,
+        sandboxMode: true,
+        shipperName: null,
+        shipperPhone: null,
+        shipperEmail: null,
+        shipperAddressLine: null,
+        shipperCity: null,
+        shipperPostalCode: null,
+        shipperCountryCode: null,
       }
     );
   });
@@ -59,6 +78,15 @@ export async function upsertCourierIntegration(tenantId: string, input: CourierI
     apiKey: input.apiKey || null,
     defaultParcelWeightKg: input.defaultParcelWeightKg?.toString() ?? null,
     defaultParcelDescription: input.defaultParcelDescription || null,
+    accountNumber: input.accountNumber || null,
+    sandboxMode: input.sandboxMode ?? true,
+    shipperName: input.shipperName || null,
+    shipperPhone: input.shipperPhone || null,
+    shipperEmail: input.shipperEmail || null,
+    shipperAddressLine: input.shipperAddressLine || null,
+    shipperCity: input.shipperCity || null,
+    shipperPostalCode: input.shipperPostalCode || null,
+    shipperCountryCode: input.shipperCountryCode || null,
     updatedAt: new Date(),
   };
 
