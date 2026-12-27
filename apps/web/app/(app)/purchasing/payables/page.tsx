@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { PayablesClient } from "./payables-client";
 
 const BUCKET_LABELS: Record<string, string> = {
@@ -35,7 +36,9 @@ export default async function PayablesAgingPage() {
 
   return (
     <ModuleGate tenantId={tenantId} moduleKey="purchasing">
-    <main className="mx-auto max-w-6xl p-8">
+    <main className="mx-auto max-w-6xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Payables Aging" />
+      <div className="print:hidden">
       <PageHeader
         title="Payables aging"
         description="What's owed to suppliers, grouped by how overdue it is."
@@ -52,6 +55,7 @@ export default async function PayablesAgingPage() {
           <StatTile key={bucket} label={label} value={(totalsByBucket[bucket] ?? 0).toFixed(2)} tone={BUCKET_TONE[bucket]} />
         ))}
       </div>
+      </div>
 
       {rows.length > 0 && (
         <ReportExportBar
@@ -61,6 +65,7 @@ export default async function PayablesAgingPage() {
         />
       )}
       <PayablesClient rows={rows} />
+      <ReportPrintFooter />
     </main>
     </ModuleGate>
   );

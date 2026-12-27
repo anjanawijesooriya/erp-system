@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 
 export default async function SupplierCashBookPage({
   searchParams,
@@ -22,7 +23,9 @@ export default async function SupplierCashBookPage({
 
   return (
     <ModuleGate tenantId={tenantId} moduleKey="accounting">
-    <main className="mx-auto max-w-5xl p-8">
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Supplier Cash Book" subtitle={suppliers.find((s) => s.id === supplier)?.name} />
+      <div className="print:hidden">
       <PageHeader
         title="Supplier cash book"
         description="Every payment made to suppliers, in order, with a running total — who got paid, how much, and when."
@@ -45,8 +48,9 @@ export default async function SupplierCashBookPage({
           View
         </button>
       </form>
+      </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3 print:hidden">
         <StatTile label="Total paid" value={total.toLocaleString(undefined, { maximumFractionDigits: 0 })} tone="rose" />
         <StatTile label="Payments" value={entries.length} />
       </div>
@@ -90,6 +94,7 @@ export default async function SupplierCashBookPage({
         </Card>
         </>
       )}
+      <ReportPrintFooter />
     </main>
     </ModuleGate>
   );

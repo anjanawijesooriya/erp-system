@@ -9,6 +9,7 @@ import { BalanceSheetSummaryChart, ExpenseBreakdownChart, ProfitLossSummaryChart
 import { PLCalendarChart } from "@/components/pl-calendar";
 import { ReceiptIcon, BuildingIcon, WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -56,7 +57,9 @@ export default async function ReportsPage({
 
   return (
     <ModuleGate tenantId={tenantId} moduleKey="accounting">
-    <main className="mx-auto max-w-5xl p-8">
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Financial Reports" subtitle={`${from} to ${to} · as of ${asOf}`} />
+      <div className="print:hidden">
       <PageHeader
         title="Financial reports"
         description="Revenue, costs and balances over any date range."
@@ -110,6 +113,7 @@ export default async function ReportsPage({
           Update
         </button>
       </form>
+      </div>
 
       <section id="trial-balance" className="mb-8">
         <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">Trial balance ({from} – {to})</h2>
@@ -138,7 +142,7 @@ export default async function ReportsPage({
           />
           <div className="mt-4 flex items-center justify-between">
             <div className="font-medium">Daily P&amp;L calendar</div>
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex items-center gap-2 text-xs print:hidden">
               <a
                 href={`?from=${from}&to=${to}&asOf=${asOf}&plMonth=${shiftMonth(plMonth, -1)}#profit-and-loss`}
                 className="rounded-md border border-slate-300 px-2 py-1 font-medium text-slate-600 hover:bg-slate-50"
@@ -241,6 +245,7 @@ export default async function ReportsPage({
           </div>
         </div>
       </section>
+      <ReportPrintFooter />
     </main>
     </ModuleGate>
   );

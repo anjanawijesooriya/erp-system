@@ -4,6 +4,7 @@ import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 
 export default async function PaymentReportsPage() {
   const { tenantId } = await requireSession();
@@ -13,7 +14,9 @@ export default async function PaymentReportsPage() {
   const totalPaid = rows.filter((r) => r.direction === "paid").reduce((sum, r) => sum + r.amount, 0);
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Payment Reports" />
+      <div className="print:hidden">
       <PageHeader
         title="Payment reports"
         description="A full audit trail of every payment, received from customers or made to suppliers."
@@ -24,6 +27,7 @@ export default async function PaymentReportsPage() {
         <StatTile label="Total received" value={totalReceived.toLocaleString(undefined, { maximumFractionDigits: 0 })} tone="accent" />
         <StatTile label="Total paid" value={totalPaid.toLocaleString(undefined, { maximumFractionDigits: 0 })} tone="rose" />
         <StatTile label="Net cash movement" value={(totalReceived - totalPaid).toLocaleString(undefined, { maximumFractionDigits: 0 })} />
+      </div>
       </div>
 
       {rows.length === 0 ? (
@@ -70,6 +74,7 @@ export default async function PaymentReportsPage() {
         </Card>
         </>
       )}
+      <ReportPrintFooter />
     </main>
   );
 }

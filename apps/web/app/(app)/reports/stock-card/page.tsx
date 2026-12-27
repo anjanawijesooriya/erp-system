@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/session";
 import { getVariantOptions } from "@/lib/product-options";
 import { ChartIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 
 export default async function StockCardPage({
   searchParams,
@@ -17,8 +18,12 @@ export default async function StockCardPage({
   const selected = variantId || variants[0]?.id;
   const entries = selected ? await getStockCard(tenantId, selected) : [];
 
+  const selectedLabel = variants.find((v) => v.id === selected)?.label;
+
   return (
-    <main className="mx-auto max-w-5xl p-8">
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Stock Card" subtitle={selectedLabel} />
+      <div className="print:hidden">
       <PageHeader
         title="Stock card"
         description="Every stock movement for one item, in order, with a running balance."
@@ -45,8 +50,9 @@ export default async function StockCardPage({
           View
         </button>
       </form>
+      </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3 print:hidden">
         <StatTile label="Movements" value={entries.length} />
         <StatTile label="Current balance" value={entries.length > 0 ? entries[entries.length - 1]!.balance.toLocaleString(undefined, { maximumFractionDigits: 2 }) : "0"} tone="accent" />
       </div>
@@ -93,6 +99,7 @@ export default async function StockCardPage({
         </Card>
         </>
       )}
+      <ReportPrintFooter />
     </main>
   );
 }

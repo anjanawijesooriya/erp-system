@@ -3,6 +3,7 @@ import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ChartIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -23,7 +24,9 @@ export default async function DailyItemSalesPage({
   const topProduct = rows[0]?.productName ?? "—";
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Daily Item-Wise Sales" subtitle={date} />
+      <div className="print:hidden">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <PageHeader
           title="Daily item-wise sales"
@@ -43,6 +46,7 @@ export default async function DailyItemSalesPage({
         <StatTile label="Total units sold" value={totalUnits.toLocaleString(undefined, { maximumFractionDigits: 2 })} />
         <StatTile label="Total revenue" value={totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })} tone="accent" />
         <StatTile label="Top product" value={topProduct} />
+      </div>
       </div>
 
       {rows.length === 0 ? (
@@ -84,6 +88,7 @@ export default async function DailyItemSalesPage({
         </Card>
         </>
       )}
+      <ReportPrintFooter />
     </main>
   );
 }

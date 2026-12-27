@@ -2,6 +2,7 @@ import { PageHeader, Card, EmptyState } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ChartIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { REPORT_SOURCES, filterByDateRange, type ReportSourceKey } from "@/lib/report-builder";
 
 function defaultFromTo() {
@@ -35,7 +36,9 @@ export default async function ReportBuilderPage({
   const activeColumns = def.columns.filter((c) => selectedColumnKeys.includes(c.key));
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title={def.label} subtitle={`${from} to ${to}`} />
+      <div className="print:hidden">
       <PageHeader
         title="Advance report generation"
         description="Pick a data source, a date range and the columns you need, then generate."
@@ -89,6 +92,7 @@ export default async function ReportBuilderPage({
           </div>
         </form>
       </Card>
+      </div>
 
       {!generated ? (
         <Card>
@@ -134,6 +138,7 @@ export default async function ReportBuilderPage({
           </Card>
         </>
       )}
+      <ReportPrintFooter />
     </main>
   );
 }

@@ -12,6 +12,7 @@ import { requireSession } from "@/lib/session";
 import { ChartIcon, AlertTriangleIcon } from "@/components/icons";
 import { SalesTrendChart } from "@/components/charts";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -47,7 +48,9 @@ export default async function ReportsPage({
   const maxCustomerRevenue = Math.max(1, ...topCustomers.map((c) => Number(c.totalRevenue)));
 
   return (
-    <main className="mx-auto max-w-6xl p-8">
+    <main className="mx-auto max-w-6xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Business Reports" subtitle={`${from} to ${to}`} />
+      <div className="print:hidden">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <PageHeader
           title="Business reports"
@@ -70,6 +73,7 @@ export default async function ReportsPage({
             Apply
           </button>
         </form>
+      </div>
       </div>
 
       <section className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
@@ -216,6 +220,7 @@ export default async function ReportsPage({
           </table>
         )}
       </Card>
+      <ReportPrintFooter />
     </main>
   );
 }

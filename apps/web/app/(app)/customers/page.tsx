@@ -6,6 +6,7 @@ import { ImportForm } from "@/components/import-form";
 import { PartyForm } from "@/components/party-form";
 import { PartyStatsList } from "@/components/party-stats-list";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { UsersIcon } from "@/components/icons";
 import { createCustomerAction, importCustomersAction, deleteCustomerAction } from "./actions";
 
@@ -17,7 +18,9 @@ export default async function CustomersPage() {
   ]);
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Customer Report" />
+      <div className="print:hidden">
       <PageHeader title="Customers" description="People and businesses you sell to." icon={<UsersIcon className="h-5 w-5" />} />
 
       {canManage && (
@@ -35,6 +38,7 @@ export default async function CustomersPage() {
           />
         </div>
       )}
+      </div>
 
       <ReportExportBar
         filename="customer-report"
@@ -51,6 +55,7 @@ export default async function CustomersPage() {
         canManage={canManage}
         onDelete={deleteCustomerAction}
       />
+      <ReportPrintFooter />
     </main>
   );
 }

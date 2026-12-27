@@ -3,6 +3,7 @@ import { PageHeader, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { ReceivablesClient } from "./receivables-client";
 
 const BUCKET_LABELS: Record<string, string> = {
@@ -33,7 +34,9 @@ export default async function ReceivablesAgingPage() {
   );
 
   return (
-    <main className="mx-auto max-w-6xl p-8">
+    <main className="mx-auto max-w-6xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Receivables Aging" />
+      <div className="print:hidden">
       <PageHeader
         title="Receivables aging"
         description="What's owed by customers, grouped by how overdue it is."
@@ -50,6 +53,7 @@ export default async function ReceivablesAgingPage() {
           <StatTile key={bucket} label={label} value={(totalsByBucket[bucket] ?? 0).toFixed(2)} tone={BUCKET_TONE[bucket]} />
         ))}
       </div>
+      </div>
 
       {rows.length > 0 && (
         <ReportExportBar
@@ -59,6 +63,7 @@ export default async function ReceivablesAgingPage() {
         />
       )}
       <ReceivablesClient rows={rows} />
+      <ReportPrintFooter />
     </main>
   );
 }

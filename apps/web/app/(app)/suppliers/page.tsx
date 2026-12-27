@@ -6,6 +6,7 @@ import { ImportForm } from "@/components/import-form";
 import { PartyForm } from "@/components/party-form";
 import { PartyStatsList } from "@/components/party-stats-list";
 import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { TruckIcon } from "@/components/icons";
 import { createSupplierAction, importSuppliersAction, deleteSupplierAction } from "./actions";
 
@@ -17,7 +18,9 @@ export default async function SuppliersPage() {
   ]);
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Supplier Report" />
+      <div className="print:hidden">
       <PageHeader
         title="Suppliers"
         description="Vendors you purchase stock and services from."
@@ -38,6 +41,7 @@ export default async function SuppliersPage() {
           />
         </div>
       )}
+      </div>
 
       <ReportExportBar
         filename="supplier-report"
@@ -54,6 +58,7 @@ export default async function SuppliersPage() {
         canManage={canManage}
         onDelete={deleteSupplierAction}
       />
+      <ReportPrintFooter />
     </main>
   );
 }
