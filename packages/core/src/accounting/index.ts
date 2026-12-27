@@ -1,6 +1,7 @@
 export * from "./chart-of-accounts-templates";
 export * from "./seed-chart-of-accounts";
 export * from "./accounts";
+export * from "./bank-accounts";
 export * from "./journal";
 export * from "./auto-posting";
 export * from "./manual-journal";

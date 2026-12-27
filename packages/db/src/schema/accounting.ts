@@ -119,6 +119,37 @@ export const cheques = pgTable("cheques", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// --- Bank accounts -------------------------------------------------------
+
+export const bankAccountTypeEnum = pgEnum("bank_account_type", ["bank", "cash"]);
+
+/**
+ * Friendly metadata (bank name, branch, account number) on top of a
+ * ledger account, so reconciliation and cheque/payment forms can offer a
+ * named picker ("Commercial Bank — Current A/C ****1234") instead of
+ * asking the user to remember a chart-of-accounts code. The GL code
+ * remains the source of truth for balances; this table is 1:1 with the
+ * `ledgerAccounts` row it describes.
+ */
+export const bankAccounts = pgTable("bank_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  ledgerAccountId: uuid("ledger_account_id")
+    .notNull()
+    .references(() => ledgerAccounts.id, { onDelete: "restrict" }),
+  accountType: bankAccountTypeEnum("account_type").notNull().default("bank"),
+  name: text("name").notNull(),
+  bankName: text("bank_name"),
+  branchName: text("branch_name"),
+  accountNumber: text("account_number"),
+  openingBalance: numeric("opening_balance", { precision: 14, scale: 4 }).notNull().default("0"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // --- Bank reconciliation -------------------------------------------------------
 
 export const bankReconciliations = pgTable("bank_reconciliations", {
@@ -167,6 +198,13 @@ export const journalEntryLinesRelations = relations(journalEntryLines, ({ one })
 export const chequesRelations = relations(cheques, ({ one }) => ({
   customer: one(customers, { fields: [cheques.customerId], references: [customers.id] }),
   supplier: one(suppliers, { fields: [cheques.supplierId], references: [suppliers.id] }),
+}));
+
+export const bankAccountsRelations = relations(bankAccounts, ({ one }) => ({
+  ledgerAccount: one(ledgerAccounts, {
+    fields: [bankAccounts.ledgerAccountId],
+    references: [ledgerAccounts.id],
+  }),
 }));
 
 export const bankReconciliationsRelations = relations(bankReconciliations, ({ many, one }) => ({

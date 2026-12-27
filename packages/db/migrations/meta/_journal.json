@@ -400,6 +400,20 @@
       "when": 1798344600000,
       "tag": "0056_enable_rls_material_spare",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798351262873,
+      "tag": "0057_freezing_slipstream",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798351300000,
+      "tag": "0058_enable_rls_bank_accounts",
+      "breakpoints": true
     }
   ]
 }

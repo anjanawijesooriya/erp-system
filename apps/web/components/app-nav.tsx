@@ -84,6 +84,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/accounting/reports", label: "Reports" },
       { href: "/accounting/periods", label: "Periods" },
       { href: "/accounting/cheques", label: "Cheques" },
+      { href: "/accounting/bank-accounts", label: "Bank Accounts" },
       { href: "/accounting/bank-reconciliation", label: "Bank Reconciliation" },
     ],
   },

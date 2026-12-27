@@ -20,7 +20,7 @@ interface Transaction {
   isReconciled: boolean;
 }
 
-export function ReconciliationForm({ transactions }: { transactions: Transaction[] }) {
+export function ReconciliationForm({ transactions, bankAccountCode }: { transactions: Transaction[]; bankAccountCode: string }) {
   const [state, formAction, pending] = useActionState(completeReconciliationAction, undefined);
   const unreconciled = transactions.filter((t) => !t.isReconciled);
   const [checked, setChecked] = useState<Set<string>>(new Set(unreconciled.map((t) => t.lineId)));
@@ -46,11 +46,8 @@ export function ReconciliationForm({ transactions }: { transactions: Transaction
 
   return (
     <form action={formAction} className="rounded-xl border border-slate-200 bg-white shadow-sm p-5">
-      <div className="mb-4 grid grid-cols-3 gap-3">
-        <div>
-          <Label>Bank account code</Label>
-          <input name="bankAccountCode" defaultValue="1010" className={inputClass} />
-        </div>
+      <input type="hidden" name="bankAccountCode" value={bankAccountCode} />
+      <div className="mb-4 grid grid-cols-2 gap-3">
         <div>
           <Label>Statement date</Label>
           <input name="statementDate" type="date" required className={inputClass} />

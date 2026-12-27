@@ -94,9 +94,20 @@ export async function completeReconciliation(
   });
 }
 
-export async function listReconciliations(tenantId: string) {
+export async function listReconciliations(tenantId: string, bankAccountCode?: string) {
+  let bankAccountId: string | undefined;
+  if (bankAccountCode) {
+    const account = await db.query.ledgerAccounts.findFirst({
+      where: and(eq(ledgerAccounts.tenantId, tenantId), eq(ledgerAccounts.code, bankAccountCode)),
+    });
+    bankAccountId = account?.id;
+  }
+
   return db.query.bankReconciliations.findMany({
-    where: eq(bankReconciliations.tenantId, tenantId),
+    where:
+      bankAccountCode && bankAccountId
+        ? and(eq(bankReconciliations.tenantId, tenantId), eq(bankReconciliations.bankAccountId, bankAccountId))
+        : eq(bankReconciliations.tenantId, tenantId),
     orderBy: [desc(bankReconciliations.statementDate)],
     with: { bankAccount: true, items: true },
   });

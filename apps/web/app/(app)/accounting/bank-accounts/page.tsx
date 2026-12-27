@@ -1,0 +1,44 @@
+import { listBankAccounts } from "@erp/core/accounting";
+import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PageHeader } from "@erp/ui/card";
+import { requireSession } from "@/lib/session";
+import { AccessRestricted } from "@/components/access-restricted";
+import { ModuleGate } from "@/components/module-gate";
+import { BuildingIcon } from "@/components/icons";
+import { BankAccountsClient } from "./bank-accounts-client";
+
+export default async function BankAccountsPage() {
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.ACCOUNT_MANAGE))) return <AccessRestricted />;
+
+  const [accounts, canManage] = await Promise.all([
+    listBankAccounts(tenantId),
+    can(userId, PERMISSIONS.ACCOUNT_MANAGE),
+  ]);
+
+  const rows = accounts.map((a) => ({
+    id: a.id,
+    accountType: a.accountType,
+    name: a.name,
+    bankName: a.bankName,
+    branchName: a.branchName,
+    accountNumber: a.accountNumber,
+    openingBalance: a.openingBalance,
+    isActive: a.isActive,
+    ledgerAccountCode: a.ledgerAccount.code,
+  }));
+
+  return (
+    <ModuleGate tenantId={tenantId} moduleKey="accounting">
+      <main className="mx-auto max-w-4xl p-8">
+        <PageHeader
+          title="Bank accounts"
+          description="Name your bank and cash accounts so reconciliation, cheques and payments can pick them instead of a chart-of-accounts code."
+          icon={<BuildingIcon className="h-5 w-5" />}
+        />
+
+        <BankAccountsClient accounts={rows} canManage={canManage} />
+      </main>
+    </ModuleGate>
+  );
+}

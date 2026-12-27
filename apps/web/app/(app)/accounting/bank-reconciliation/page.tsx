@@ -1,4 +1,4 @@
-import { listBankAccountTransactions, listReconciliations } from "@erp/core/accounting";
+import { listBankAccountTransactions, listBankAccounts, listReconciliations } from "@erp/core/accounting";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -7,14 +7,34 @@ import { AccessRestricted } from "@/components/access-restricted";
 import { BuildingIcon } from "@/components/icons";
 import { ReconciliationForm } from "./reconciliation-form";
 
-export default async function BankReconciliationPage() {
+export default async function BankReconciliationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ account?: string }>;
+}) {
   const { tenantId, userId } = await requireSession();
   if (!(await can(userId, PERMISSIONS.BANK_RECONCILIATION_MANAGE))) return <AccessRestricted />;
 
-  const [transactions, reconciliations, canManage] = await Promise.all([
-    listBankAccountTransactions(tenantId),
-    listReconciliations(tenantId),
+  const { account } = await searchParams;
+  const [namedAccounts, canManage] = await Promise.all([
+    listBankAccounts(tenantId),
     can(userId, PERMISSIONS.BANK_RECONCILIATION_MANAGE),
+  ]);
+
+  // The two seeded system accounts (every tenant has them) always appear,
+  // plus any named bank/cash accounts added under Accounting > Bank Accounts.
+  const accountOptions = [
+    { code: "1010", label: "Bank (1010)" },
+    { code: "1000", label: "Cash in Hand (1000)" },
+    ...namedAccounts
+      .filter((a) => a.isActive)
+      .map((a) => ({ code: a.ledgerAccount.code, label: `${a.name} (${a.ledgerAccount.code})` })),
+  ];
+  const selectedCode = account && accountOptions.some((o) => o.code === account) ? account : "1010";
+
+  const [transactions, reconciliations] = await Promise.all([
+    listBankAccountTransactions(tenantId, selectedCode),
+    listReconciliations(tenantId, selectedCode),
   ]);
 
   const ledgerBalance = transactions.reduce((sum, t) => sum + (Number(t.debit) - Number(t.credit)), 0);
@@ -29,15 +49,39 @@ export default async function BankReconciliationPage() {
         icon={<BuildingIcon className="h-5 w-5" />}
       />
 
+      <form method="get" className="mb-4 flex items-center gap-2">
+        <label className="text-sm font-medium text-slate-600" htmlFor="account">
+          Account
+        </label>
+        <select
+          id="account"
+          name="account"
+          defaultValue={selectedCode}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+        >
+          {accountOptions.map((o) => (
+            <option key={o.code} value={o.code}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+        >
+          View
+        </button>
+      </form>
+
       <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
-        <StatTile label="Ledger balance (1010)" value={ledgerBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })} />
+        <StatTile label={`Ledger balance (${selectedCode})`} value={ledgerBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })} />
         <StatTile label="Unmatched items" value={unmatched} tone="amber" />
         <StatTile label="Completed reconciliations" value={reconciliations.length} />
       </div>
 
       {canManage && (
         <div className="mb-6">
-          <ReconciliationForm transactions={transactions} />
+          <ReconciliationForm transactions={transactions} bankAccountCode={selectedCode} />
         </div>
       )}
 
