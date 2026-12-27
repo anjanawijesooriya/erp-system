@@ -56,9 +56,5 @@ export async function ReportPrintHeader({ title, subtitle }: { title: string; su
 
 /** A closing line for the printed page — pair with ReportPrintHeader. */
 export function ReportPrintFooter() {
-  return (
-    <p className="mt-6 hidden border-t border-slate-200 pt-3 text-center text-xs text-slate-400 print:block">
-      Nexora ERP — for your browser's own date/URL footer, turn off "Headers and footers" in the print dialog's More settings.
-    </p>
-  );
+  return <p className="mt-6 hidden border-t border-slate-200 pt-3 text-center text-xs text-slate-400 print:block">Nexora ERP</p>;
 }
