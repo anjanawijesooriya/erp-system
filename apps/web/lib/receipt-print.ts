@@ -20,6 +20,7 @@ export interface ReceiptPrintItem {
 
 export interface ReceiptPrintData {
   shopName: string;
+  shopLogo?: string | null;
   shopAddress?: string | null;
   shopPhone?: string | null;
   customerName?: string | null;
@@ -71,6 +72,7 @@ export function buildReceiptHtml(data: ReceiptPrintData): string {
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: Arial, sans-serif; background: #fff; color: #111; }
     .page { max-width: 360px; margin: 0 auto; padding: 24px 20px; }
+    .shop-logo { display: block; max-height: 48px; max-width: 160px; margin: 0 auto 6px; object-fit: contain; }
     .shop-name { font-size: 17px; font-weight: 700; text-align: center; }
     .shop-sub { font-size: 12px; color: #666; text-align: center; margin-top: 2px; }
     .meta { display: flex; justify-content: space-between; font-size: 11px; color: #888; margin: 12px 0 8px; }
@@ -98,6 +100,7 @@ export function buildReceiptHtml(data: ReceiptPrintData): string {
 </head>
 <body>
   <div class="page">
+    ${data.shopLogo ? `<img class="shop-logo" src="${escHtml(data.shopLogo)}" alt="" />` : ""}
     <p class="shop-name">${escHtml(data.shopName)}</p>
     ${data.shopAddress ? `<p class="shop-sub">${escHtml(data.shopAddress)}</p>` : ""}
     ${data.shopPhone ? `<p class="shop-sub">${escHtml(data.shopPhone)}</p>` : ""}

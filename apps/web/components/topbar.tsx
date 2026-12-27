@@ -11,11 +11,13 @@ import { NotificationBell } from "./notification-bell";
 export function Topbar({
   tenantName,
   email,
+  avatarUrl,
   branches,
   activeBranchId,
 }: {
   tenantName: string;
   email: string;
+  avatarUrl: string | null;
   branches: { id: string; name: string; address: string | null; isHeadOffice: boolean }[];
   activeBranchId: string | null;
 }) {
@@ -30,7 +32,7 @@ export function Topbar({
         <NotificationBell />
         <ThemeToggle />
         <span className="h-6 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true" />
-        <UserMenu tenantName={tenantName} email={email}>
+        <UserMenu tenantName={tenantName} email={email} avatarUrl={avatarUrl}>
           <Link
             href="/profile"
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"

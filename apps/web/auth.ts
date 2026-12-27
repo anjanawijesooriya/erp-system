@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { tenants, users } from "@erp/db/schema";
+import { recordLoginEvent } from "@erp/core/tenants";
 import { verifyImpersonationToken } from "@/lib/impersonation";
 import { authConfig } from "./auth.config";
 
@@ -47,6 +48,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           });
           if (!user || !user.isActive) return null;
 
+          await recordLoginEvent(payload.tenantId, user.id, "impersonation");
+
           return {
             id: user.id,
             name: user.name,
@@ -78,6 +81,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const valid = await bcrypt.compare(password, user.passwordHash);
         if (!valid) return null;
+
+        await recordLoginEvent(tenant.id, user.id, "credentials");
 
         return {
           id: user.id,

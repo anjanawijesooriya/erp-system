@@ -21,9 +21,26 @@ interface Branding {
 
 const SWATCHES = ["#4338CA", "#15803D", "#B45309", "#C0362C", "#1D6FD1", "#101323"];
 
+const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2MB — stored inline as a data URI
+
 export function BrandingForm({ branding, tenantName }: { branding: Branding; tenantName: string }) {
   const [state, formAction, pending] = useActionState(saveDocumentBrandingAction, undefined);
   const [logoUrl, setLogoUrl] = useState(branding.logoUrl ?? "");
+  const [logoError, setLogoError] = useState("");
+
+  function handleLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLogoError("");
+    if (file.size > MAX_LOGO_BYTES) {
+      setLogoError("Logo must be 2MB or smaller.");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setLogoUrl(String(reader.result));
+    reader.readAsDataURL(file);
+  }
   const [color, setColor] = useState(branding.primaryColor);
   const [address, setAddress] = useState(branding.companyAddress ?? "");
   const [phone, setPhone] = useState(branding.companyPhone ?? "");
@@ -38,11 +55,35 @@ export function BrandingForm({ branding, tenantName }: { branding: Branding; ten
       <form action={formAction} className="flex flex-col gap-5 lg:col-span-2">
         <Card className="flex flex-col gap-4 p-5">
           <h3 className="text-sm font-bold text-slate-900">Logo</h3>
-          <div>
-            <Label htmlFor="logoUrl">Logo URL</Label>
-            <Input id="logoUrl" name="logoUrl" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://..." />
-            <p className="mt-1 text-xs text-slate-400">A hosted image URL — there's no file upload yet, so host it somewhere first.</p>
+          <div className="flex items-center gap-3">
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logoUrl} alt="" className="h-12 w-12 rounded-lg border border-slate-200 object-contain" />
+            ) : (
+              <div
+                className="flex h-12 w-12 items-center justify-center rounded-lg text-sm font-bold text-white"
+                style={{ backgroundColor: color }}
+              >
+                {tenantName.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <label htmlFor="logoFile" className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                  Upload logo
+                </label>
+                {logoUrl && (
+                  <button type="button" onClick={() => setLogoUrl("")} className="text-xs font-medium text-slate-500 hover:text-danger-600">
+                    Remove
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-slate-400">JPG, PNG, WEBP or GIF, up to 2MB.</p>
+            </div>
+            <input id="logoFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleLogoFile} className="hidden" />
           </div>
+          {logoError && <p className="text-xs text-danger-600">{logoError}</p>}
+          <input type="hidden" name="logoUrl" value={logoUrl} />
         </Card>
 
         <Card className="flex flex-col gap-4 p-5">

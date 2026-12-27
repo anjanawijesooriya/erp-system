@@ -107,6 +107,7 @@ export function PosTerminal({
   variants,
   stock,
   shopName,
+  shopLogo,
   shopAddress,
   shopPhone,
   openSession,
@@ -121,6 +122,7 @@ export function PosTerminal({
   variants: PosVariantOption[];
   stock: StockRow[];
   shopName: string;
+  shopLogo?: string | null;
   shopAddress?: string | null;
   shopPhone?: string | null;
   openSession: { id: string; openingBalance: string; openedAt: string; openedByName: string } | null;
@@ -732,6 +734,7 @@ export function PosTerminal({
     if (!completedSale) return;
     const html = buildReceiptHtml({
       shopName,
+      shopLogo,
       shopAddress,
       shopPhone,
       customerName: completedSale.customerName,

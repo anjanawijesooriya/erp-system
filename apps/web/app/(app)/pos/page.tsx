@@ -64,6 +64,7 @@ export default async function PosPage() {
           categories={categories.map((c) => ({ id: c.id, name: c.name }))}
           stock={stock.map((s) => ({ warehouseId: s.warehouseId, productVariantId: s.productVariantId, quantity: s.quantity }))}
           shopName={tenant?.name ?? ""}
+          shopLogo={branding.logoUrl}
           shopAddress={branding.companyAddress}
           shopPhone={branding.companyPhone}
           openSession={

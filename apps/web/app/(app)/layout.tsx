@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
-import { tenants } from "@erp/db/schema";
+import { tenants, users } from "@erp/db/schema";
 import { getEnabledFeatures } from "@erp/core/plans";
 import { listBranches } from "@erp/core/tenants";
 import { requireSession } from "@/lib/session";
@@ -18,12 +18,13 @@ import { ImpersonationBanner } from "@/components/impersonation-banner";
  * the persistent nav and the scrollable content region around it.
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { tenantId, email } = await requireSession();
-  const [tenant, enabledFeatures, branches, activeBranch] = await Promise.all([
+  const { tenantId, userId, email } = await requireSession();
+  const [tenant, enabledFeatures, branches, activeBranch, user] = await Promise.all([
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
     getEnabledFeatures(tenantId),
     listBranches(tenantId),
     getActiveBranch(tenantId),
+    db.query.users.findFirst({ where: eq(users.id, userId), columns: { image: true } }),
   ]);
 
   return (
@@ -36,6 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Topbar
               tenantName={tenant?.name ?? "Unknown shop"}
               email={email}
+              avatarUrl={user?.image ?? null}
               branches={branches.map((b) => ({ id: b.id, name: b.name, address: b.address, isHeadOffice: b.isHeadOffice }))}
               activeBranchId={activeBranch?.id ?? null}
             />

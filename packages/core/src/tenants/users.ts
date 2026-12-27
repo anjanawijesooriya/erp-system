@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@erp/db";
-import { userRoles, users } from "@erp/db/schema";
+import { loginEvents, userRoles, users } from "@erp/db/schema";
 import { assertWithinLimit } from "../plans/feature-gate";
 
 export const inviteUserInput = z.object({
@@ -108,14 +108,80 @@ export async function reactivateUser(tenantId: string, userId: string) {
   return row;
 }
 
-export async function updateOwnProfile(tenantId: string, userId: string, input: { name: string }) {
+export const updateOwnProfileInput = z.object({
+  name: z.string().min(1).max(200),
+  phone: z.string().max(32).optional(),
+  addressStreet: z.string().max(200).optional(),
+  addressCity: z.string().max(100).optional(),
+  addressDistrict: z.string().max(100).optional(),
+  addressProvince: z.string().max(100).optional(),
+  addressCountry: z.string().max(100).optional(),
+});
+export type UpdateOwnProfileInput = z.infer<typeof updateOwnProfileInput>;
+
+export async function updateOwnProfile(tenantId: string, userId: string, input: UpdateOwnProfileInput) {
   const [row] = await db
     .update(users)
-    .set({ name: input.name, updatedAt: new Date() })
+    .set({
+      name: input.name,
+      phone: input.phone ?? null,
+      addressStreet: input.addressStreet ?? null,
+      addressCity: input.addressCity ?? null,
+      addressDistrict: input.addressDistrict ?? null,
+      addressProvince: input.addressProvince ?? null,
+      addressCountry: input.addressCountry ?? null,
+      updatedAt: new Date(),
+    })
     .where(and(eq(users.id, userId), eq(users.tenantId, tenantId)))
     .returning();
   if (!row) throw new Error("User not found");
   return row;
+}
+
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2MB — stored inline as a data URI, so kept small
+const AVATAR_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+export class InvalidAvatarError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidAvatarError";
+  }
+}
+
+/** Replaces the user's avatar with the given image bytes, stored inline as a data URI (no external image host configured). Pass null to remove it. */
+export async function updateUserAvatar(
+  tenantId: string,
+  userId: string,
+  file: { mimeType: string; buffer: Buffer } | null,
+) {
+  let image: string | null = null;
+  if (file) {
+    if (!AVATAR_MIME_TYPES.has(file.mimeType)) throw new InvalidAvatarError("Avatar must be a JPG, PNG, WEBP or GIF image.");
+    if (file.buffer.byteLength > MAX_AVATAR_BYTES) throw new InvalidAvatarError("Avatar must be 2MB or smaller.");
+    image = `data:${file.mimeType};base64,${file.buffer.toString("base64")}`;
+  }
+
+  const [row] = await db
+    .update(users)
+    .set({ image, updatedAt: new Date() })
+    .where(and(eq(users.id, userId), eq(users.tenantId, tenantId)))
+    .returning();
+  if (!row) throw new Error("User not found");
+  return row;
+}
+
+/** Records a successful sign-in — called from the NextAuth credentials/impersonation authorize paths. */
+export async function recordLoginEvent(tenantId: string, userId: string, method: "credentials" | "impersonation") {
+  await db.insert(loginEvents).values({ tenantId, userId, method });
+}
+
+/** Most recent sign-ins for a user's own "Recent sign-in activity" view — newest first. */
+export async function listRecentLoginEvents(tenantId: string, userId: string, limit = 10) {
+  return db.query.loginEvents.findMany({
+    where: and(eq(loginEvents.tenantId, tenantId), eq(loginEvents.userId, userId)),
+    orderBy: (le, { desc }) => [desc(le.createdAt)],
+    limit,
+  });
 }
 
 export class IncorrectPasswordError extends Error {

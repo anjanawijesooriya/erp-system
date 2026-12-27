@@ -11,7 +11,17 @@ function initialsFor(email: string) {
 }
 
 /** Avatar + dropdown holding shop/user identity and the sign-out form (passed in as children, since it wraps a server action). */
-export function UserMenu({ tenantName, email, children }: { tenantName: string; email: string; children: React.ReactNode }) {
+export function UserMenu({
+  tenantName,
+  email,
+  avatarUrl,
+  children,
+}: {
+  tenantName: string;
+  email: string;
+  avatarUrl: string | null;
+  children: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -30,9 +40,14 @@ export function UserMenu({ tenantName, email, children }: { tenantName: string; 
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-50"
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
-          {initialsFor(email)}
-        </span>
+        {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+        ) : (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
+            {initialsFor(email)}
+          </span>
+        )}
         <span className="hidden text-left sm:block">
           <span className="block text-sm font-medium leading-tight text-slate-900">{tenantName}</span>
           <span className="block text-xs leading-tight text-slate-500">{email}</span>

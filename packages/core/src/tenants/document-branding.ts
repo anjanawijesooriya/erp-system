@@ -3,8 +3,17 @@ import { z } from "zod";
 import { db } from "@erp/db";
 import { documentBranding } from "@erp/db/schema";
 
+// An uploaded logo is stored inline as a data: URI (no external image host configured) —
+// a plain http(s) URL is also accepted for anyone who prefers hosting it themselves.
+const logoUrlSchema = z
+  .string()
+  .max(4_000_000, "Logo image is too large.")
+  .refine((v) => /^https?:\/\//.test(v) || /^data:image\/(jpeg|png|webp|gif);base64,/.test(v), {
+    message: "Logo must be an uploaded image or a hosted image URL.",
+  });
+
 export const documentBrandingInput = z.object({
-  logoUrl: z.string().url().optional().or(z.literal("")),
+  logoUrl: logoUrlSchema.optional().or(z.literal("")),
   primaryColor: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, "Must be a hex color like #4f46e5"),
