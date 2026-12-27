@@ -59,15 +59,21 @@ export function ProductForm({
   const [unitChoice, setUnitChoice] = useState(unitCodes[0] ?? "PCS");
   const isCustomUnit = unitChoice === "__custom__";
 
-  // SKU and barcode auto-generate from the product name (like AsipBook's
-  // "Product Code" / "From Product Code" barcode) until the tenant edits
-  // either field by hand, at which point that field stops following the name.
+  // SKU auto-generates from the product name (letters + numbers, like
+  // AsipBook's "Product Code"); barcode auto-generates as a numeric code
+  // (most barcode symbologies — EAN/UPC — are digits-only, unlike a SKU).
+  // Either stops following its source once the tenant edits it by hand.
   function slugify(value: string) {
     return value
       .trim()
       .toUpperCase()
       .replace(/[^A-Z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
+  }
+  function generateNumericBarcode() {
+    let code = "";
+    for (let i = 0; i < 12; i++) code += Math.floor(Math.random() * 10);
+    return code;
   }
   const [name, setName] = useState(product?.name ?? "");
   const [sku, setSku] = useState(product?.sku ?? "");
@@ -78,16 +84,12 @@ export function ProductForm({
   function handleNameChange(value: string) {
     setName(value);
     if (mode === "edit") return;
-    const generated = slugify(value);
-    if (!skuTouched) {
-      setSku(generated);
-      if (!barcodeTouched) setBarcode(generated);
-    }
+    if (!skuTouched) setSku(slugify(value));
+    if (!barcodeTouched && !barcode && value.trim()) setBarcode(generateNumericBarcode());
   }
   function handleSkuChange(value: string) {
     setSku(value);
     setSkuTouched(true);
-    if (!barcodeTouched) setBarcode(value);
   }
   function handleBarcodeChange(value: string) {
     setBarcode(value);
@@ -271,7 +273,7 @@ export function ProductForm({
             name="barcode"
             value={barcode}
             onChange={(e) => handleBarcodeChange(e.target.value)}
-            placeholder="Defaults to the SKU"
+            placeholder="Auto-generated"
             className={inputClass}
           />
         )}
