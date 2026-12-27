@@ -40,3 +40,13 @@ export const updateProductInput = z.object({
   barcode: z.string().max(64).optional(),
 });
 export type UpdateProductInput = z.infer<typeof updateProductInput>;
+
+export const productVariantInput = z.object({
+  name: z.string().min(1).max(200),
+  sku: z.string().min(1).max(64),
+  attributes: z.record(z.string()).optional(),
+  barcode: z.string().max(64).optional(),
+  costPrice: z.coerce.number().nonnegative().optional().default(0),
+  sellingPrice: z.coerce.number().nonnegative().optional().default(0),
+});
+export type ProductVariantInput = z.infer<typeof productVariantInput>;

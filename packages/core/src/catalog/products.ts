@@ -3,7 +3,7 @@ import { db } from "@erp/db";
 import { productUomConversions, productVariants, products } from "@erp/db/schema";
 import { getOrCreateUomByCode } from "./uom";
 import { assertWithinLimit } from "../plans/feature-gate";
-import type { ProductInput, UpdateProductInput } from "./schemas";
+import type { ProductInput, ProductVariantInput, UpdateProductInput } from "./schemas";
 
 /**
  * Creates a product with its base UoM, any extra UoM conversions, and a
@@ -114,6 +114,47 @@ export async function setProductActive(tenantId: string, productId: string, isAc
 
     return product;
   });
+}
+
+/**
+ * Adds an additional SKU to an existing product — e.g. "Red / Large" beside
+ * its "Default" variant — matching AsipBook's attribute-based variant
+ * generator, minus the bulk combination generator: a tenant adds variants
+ * one at a time here rather than defining attributes and generating a
+ * combination matrix, which is a UX accelerator rather than a functional
+ * gap (the data model already supports any number of variants per product).
+ */
+export async function addProductVariant(tenantId: string, productId: string, input: ProductVariantInput) {
+  const product = await db.query.products.findFirst({
+    where: and(eq(products.id, productId), eq(products.tenantId, tenantId)),
+  });
+  if (!product) throw new Error("Product not found");
+
+  const [variant] = await db
+    .insert(productVariants)
+    .values({
+      tenantId,
+      productId,
+      sku: input.sku,
+      name: input.name,
+      attributes: input.attributes ?? null,
+      barcode: input.barcode,
+      costPrice: input.costPrice.toString(),
+      sellingPrice: input.sellingPrice.toString(),
+    })
+    .returning();
+  if (!variant) throw new Error("Failed to add variant");
+  return variant;
+}
+
+export async function setProductVariantActive(tenantId: string, variantId: string, isActive: boolean) {
+  const [variant] = await db
+    .update(productVariants)
+    .set({ isActive, updatedAt: new Date() })
+    .where(and(eq(productVariants.id, variantId), eq(productVariants.tenantId, tenantId)))
+    .returning();
+  if (!variant) throw new Error("Variant not found");
+  return variant;
 }
 
 export async function listProducts(tenantId: string) {

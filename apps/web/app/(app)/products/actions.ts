@@ -1,7 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createCategory, createProduct, getProductVariantBySkuOrBarcode, productInput, updateProduct, updateProductInput } from "@erp/core/catalog";
+import {
+  addProductVariant,
+  createCategory,
+  createProduct,
+  getProductVariantBySkuOrBarcode,
+  productInput,
+  productVariantInput,
+  setProductVariantActive,
+  updateProduct,
+  updateProductInput,
+} from "@erp/core/catalog";
 import { createAdjustment } from "@erp/core/inventory";
 import { importProductsFromExcel } from "@erp/core/import";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
@@ -99,6 +109,57 @@ export async function updateProductAction(
     await updateProduct(tenantId, productId, parsed.data);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to update product" };
+  }
+
+  revalidatePath("/products");
+  return {};
+}
+
+export async function addProductVariantAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+
+  const productId = formData.get("productId");
+  if (typeof productId !== "string" || !productId) return { error: "Missing product." };
+
+  const attrName = (formData.get("attributeName") as string | null)?.trim();
+  const attrValue = (formData.get("attributeValue") as string | null)?.trim();
+  const attributes = attrName && attrValue ? { [attrName]: attrValue } : undefined;
+
+  const parsed = productVariantInput.safeParse({
+    name: formData.get("name"),
+    sku: formData.get("sku"),
+    attributes,
+    barcode: formData.get("barcode") || undefined,
+    costPrice: formData.get("costPrice") || undefined,
+    sellingPrice: formData.get("sellingPrice") || undefined,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await addProductVariant(tenantId, productId, parsed.data);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to add variant" };
+  }
+
+  revalidatePath("/products");
+  return {};
+}
+
+export async function setProductVariantActiveAction(variantId: string, isActive: boolean): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+
+  try {
+    await setProductVariantActive(tenantId, variantId, isActive);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update variant" };
   }
 
   revalidatePath("/products");

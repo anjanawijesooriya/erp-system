@@ -9,8 +9,20 @@ import { Sheet } from "@erp/ui/sheet";
 import { PlusIcon, PackageIcon, SearchIcon } from "@/components/icons";
 import { ImportForm } from "@/components/import-form";
 import { ProductForm } from "./product-form";
+import { ProductVariantsSection } from "./product-variants-section";
 import { importProductsAction } from "./actions";
 import { LabelPrintSheet } from "./label-print-sheet";
+
+export interface ProductVariantRow {
+  id: string;
+  sku: string;
+  name: string;
+  attributes: Record<string, string> | null;
+  barcode: string | null;
+  costPrice: string | null;
+  sellingPrice: string;
+  isActive: boolean;
+}
 
 export interface ProductRow {
   id: string;
@@ -25,9 +37,36 @@ export interface ProductRow {
   categoryId: string | null;
   categoryName: string | null;
   itemType: "stock" | "service";
+  variants: ProductVariantRow[];
 }
 
 const PAGE_SIZE = 8;
+
+function downloadProductsCsv(rows: ProductRow[]) {
+  const header = ["SKU", "Name", "Category", "Item type", "Cost price", "Selling price", "Barcode", "Status"];
+  const lines = rows.map((p) =>
+    [
+      p.sku,
+      p.name,
+      p.categoryName ?? "",
+      p.itemType,
+      p.costPrice ?? "",
+      p.sellingPrice,
+      p.barcode ?? "",
+      p.isActive ? "Active" : "Inactive",
+    ]
+      .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+      .join(","),
+  );
+  const csv = [header.join(","), ...lines].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `products-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function ProductsClient({
   products,
@@ -98,7 +137,10 @@ export function ProductsClient({
     <>
       {canManage && (
         <div className="mb-6 flex flex-col gap-3">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => downloadProductsCsv(filtered)}>
+              Export CSV
+            </Button>
             <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
               <PlusIcon className="h-4 w-4" />
               Add product
@@ -246,7 +288,12 @@ export function ProductsClient({
         description="Edit product details and pricing."
         icon={<PackageIcon className="h-4 w-4" />}
       >
-        {editing && <ProductForm mode="edit" product={editing} categories={categories} onDone={() => setEditing(null)} />}
+        {editing && (
+          <div className="flex h-full flex-col overflow-y-auto">
+            <ProductForm mode="edit" product={editing} categories={categories} onDone={() => setEditing(null)} />
+            {editing.itemType === "stock" && <ProductVariantsSection product={editing} canManage={canManage} />}
+          </div>
+        )}
       </Sheet>
 
       <LabelPrintSheet

@@ -39,6 +39,16 @@ export default async function ProductsPage() {
       categoryId: p.categoryId,
       categoryName: p.category?.name ?? null,
       itemType: p.itemType,
+      variants: p.variants.map((v) => ({
+        id: v.id,
+        sku: v.sku,
+        name: v.name,
+        attributes: (v.attributes as Record<string, string> | null) ?? null,
+        barcode: v.barcode,
+        costPrice: canSeeCost ? v.costPrice : null,
+        sellingPrice: v.sellingPrice,
+        isActive: v.isActive,
+      })),
     };
   });
 
