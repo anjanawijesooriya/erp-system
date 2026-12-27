@@ -59,34 +59,109 @@ export function ProductForm({
   const [unitChoice, setUnitChoice] = useState(unitCodes[0] ?? "PCS");
   const isCustomUnit = unitChoice === "__custom__";
 
-  interface NewVariantRow {
+  // SKU and barcode auto-generate from the product name (like AsipBook's
+  // "Product Code" / "From Product Code" barcode) until the tenant edits
+  // either field by hand, at which point that field stops following the name.
+  function slugify(value: string) {
+    return value
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+  const [name, setName] = useState(product?.name ?? "");
+  const [sku, setSku] = useState(product?.sku ?? "");
+  const [skuTouched, setSkuTouched] = useState(mode === "edit");
+  const [barcode, setBarcode] = useState(product?.barcode ?? "");
+  const [barcodeTouched, setBarcodeTouched] = useState(mode === "edit");
+
+  function handleNameChange(value: string) {
+    setName(value);
+    if (mode === "edit") return;
+    const generated = slugify(value);
+    if (!skuTouched) {
+      setSku(generated);
+      if (!barcodeTouched) setBarcode(generated);
+    }
+  }
+  function handleSkuChange(value: string) {
+    setSku(value);
+    setSkuTouched(true);
+    if (!barcodeTouched) setBarcode(value);
+  }
+  function handleBarcodeChange(value: string) {
+    setBarcode(value);
+    setBarcodeTouched(true);
+  }
+
+  // Attribute-based variant generator, matching AsipBook: define one or more
+  // attributes (e.g. Color: Red, Blue) and generate every combination as a
+  // variant row, each with its own auto-built SKU/name — no manual SKU entry
+  // per variant. Generating again replaces the preview with a fresh set.
+  interface AttributeDef {
+    name: string;
+    values: string;
+  }
+  interface GeneratedVariant {
+    attributes: Record<string, string>;
     name: string;
     sku: string;
-    attributeName: string;
-    attributeValue: string;
     costPrice: string;
     sellingPrice: string;
   }
-  const [extraVariants, setExtraVariants] = useState<NewVariantRow[]>([]);
-  function addVariantRow() {
-    setExtraVariants((prev) => [...prev, { name: "", sku: "", attributeName: "", attributeValue: "", costPrice: "0", sellingPrice: "0" }]);
+  const [attributeDefs, setAttributeDefs] = useState<AttributeDef[]>([{ name: "", values: "" }]);
+  const [generatedVariants, setGeneratedVariants] = useState<GeneratedVariant[]>([]);
+
+  function updateAttributeDef(index: number, patch: Partial<AttributeDef>) {
+    setAttributeDefs((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
-  function updateVariantRow(index: number, patch: Partial<NewVariantRow>) {
-    setExtraVariants((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  function addAttributeDef() {
+    setAttributeDefs((prev) => [...prev, { name: "", values: "" }]);
   }
-  function removeVariantRow(index: number) {
-    setExtraVariants((prev) => prev.filter((_, i) => i !== index));
+  function removeAttributeDef(index: number) {
+    setAttributeDefs((prev) => prev.filter((_, i) => i !== index));
   }
+
+  function generateIterations() {
+    const defs = attributeDefs
+      .map((d) => ({ name: d.name.trim(), values: Array.from(new Set(d.values.split(",").map((v) => v.trim()).filter(Boolean))) }))
+      .filter((d) => d.name && d.values.length > 0);
+    if (defs.length === 0) return;
+
+    let combos: Record<string, string>[] = [{}];
+    for (const def of defs) {
+      combos = combos.flatMap((combo) => def.values.map((value) => ({ ...combo, [def.name]: value })));
+    }
+
+    const baseSku = sku.trim() || "SKU";
+    setGeneratedVariants(
+      combos.map((combo) => {
+        const values = Object.values(combo);
+        return {
+          attributes: combo,
+          name: values.join(" / "),
+          sku: `${baseSku}-${values.map((v) => slugify(v)).join("-")}`,
+          costPrice,
+          sellingPrice,
+        };
+      }),
+    );
+  }
+  function updateGeneratedVariant(index: number, patch: Partial<GeneratedVariant>) {
+    setGeneratedVariants((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+  function removeGeneratedVariant(index: number) {
+    setGeneratedVariants((prev) => prev.filter((_, i) => i !== index));
+  }
+
   const additionalVariantsPayload = JSON.stringify(
-    extraVariants
-      .filter((v) => v.name.trim() && v.sku.trim())
-      .map((v) => ({
-        name: v.name.trim(),
-        sku: v.sku.trim(),
-        attributes: v.attributeName.trim() && v.attributeValue.trim() ? { [v.attributeName.trim()]: v.attributeValue.trim() } : undefined,
-        costPrice: v.costPrice,
-        sellingPrice: v.sellingPrice,
-      })),
+    generatedVariants.map((v) => ({
+      name: v.name,
+      sku: v.sku,
+      attributes: v.attributes,
+      costPrice: v.costPrice,
+      sellingPrice: v.sellingPrice,
+    })),
   );
 
   const cost = Number(costPrice) || 0;
@@ -111,20 +186,27 @@ export function ProductForm({
   }, [pending]);
 
   return (
-    <form action={formAction} className="flex h-full flex-col">
+    <form action={formAction} className={`flex flex-col ${mode === "create" ? "h-full" : ""}`}>
       {mode === "edit" && product && <input type="hidden" name="productId" value={product.id} />}
       {mode === "create" && <input type="hidden" name="additionalVariants" value={additionalVariantsPayload} />}
       <FormBody>
       <div className="col-span-2">
         <Label>Product name</Label>
-        <input name="name" required defaultValue={product?.name} className={inputClass} />
+        <input name="name" required value={name} onChange={(e) => handleNameChange(e.target.value)} className={inputClass} />
       </div>
       <div>
         <Label>SKU / code</Label>
         {mode === "edit" ? (
           <input value={product?.sku} disabled className={`${inputClass} bg-slate-50 text-slate-500`} />
         ) : (
-          <input name="sku" required placeholder="PROD-0001" className={inputClass} />
+          <input
+            name="sku"
+            required
+            value={sku}
+            onChange={(e) => handleSkuChange(e.target.value)}
+            placeholder="Auto-filled from the name"
+            className={inputClass}
+          />
         )}
       </div>
 
@@ -182,7 +264,17 @@ export function ProductForm({
       </div>
       <div className="col-span-2">
         <Label>Barcode (optional)</Label>
-        <input name="barcode" defaultValue={product?.barcode ?? ""} className={inputClass} />
+        {mode === "edit" ? (
+          <input name="barcode" defaultValue={product?.barcode ?? ""} className={inputClass} />
+        ) : (
+          <input
+            name="barcode"
+            value={barcode}
+            onChange={(e) => handleBarcodeChange(e.target.value)}
+            placeholder="Defaults to the SKU"
+            className={inputClass}
+          />
+        )}
       </div>
       <div className="col-span-3">
         <Label>Category (optional)</Label>
@@ -252,54 +344,101 @@ export function ProductForm({
           <FormSectionLabel>Variants (optional)</FormSectionLabel>
           <div className="col-span-3 space-y-3">
             <p className="-mt-1 text-xs text-slate-400">
-              This product is created with a "Default" variant using the SKU and pricing above. Add more here for extra
-              sizes/colours — e.g. "Red / Large" — or add them later from the product's edit page.
+              This product is created with a "Default" variant using the SKU and pricing above. To add more, define
+              attributes like Size or Color, generate every combination, then fill in cost/price per row — SKUs are
+              built for you.
             </p>
-            {extraVariants.map((row, i) => (
-              <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-6">
-                <input
-                  value={row.name}
-                  onChange={(e) => updateVariantRow(i, { name: e.target.value })}
-                  placeholder="Variant name, e.g. Red / Large"
-                  className={`${inputClass} col-span-2`}
-                />
-                <input
-                  value={row.sku}
-                  onChange={(e) => updateVariantRow(i, { sku: e.target.value })}
-                  placeholder="SKU"
-                  className={inputClass}
-                />
-                <input
-                  value={row.attributeName}
-                  onChange={(e) => updateVariantRow(i, { attributeName: e.target.value })}
-                  placeholder="Attribute, e.g. Color"
-                  className={inputClass}
-                />
-                <input
-                  value={row.attributeValue}
-                  onChange={(e) => updateVariantRow(i, { attributeValue: e.target.value })}
-                  placeholder="Value, e.g. Red"
-                  className={inputClass}
-                />
-                <div className="flex gap-2">
+
+            <div className="space-y-2">
+              {attributeDefs.map((row, i) => (
+                <div key={i} className="flex gap-2">
                   <input
-                    value={row.sellingPrice}
-                    onChange={(e) => updateVariantRow(i, { sellingPrice: e.target.value })}
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    placeholder="Price"
+                    value={row.name}
+                    onChange={(e) => updateAttributeDef(i, { name: e.target.value })}
+                    placeholder="Attribute name, e.g. Color"
                     className={inputClass}
                   />
-                  <Button type="button" variant="outline" size="sm" onClick={() => removeVariantRow(i)}>
-                    ✕
-                  </Button>
+                  <input
+                    value={row.values}
+                    onChange={(e) => updateAttributeDef(i, { values: e.target.value })}
+                    placeholder="Values, comma-separated, e.g. Red, Blue, Green"
+                    className={inputClass}
+                  />
+                  {attributeDefs.length > 1 && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => removeAttributeDef(i)}>
+                      ✕
+                    </Button>
+                  )}
                 </div>
+              ))}
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={addAttributeDef}>
+                  + Add another attribute
+                </Button>
+                <Button type="button" size="sm" onClick={generateIterations}>
+                  Generate iterations
+                </Button>
               </div>
-            ))}
-            <Button type="button" variant="outline" size="sm" onClick={addVariantRow}>
-              + Add variant
-            </Button>
+            </div>
+
+            {generatedVariants.length > 0 && (
+              <div className="overflow-hidden rounded-lg border border-slate-200">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2">Variant</th>
+                      <th className="px-3 py-2">SKU</th>
+                      <th className="px-3 py-2 text-right">Cost</th>
+                      <th className="px-3 py-2 text-right">Price</th>
+                      <th className="px-3 py-2" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {generatedVariants.map((row, i) => (
+                      <tr key={i} className="border-t border-slate-100">
+                        <td className="px-3 py-1.5 font-medium text-slate-700">{row.name}</td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.sku}
+                            onChange={(e) => updateGeneratedVariant(i, { sku: e.target.value })}
+                            className={`${inputClass} py-1.5`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.costPrice}
+                            onChange={(e) => updateGeneratedVariant(i, { costPrice: e.target.value })}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className={`${inputClass} py-1.5 text-right`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.sellingPrice}
+                            onChange={(e) => updateGeneratedVariant(i, { sellingPrice: e.target.value })}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className={`${inputClass} py-1.5 text-right`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => removeGeneratedVariant(i)}
+                            className="text-xs font-medium text-danger-600 hover:underline"
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </>
       )}
