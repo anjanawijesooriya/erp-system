@@ -5,7 +5,6 @@ import {
   addProductVariant,
   createCategory,
   createProduct,
-  getProductVariantBySkuOrBarcode,
   productInput,
   productVariantInput,
   setProductVariantActive,
@@ -44,29 +43,36 @@ export async function createProductAction(
 
   const openingWarehouseId = formData.get("openingWarehouseId");
   const openingQuantity = Number(formData.get("openingQuantity") || 0);
-  const hasOpeningStock = typeof openingWarehouseId === "string" && openingWarehouseId && openingQuantity > 0;
+  const hasAnyOpeningStock =
+    typeof openingWarehouseId === "string" &&
+    openingWarehouseId &&
+    (openingQuantity > 0 || parsed.data.additionalVariants.some((v) => v.openingQuantity > 0));
 
-  if (hasOpeningStock) {
+  if (hasAnyOpeningStock) {
     await assertCan(userId, PERMISSIONS.STOCK_ADJUST);
   }
 
   try {
-    await createProduct(tenantId, parsed.data);
+    const { variants } = await createProduct(tenantId, parsed.data);
 
-    if (hasOpeningStock) {
-      const variant = await getProductVariantBySkuOrBarcode(tenantId, parsed.data.sku);
-      if (variant) {
+    if (hasAnyOpeningStock) {
+      const [defaultVariant, ...additionalVariants] = variants;
+      const lines = [
+        ...(defaultVariant && openingQuantity > 0
+          ? [{ productVariantId: defaultVariant.id, quantityDelta: openingQuantity, unitCost: Number(parsed.data.costPrice ?? 0) }]
+          : []),
+        ...additionalVariants.flatMap((variant, i) => {
+          const qty = parsed.data.additionalVariants[i]?.openingQuantity ?? 0;
+          if (qty <= 0) return [];
+          return [{ productVariantId: variant.id, quantityDelta: qty, unitCost: parsed.data.additionalVariants[i]!.costPrice }];
+        }),
+      ];
+      if (lines.length > 0) {
         await createAdjustment(tenantId, userId, {
           warehouseId: openingWarehouseId as string,
           reason: "correction",
           note: "Opening stock",
-          lines: [
-            {
-              productVariantId: variant.id,
-              quantityDelta: openingQuantity,
-              unitCost: Number(parsed.data.costPrice ?? 0),
-            },
-          ],
+          lines,
         });
       }
     }

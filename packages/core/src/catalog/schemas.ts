@@ -20,6 +20,7 @@ export const productVariantInput = z.object({
   barcode: z.string().max(64).optional(),
   costPrice: z.coerce.number().nonnegative().optional().default(0),
   sellingPrice: z.coerce.number().nonnegative().optional().default(0),
+  openingQuantity: z.coerce.number().nonnegative().optional().default(0),
 });
 export type ProductVariantInput = z.infer<typeof productVariantInput>;
 

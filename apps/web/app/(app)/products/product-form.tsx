@@ -110,6 +110,7 @@ export function ProductForm({
     sku: string;
     costPrice: string;
     sellingPrice: string;
+    openingQuantity: string;
   }
   const [attributeDefs, setAttributeDefs] = useState<AttributeDef[]>([{ name: "", values: "" }]);
   const [generatedVariants, setGeneratedVariants] = useState<GeneratedVariant[]>([]);
@@ -145,6 +146,7 @@ export function ProductForm({
           sku: `${baseSku}-${values.map((v) => slugify(v)).join("-")}`,
           costPrice,
           sellingPrice,
+          openingQuantity: "",
         };
       }),
     );
@@ -163,6 +165,7 @@ export function ProductForm({
       attributes: v.attributes,
       costPrice: v.costPrice,
       sellingPrice: v.sellingPrice,
+      openingQuantity: v.openingQuantity || 0,
     })),
   );
 
@@ -348,7 +351,8 @@ export function ProductForm({
             <p className="-mt-1 text-xs text-slate-400">
               This product is created with a "Default" variant using the SKU and pricing above. To add more, define
               attributes like Size or Color, generate every combination, then fill in cost/price per row — SKUs are
-              built for you.
+              built for you. Set an opening quantity per row to stock it immediately (uses the warehouse picked
+              below).
             </p>
 
             <div className="space-y-2">
@@ -392,6 +396,7 @@ export function ProductForm({
                       <th className="px-3 py-2">SKU</th>
                       <th className="px-3 py-2 text-right">Cost</th>
                       <th className="px-3 py-2 text-right">Price</th>
+                      <th className="px-3 py-2 text-right">Opening qty</th>
                       <th className="px-3 py-2" />
                     </tr>
                   </thead>
@@ -423,6 +428,17 @@ export function ProductForm({
                             type="number"
                             step="0.01"
                             min="0"
+                            className={`${inputClass} py-1.5 text-right`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.openingQuantity}
+                            onChange={(e) => updateGeneratedVariant(i, { openingQuantity: e.target.value })}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="0"
                             className={`${inputClass} py-1.5 text-right`}
                           />
                         </td>
@@ -478,7 +494,7 @@ export function ProductForm({
             </select>
           </div>
           <div>
-            <Label>Quantity</Label>
+            <Label>{generatedVariants.length > 0 ? "Default variant quantity" : "Quantity"}</Label>
             <input name="openingQuantity" type="number" step="0.01" min="0" placeholder="0" className={inputClass} />
           </div>
         </>

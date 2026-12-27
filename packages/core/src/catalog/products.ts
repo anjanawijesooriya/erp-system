@@ -33,27 +33,36 @@ export async function createProduct(tenantId: string, input: ProductInput) {
       .returning();
     if (!product) throw new Error("Failed to create product");
 
-    await tx.insert(productVariants).values({
-      tenantId,
-      productId: product.id,
-      sku: input.sku,
-      name: "Default",
-      barcode: input.barcode,
-      costPrice: input.costPrice.toString(),
-      sellingPrice: input.sellingPrice.toString(),
-    });
-
-    for (const variant of input.additionalVariants) {
-      await tx.insert(productVariants).values({
+    const [defaultVariant] = await tx
+      .insert(productVariants)
+      .values({
         tenantId,
         productId: product.id,
-        sku: variant.sku,
-        name: variant.name,
-        attributes: variant.attributes ?? null,
-        barcode: variant.barcode,
-        costPrice: variant.costPrice.toString(),
-        sellingPrice: variant.sellingPrice.toString(),
-      });
+        sku: input.sku,
+        name: "Default",
+        barcode: input.barcode,
+        costPrice: input.costPrice.toString(),
+        sellingPrice: input.sellingPrice.toString(),
+      })
+      .returning();
+    if (!defaultVariant) throw new Error("Failed to create default variant");
+
+    const createdVariants = [defaultVariant];
+    for (const variant of input.additionalVariants) {
+      const [created] = await tx
+        .insert(productVariants)
+        .values({
+          tenantId,
+          productId: product.id,
+          sku: variant.sku,
+          name: variant.name,
+          attributes: variant.attributes ?? null,
+          barcode: variant.barcode,
+          costPrice: variant.costPrice.toString(),
+          sellingPrice: variant.sellingPrice.toString(),
+        })
+        .returning();
+      if (created) createdVariants.push(created);
     }
 
     for (const conversion of input.conversions) {
@@ -68,7 +77,7 @@ export async function createProduct(tenantId: string, input: ProductInput) {
       });
     }
 
-    return product;
+    return { product, variants: createdVariants };
   });
 }
 
