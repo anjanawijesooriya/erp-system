@@ -5,7 +5,7 @@ import { DataTable, type DataTableColumn } from "@erp/ui/data-table";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { AccessRestricted } from "@/components/access-restricted";
-import { BalanceSheetSummaryChart, ProfitLossSummaryChart } from "@/components/charts";
+import { BalanceSheetSummaryChart, ExpenseBreakdownChart, ProfitLossSummaryChart } from "@/components/charts";
 import { ReceiptIcon, BuildingIcon, WalletIcon } from "@/components/icons";
 
 function today() {
@@ -114,6 +114,12 @@ export default async function ReportsPage({
             totalExpenses={Number(pl.totalExpenses)}
             netProfit={Number(pl.netProfit)}
           />
+          {pl.expenses.length > 0 && (
+            <div className="mt-4">
+              <div className="mb-2 font-medium">Where it went</div>
+              <ExpenseBreakdownChart data={pl.expenses.map((r) => ({ category: r.accountName, amount: Number(r.amount) }))} />
+            </div>
+          )}
           <div className="mb-2 mt-4 font-medium">Income</div>
           {pl.income.map((r) => (
             <div key={r.accountCode} className="flex justify-between py-0.5">

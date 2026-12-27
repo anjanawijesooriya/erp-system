@@ -5,13 +5,20 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Line,
   LineChart,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+
+// Fixed categorical order (never cycled/reassigned when the series count
+// changes) for expense-category breakdowns and similar identity charts.
+const CATEGORICAL_HUES = ["#4f46e5", "#0ea5e9", "#10b981", "#f59e0b", "#f43f5e", "#8b5cf6", "#0d9488", "#64748b"];
 
 const AXIS_STYLE = { fontSize: 12, fill: "#64748b" };
 const TOOLTIP_STYLE = {
@@ -152,6 +159,53 @@ export function MonthlySalesTrendChart({ data }: { data: { month: string; totalS
         <YAxis tick={AXIS_STYLE} axisLine={false} tickLine={false} width={48} tickFormatter={formatAxisTick} />
         <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatMoney(Number(v))} />
         <Bar dataKey="totalSales" name="Sales" fill="#0ea5e9" radius={[6, 6, 0, 0]} maxBarSize={28} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Where expense money went this period, biggest category first, folded to "Other" past 7 slices (fixed categorical order, never recolored by rank). */
+export function ExpenseBreakdownChart({ data }: { data: { category: string; amount: number }[] }) {
+  const sorted = [...data].filter((d) => d.amount > 0).sort((a, b) => b.amount - a.amount);
+  const top = sorted.slice(0, 7);
+  const rest = sorted.slice(7).reduce((sum, d) => sum + d.amount, 0);
+  const slices = rest > 0 ? [...top, { category: "Other", amount: rest }] : top;
+
+  if (slices.length === 0) {
+    return <div className="flex h-[220px] items-center justify-center text-sm text-slate-400">No expenses recorded for this period.</div>;
+  }
+
+  return (
+    <ResponsiveContainer width="100%" height={240}>
+      <PieChart margin={{ top: 4, right: 4, left: 4, bottom: 4 }}>
+        <Pie data={slices} dataKey="amount" nameKey="category" innerRadius={56} outerRadius={88} paddingAngle={2} strokeWidth={2} stroke="#fff">
+          {slices.map((d, i) => (
+            <Cell key={d.category} fill={CATEGORICAL_HUES[i % CATEGORICAL_HUES.length]} />
+          ))}
+        </Pie>
+        <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatMoney(Number(v))} />
+        <Legend wrapperStyle={{ fontSize: 12, color: "#64748b" }} />
+      </PieChart>
+    </ResponsiveContainer>
+  );
+}
+
+/** Receivables vs. payables, grouped by how overdue they are — the "who do I need to chase / pay" picture at a glance. */
+export function AgingChart({
+  data,
+}: {
+  data: { bucket: string; receivables: number; payables: number }[];
+}) {
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <BarChart data={data} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+        <XAxis dataKey="bucket" tick={AXIS_STYLE} axisLine={false} tickLine={false} />
+        <YAxis tick={AXIS_STYLE} axisLine={false} tickLine={false} width={48} tickFormatter={formatAxisTick} />
+        <Tooltip {...TOOLTIP_STYLE} formatter={(v) => formatMoney(Number(v))} />
+        <Legend wrapperStyle={{ fontSize: 12, color: "#64748b" }} />
+        <Bar dataKey="receivables" name="Receivables" fill="#0ea5e9" radius={[6, 6, 0, 0]} maxBarSize={28} />
+        <Bar dataKey="payables" name="Payables" fill="#f59e0b" radius={[6, 6, 0, 0]} maxBarSize={28} />
       </BarChart>
     </ResponsiveContainer>
   );

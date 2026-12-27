@@ -79,6 +79,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Accounting",
     color: "violet",
     links: [
+      { href: "/accounting/overview", label: "Overview" },
       { href: "/accounting/expenses", label: "Expenses" },
       { href: "/accounting/journal", label: "Journal" },
       { href: "/accounting/reports", label: "Reports" },
@@ -86,6 +87,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/accounting/cheques", label: "Cheques" },
       { href: "/accounting/bank-accounts", label: "Bank Accounts" },
       { href: "/accounting/bank-reconciliation", label: "Bank Reconciliation" },
+      { href: "/accounting/supplier-cash-book", label: "Supplier Cash Book" },
     ],
   },
   {
