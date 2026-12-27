@@ -54,9 +54,14 @@ export default async function ReportsPage({
           description="Sales performance, margins and stock health over any date range."
           icon={<ChartIcon className="h-5 w-5" />}
         />
-        <a href="/reports/daily-item-sales" className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-          Daily item-wise sales →
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <a href="/reports/basic" className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            Basic reports →
+          </a>
+          <a href="/reports/advanced" className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            Advanced reports →
+          </a>
+        </div>
         <form className="flex items-center gap-2.5 text-sm">
           <input name="from" type="date" defaultValue={from} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           <span className="text-slate-400">to</span>
