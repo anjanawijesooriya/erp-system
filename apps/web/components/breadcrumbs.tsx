@@ -19,7 +19,9 @@ export function Breadcrumbs() {
   const crumbs = segments.map((_, i) => {
     const href = "/" + segments.slice(0, i + 1).join("/");
     const known = ALL_LINKS.find((l) => l.href === href);
-    return { href, label: known?.label ?? titleCase(segments[i] ?? "") };
+    // A section segment (e.g. "sales" in /sales/invoices) often has no page of its
+    // own — only its sub-routes are real pages — so only link crumbs we know resolve.
+    return { href, label: known?.label ?? titleCase(segments[i] ?? ""), isLink: Boolean(known) };
   });
 
   return (
@@ -27,8 +29,8 @@ export function Breadcrumbs() {
       {crumbs.map((c, i) => (
         <span key={c.href} className="flex items-center gap-1.5">
           {i > 0 && <span className="text-slate-300">/</span>}
-          {i === crumbs.length - 1 ? (
-            <span className="font-medium text-slate-600">{c.label}</span>
+          {i === crumbs.length - 1 || !c.isLink ? (
+            <span className={i === crumbs.length - 1 ? "font-medium text-slate-600" : undefined}>{c.label}</span>
           ) : (
             <Link href={c.href} className="hover:text-slate-600">
               {c.label}
