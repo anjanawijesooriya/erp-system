@@ -22,7 +22,11 @@ export default async function ProductsPage() {
   const unitCodes = Array.from(new Set([...tenantUnits.map((u) => u.code), ...COMMON_UNITS])).sort();
 
   const rows = products.map((p) => {
-    const variant = p.variants[0];
+    // The Default variant can be a zero-priced placeholder when a product's
+    // real pricing lives on its variants (e.g. Size/Color added after
+    // creation) — prefer the first variant that actually has a price so the
+    // list doesn't show "0 / —" for a product that is in fact priced.
+    const variant = p.variants.find((v) => Number(v.sellingPrice) > 0) ?? p.variants[0];
     return {
       id: p.id,
       sku: p.sku,
