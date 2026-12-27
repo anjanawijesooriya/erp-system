@@ -8,20 +8,34 @@ import { FOOTER_LINKS, NAV_GROUPS, PINNED_LINKS, type NavGroup, type NavLink } f
 import { useMobileNav } from "./mobile-nav";
 import { LogoMark } from "./logo";
 import {
+  AlertTriangleIcon,
+  BriefcaseIcon,
   BuildingIcon,
+  CalendarIcon,
   CartIcon,
   ChartIcon,
+  CheckIcon,
   ChevronIcon,
+  ClipboardIcon,
   CloseIcon,
   CogIcon,
+  CreditCardIcon,
+  DownloadIcon,
+  FileIcon,
+  GiftIcon,
   HomeIcon,
   MenuIcon,
   PackageIcon,
+  ReceiptIcon,
+  RouteIcon,
   SettingsIcon,
   StoreIcon,
+  SwapIcon,
   TruckIcon,
+  UndoIcon,
   UsersIcon,
   WalletIcon,
+  WrenchIcon,
 } from "./icons";
 
 const PINNED_ICONS: Record<string, (props: { className?: string }) => React.ReactElement> = {
@@ -35,11 +49,72 @@ const GROUP_ICONS: Record<string, (props: { className?: string }) => React.React
   Inventory: PackageIcon,
   Purchasing: TruckIcon,
   Sales: StoreIcon,
+  "Services & Projects": BriefcaseIcon,
   Accounting: WalletIcon,
   HR: UsersIcon,
   Manufacturing: CogIcon,
   "E-commerce": CartIcon,
   Pilot: ChartIcon,
+};
+
+/** Per-link icons shown beside every sub-item's label in an expanded group, keyed by href. */
+const LINK_ICONS: Record<string, (props: { className?: string }) => React.ReactElement> = {
+  // Master data
+  "/products": PackageIcon,
+  "/customers": UsersIcon,
+  "/suppliers": TruckIcon,
+  "/accounts": WalletIcon,
+  // Inventory
+  "/warehouses": BuildingIcon,
+  "/inventory": PackageIcon,
+  // Purchasing
+  "/purchasing/orders": ClipboardIcon,
+  "/purchasing/grn": DownloadIcon,
+  "/purchasing/invoices": ReceiptIcon,
+  "/purchasing/payments": CreditCardIcon,
+  "/purchasing/returns": UndoIcon,
+  "/purchasing/payables": ChartIcon,
+  // Sales
+  "/sales/quotations": ClipboardIcon,
+  "/sales/orders": CartIcon,
+  "/sales/invoices": ReceiptIcon,
+  "/sales/deliveries": TruckIcon,
+  "/sales/payments": CreditCardIcon,
+  "/sales/returns": UndoIcon,
+  "/sales/receivables": ChartIcon,
+  "/sales/deposits": WalletIcon,
+  "/sales/loyalty": GiftIcon,
+  "/sales/routes": RouteIcon,
+  "/sales/multi-option-quotes": ClipboardIcon,
+  "/sales/shipments": PackageIcon,
+  // Services & Projects
+  "/sales/appointments": CalendarIcon,
+  "/sales/service-jobs": WrenchIcon,
+  "/sales/estimates": ReceiptIcon,
+  "/sales/gift-vouchers": GiftIcon,
+  "/sales/projects": ClipboardIcon,
+  // Accounting
+  "/accounting/overview": ChartIcon,
+  "/accounting/expenses": CreditCardIcon,
+  "/accounting/journal": ClipboardIcon,
+  "/accounting/reports": FileIcon,
+  "/accounting/periods": CalendarIcon,
+  "/accounting/cheques": CheckIcon,
+  "/accounting/bank-accounts": BuildingIcon,
+  "/accounting/bank-reconciliation": SwapIcon,
+  "/accounting/supplier-cash-book": WalletIcon,
+  // HR
+  "/hr/employees": UsersIcon,
+  "/hr/payroll": CreditCardIcon,
+  // Manufacturing
+  "/manufacturing/bom": ClipboardIcon,
+  "/manufacturing/production": CogIcon,
+  // E-commerce
+  "/ecommerce/channels": StoreIcon,
+  // Pilot
+  "/pilot/opening-balances": WalletIcon,
+  "/pilot/reconciliation": SwapIcon,
+  "/pilot/issues": AlertTriangleIcon,
 };
 
 const COLOR_CLASSES: Record<NavGroup["color"], { dot: string; activeBg: string; activeText: string; border: string; iconBg: string; iconText: string }> = {
@@ -190,6 +265,7 @@ export function Sidebar({ enabledFeatures = [] }: { enabledFeatures?: TenantFeat
                 <ul className="mt-0.5 space-y-0.5 pb-1">
                   {visibleLinks.map((link) => {
                     const active = isActive(pathname, link.href);
+                    const LinkIcon = LINK_ICONS[link.href];
                     return (
                       <li key={link.href}>
                         <Link
@@ -200,6 +276,7 @@ export function Sidebar({ enabledFeatures = [] }: { enabledFeatures?: TenantFeat
                               : "border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                           }`}
                         >
+                          {LinkIcon && <LinkIcon className="h-3.5 w-3.5 shrink-0" />}
                           {link.label}
                         </Link>
                       </li>

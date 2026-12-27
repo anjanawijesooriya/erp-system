@@ -302,3 +302,52 @@ export function FileIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function CalendarIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <rect x="4" y="5.5" width="16" height="14.5" rx="1.5" />
+      <path d="M4 10h16M8 3.5v3M16 3.5v3" />
+    </svg>
+  );
+}
+
+export function WrenchIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <path d="M14.5 6.5a4 4 0 0 0-5.3 4.6L4 16.3V20h3.7l5.2-5.2a4 4 0 0 0 4.6-5.3l-2.6 2.6-2-2z" />
+    </svg>
+  );
+}
+
+export function GiftIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <rect x="4" y="9.5" width="16" height="10" rx="1" />
+      <path d="M4 13h16" />
+      <path d="M12 9.5V20" />
+      <path d="M12 9.5c-1.2 0-3.5-.6-3.5-2.8A2 2 0 0 1 12 5.4c0 1.6 0 4.1 0 4.1z" />
+      <path d="M12 9.5c1.2 0 3.5-.6 3.5-2.8A2 2 0 0 0 12 5.4c0 1.6 0 4.1 0 4.1z" />
+    </svg>
+  );
+}
+
+export function BriefcaseIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <rect x="3.5" y="8" width="17" height="11" rx="1.5" />
+      <path d="M8.5 8V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2" />
+      <path d="M3.5 13h17" />
+    </svg>
+  );
+}
+
+export function RouteIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" {...base} {...props}>
+      <circle cx="6" cy="6" r="2" />
+      <circle cx="18" cy="18" r="2" />
+      <path d="M6 8v3a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v1" />
+    </svg>
+  );
+}

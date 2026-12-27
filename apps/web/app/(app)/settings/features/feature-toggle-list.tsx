@@ -61,13 +61,13 @@ export function FeatureToggleList({
               aria-label={`Toggle ${item.label}`}
               disabled={pending}
               onClick={() => handleToggle(item.key, !enabled)}
-              className={`relative h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-                enabled ? "bg-brand-700" : "bg-slate-200"
+              className={`inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
+                enabled ? "bg-brand-700" : "bg-slate-400"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                  enabled ? "translate-x-5" : "translate-x-0.5"
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform ${
+                  enabled ? "translate-x-6" : "translate-x-1"
                 }`}
               />
             </button>
