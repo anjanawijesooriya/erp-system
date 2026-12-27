@@ -191,3 +191,61 @@ export async function getMonthlyRevenueExpense(tenantId: string, months = 6): Pr
 
   return Array.from(byMonth.values());
 }
+
+export interface DailyFinancialRow {
+  date: string; // "YYYY-MM-DD"
+  revenue: number;
+  expenses: number;
+  netProfit: number;
+}
+
+/**
+ * Revenue, expenses and net profit/loss per calendar day within one month
+ * (zero-filled for every day, not just days with activity) — the P&L
+ * calendar view, one aggregation query grouped by day and account type.
+ */
+export async function getDailyProfitAndLoss(tenantId: string, month: string): Promise<DailyFinancialRow[]> {
+  const [year, mon] = month.split("-").map(Number);
+  const daysInMonth = new Date(year!, mon!, 0).getDate();
+  const from = `${month}-01`;
+  const to = `${month}-${String(daysInMonth).padStart(2, "0")}`;
+
+  const rows = await db
+    .select({
+      date: sql<string>`to_char(${journalEntries.entryDate}, 'YYYY-MM-DD')`,
+      type: ledgerAccounts.type,
+      totalDebit: sql<string>`coalesce(sum(${journalEntryLines.debit}), 0)`,
+      totalCredit: sql<string>`coalesce(sum(${journalEntryLines.credit}), 0)`,
+    })
+    .from(journalEntryLines)
+    .innerJoin(journalEntries, eq(journalEntries.id, journalEntryLines.journalEntryId))
+    .innerJoin(ledgerAccounts, eq(ledgerAccounts.id, journalEntryLines.accountId))
+    .where(
+      and(
+        eq(ledgerAccounts.tenantId, tenantId),
+        gte(journalEntries.entryDate, from),
+        lte(journalEntries.entryDate, to),
+        sql`${ledgerAccounts.type} in ('income', 'expense')`,
+      ),
+    )
+    .groupBy(sql`to_char(${journalEntries.entryDate}, 'YYYY-MM-DD')`, ledgerAccounts.type);
+
+  const byDay = new Map<string, DailyFinancialRow>();
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${month}-${String(d).padStart(2, "0")}`;
+    byDay.set(key, { date: key, revenue: 0, expenses: 0, netProfit: 0 });
+  }
+
+  for (const r of rows) {
+    const entry = byDay.get(r.date);
+    if (!entry) continue;
+    const debit = Number(r.totalDebit);
+    const credit = Number(r.totalCredit);
+    if (r.type === "income") entry.revenue += credit - debit;
+    else entry.expenses += debit - credit;
+  }
+
+  for (const entry of byDay.values()) entry.netProfit = entry.revenue - entry.expenses;
+
+  return Array.from(byDay.values());
+}

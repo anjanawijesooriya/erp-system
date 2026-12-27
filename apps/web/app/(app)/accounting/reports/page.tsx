@@ -1,4 +1,4 @@
-import { getBalanceSheet, getProfitAndLoss, getTrialBalance } from "@erp/core/accounting";
+import { getBalanceSheet, getDailyProfitAndLoss, getProfitAndLoss, getTrialBalance } from "@erp/core/accounting";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card } from "@erp/ui/card";
 import { DataTable, type DataTableColumn } from "@erp/ui/data-table";
@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { AccessRestricted } from "@/components/access-restricted";
 import { BalanceSheetSummaryChart, ExpenseBreakdownChart, ProfitLossSummaryChart } from "@/components/charts";
+import { PLCalendarChart } from "@/components/pl-calendar";
 import { ReceiptIcon, BuildingIcon, WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
 
@@ -15,21 +16,34 @@ function today() {
 function startOfYear() {
   return `${new Date().getFullYear()}-01-01`;
 }
+function currentMonth() {
+  return new Date().toISOString().slice(0, 7);
+}
+function shiftMonth(month: string, delta: number) {
+  const [y, m] = month.split("-").map(Number);
+  // Plain integer month arithmetic, not Date/toISOString (which round-trips
+  // through UTC and can land on the wrong month in a timezone ahead of it).
+  const total = y! * 12 + (m! - 1) + delta;
+  const newYear = Math.floor(total / 12);
+  const newMonth = (total % 12) + 1;
+  return `${newYear}-${String(newMonth).padStart(2, "0")}`;
+}
 
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; asOf?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; asOf?: string; plMonth?: string }>;
 }) {
   const { tenantId, userId } = await requireSession();
   if (!(await can(userId, PERMISSIONS.REPORTS_FINANCIAL_VIEW))) return <AccessRestricted />;
 
-  const { from = startOfYear(), to = today(), asOf = today() } = await searchParams;
+  const { from = startOfYear(), to = today(), asOf = today(), plMonth = currentMonth() } = await searchParams;
 
-  const [trialBalance, pl, bs] = await Promise.all([
+  const [trialBalance, pl, bs, dailyPL] = await Promise.all([
     getTrialBalance(tenantId, { from, to }),
     getProfitAndLoss(tenantId, { from, to }),
     getBalanceSheet(tenantId, asOf),
+    getDailyProfitAndLoss(tenantId, plMonth),
   ]);
 
   const trialBalanceColumns: DataTableColumn<(typeof trialBalance)[number]>[] = [
@@ -122,8 +136,29 @@ export default async function ReportsPage({
             totalExpenses={Number(pl.totalExpenses)}
             netProfit={Number(pl.netProfit)}
           />
+          <div className="mt-4 flex items-center justify-between">
+            <div className="font-medium">Daily P&amp;L calendar</div>
+            <div className="flex items-center gap-2 text-xs">
+              <a
+                href={`?from=${from}&to=${to}&asOf=${asOf}&plMonth=${shiftMonth(plMonth, -1)}#profit-and-loss`}
+                className="rounded-md border border-slate-300 px-2 py-1 font-medium text-slate-600 hover:bg-slate-50"
+              >
+                ← Prev
+              </a>
+              <span className="font-semibold text-slate-700">{plMonth}</span>
+              <a
+                href={`?from=${from}&to=${to}&asOf=${asOf}&plMonth=${shiftMonth(plMonth, 1)}#profit-and-loss`}
+                className="rounded-md border border-slate-300 px-2 py-1 font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Next →
+              </a>
+            </div>
+          </div>
+          <div className="mt-3">
+            <PLCalendarChart month={plMonth} days={dailyPL} />
+          </div>
           {pl.expenses.length > 0 && (
-            <div className="mt-4">
+            <div className="mt-6">
               <div className="mb-2 font-medium">Where it went</div>
               <ExpenseBreakdownChart data={pl.expenses.map((r) => ({ category: r.accountName, amount: Number(r.amount) }))} />
             </div>
