@@ -428,6 +428,13 @@
       "when": 1798364493613,
       "tag": "0060_fancy_misty_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798368429099,
+      "tag": "0061_lazy_angel",
+      "breakpoints": true
     }
   ]
 }

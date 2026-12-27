@@ -69,7 +69,7 @@ export async function deleteSupplierAction(supplierId: string): Promise<{ error?
   const { tenantId, userId } = await requireSession();
   await assertCan(userId, PERMISSIONS.SUPPLIER_MANAGE);
   try {
-    await setSupplierActive(tenantId, supplierId, false);
+    await setSupplierActive(tenantId, supplierId, false, userId);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to delete supplier" };
   }

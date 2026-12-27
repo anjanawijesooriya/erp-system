@@ -3,19 +3,31 @@ import { z } from "zod";
 import { db } from "@erp/db";
 import { appointments } from "@erp/db/schema";
 
-export const appointmentInput = z.object({
-  customerId: z.string().uuid(),
-  title: z.string().min(1),
-  scheduledAt: z.coerce.date(),
-  note: z.string().optional(),
-});
+export const appointmentInput = z
+  .object({
+    participantType: z.enum(["customer", "supplier", "other"]).default("customer"),
+    customerId: z.string().uuid().optional(),
+    supplierId: z.string().uuid().optional(),
+    otherParticipantName: z.string().max(200).optional(),
+    title: z.string().min(1),
+    scheduledAt: z.coerce.date(),
+    endAt: z.coerce.date(),
+    location: z.string().max(300).optional(),
+    isRecurring: z.boolean().optional(),
+    note: z.string().optional(),
+  })
+  .refine((v) => v.endAt > v.scheduledAt, { message: "End time must be after the start time", path: ["endAt"] })
+  .refine((v) => (v.participantType === "customer" ? !!v.customerId : v.participantType === "supplier" ? !!v.supplierId : !!v.otherParticipantName), {
+    message: "Select a participant",
+    path: ["customerId"],
+  });
 export type AppointmentInput = z.infer<typeof appointmentInput>;
 
 export async function listAppointments(tenantId: string) {
   return db.query.appointments.findMany({
     where: eq(appointments.tenantId, tenantId),
     orderBy: desc(appointments.scheduledAt),
-    with: { customer: true },
+    with: { customer: true, supplier: true },
   });
 }
 
@@ -24,9 +36,15 @@ export async function createAppointment(tenantId: string, input: AppointmentInpu
     .insert(appointments)
     .values({
       tenantId,
-      customerId: input.customerId,
+      participantType: input.participantType,
+      customerId: input.participantType === "customer" ? input.customerId : null,
+      supplierId: input.participantType === "supplier" ? input.supplierId : null,
+      otherParticipantName: input.participantType === "other" ? input.otherParticipantName : null,
       title: input.title,
       scheduledAt: input.scheduledAt,
+      endAt: input.endAt,
+      location: input.location,
+      isRecurring: input.isRecurring ?? false,
       note: input.note,
     })
     .returning();

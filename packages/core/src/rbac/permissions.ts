@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   USER_MANAGE: "tenant.users.manage",
   ROLE_MANAGE: "tenant.roles.manage",
   AUDIT_LOG_VIEW: "tenant.audit_log.view",
+  DOCUMENT_MANAGE: "tenant.documents.manage",
 
   // Master data (Phase 2, declared now so roles can reference them)
   PRODUCT_MANAGE: "catalog.product.manage",

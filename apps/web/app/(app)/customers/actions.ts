@@ -76,7 +76,7 @@ export async function deleteCustomerAction(customerId: string): Promise<{ error?
   const { tenantId, userId } = await requireSession();
   await assertCan(userId, PERMISSIONS.CUSTOMER_MANAGE);
   try {
-    await setCustomerActive(tenantId, customerId, false);
+    await setCustomerActive(tenantId, customerId, false, userId);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to delete customer" };
   }

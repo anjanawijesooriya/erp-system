@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { customers, salesInvoices, salesInvoiceLines, salesPaymentAllocations } from "@erp/db/schema";
+import { assertRecycleBinEnabled } from "../recycle-bin/guard";
 import type { AdvancedCustomerInput, PartyInput } from "./schemas";
 
 export const WALK_IN_CUSTOMER_CODE = "WALK-IN";
@@ -13,10 +14,11 @@ export async function listCustomers(tenantId: string) {
 }
 
 /** Soft-delete ("move to recycle bin") / restore — never a hard delete, so sales history referencing this customer stays intact. */
-export async function setCustomerActive(tenantId: string, customerId: string, isActive: boolean) {
+export async function setCustomerActive(tenantId: string, customerId: string, isActive: boolean, deletedByUserId?: string) {
+  if (!isActive) await assertRecycleBinEnabled(tenantId);
   const [row] = await db
     .update(customers)
-    .set({ isActive, updatedAt: new Date() })
+    .set({ isActive, deletedByUserId: isActive ? null : (deletedByUserId ?? null), updatedAt: new Date() })
     .where(and(eq(customers.id, customerId), eq(customers.tenantId, tenantId)))
     .returning();
   if (!row) throw new Error("Customer not found");

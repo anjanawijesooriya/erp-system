@@ -59,6 +59,7 @@ export const products = pgTable(
     // declared on the product now so Phase 3 doesn't need a backfill migration.
     tracksBatches: boolean("tracks_batches").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
+    deletedByUserId: uuid("deleted_by_user_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

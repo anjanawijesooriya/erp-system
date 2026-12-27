@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { restoreRecord, RECYCLE_BIN_ENTITY_TYPES } from "@erp/core/recycle-bin";
+import { restoreRecord, emptyRecycleBin, RECYCLE_BIN_ENTITY_TYPES } from "@erp/core/recycle-bin";
+import { setRecycleBinEnabled } from "@erp/core/tenants";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -27,5 +28,27 @@ export async function restoreRecordAction(entityType: string, id: string): Promi
 
   revalidatePath("/settings/recycle-bin");
   if (ENTITY_TYPE_ROUTES[entityType]) revalidatePath(ENTITY_TYPE_ROUTES[entityType]!);
+  return {};
+}
+
+export async function emptyRecycleBinAction(): Promise<{ error?: string; deletedCount?: number; keptCount?: number }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.TENANT_SETTINGS_MANAGE);
+
+  const result = await emptyRecycleBin(tenantId);
+  revalidatePath("/settings/recycle-bin");
+  return result;
+}
+
+export async function setRecycleBinEnabledAction(enabled: boolean): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.TENANT_SETTINGS_MANAGE);
+
+  try {
+    await setRecycleBinEnabled(tenantId, enabled);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update setting" };
+  }
+  revalidatePath("/settings/recycle-bin");
   return {};
 }

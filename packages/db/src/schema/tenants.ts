@@ -27,6 +27,10 @@ export const tenants = pgTable("tenants", {
   dailySummaryEmailEnabled: boolean("daily_summary_email_enabled").notNull().default(true),
   dailySummaryEmail: text("daily_summary_email"),
   inventoryValuationMethod: inventoryValuationMethodEnum("inventory_valuation_method").notNull().default("weighted_average"),
+  // When false, deletes of customers/suppliers/products skip the recycle bin and
+  // are rejected outright instead (see recycle-bin/index.ts) — Nexora never
+  // silently hard-deletes referenced master data, unlike AsipBook's "off = permanent".
+  recycleBinEnabled: boolean("recycle_bin_enabled").notNull().default(true),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

@@ -15,6 +15,7 @@ const partyColumns = {
   creditLimit: numeric("credit_limit", { precision: 14, scale: 4 }).notNull().default("0"),
   creditTermDays: integer("credit_term_days").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
+  deletedByUserId: uuid("deleted_by_user_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 };

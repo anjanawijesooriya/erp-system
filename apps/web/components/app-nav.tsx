@@ -19,6 +19,7 @@ export const PINNED_LINKS: NavLink[] = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/pos", label: "POS" },
   { href: "/reports", label: "Reports" },
+  { href: "/documents", label: "Documents" },
 ];
 
 export const NAV_GROUPS: NavGroup[] = [

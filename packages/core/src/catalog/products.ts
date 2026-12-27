@@ -3,6 +3,7 @@ import { db } from "@erp/db";
 import { productUomConversions, productVariants, products } from "@erp/db/schema";
 import { getOrCreateUomByCode } from "./uom";
 import { assertWithinLimit } from "../plans/feature-gate";
+import { assertRecycleBinEnabled } from "../recycle-bin/guard";
 import type { ProductInput, ProductVariantInput, UpdateProductInput } from "./schemas";
 
 /**
@@ -120,11 +121,12 @@ export async function updateProduct(tenantId: string, productId: string, input: 
 }
 
 /** Soft-delete ("move to recycle bin") / restore — flips the product and its variants' isActive flag; never a hard delete, so stock/sales history stays intact. */
-export async function setProductActive(tenantId: string, productId: string, isActive: boolean) {
+export async function setProductActive(tenantId: string, productId: string, isActive: boolean, deletedByUserId?: string) {
+  if (!isActive) await assertRecycleBinEnabled(tenantId);
   return db.transaction(async (tx) => {
     const [product] = await tx
       .update(products)
-      .set({ isActive, updatedAt: new Date() })
+      .set({ isActive, deletedByUserId: isActive ? null : (deletedByUserId ?? null), updatedAt: new Date() })
       .where(and(eq(products.id, productId), eq(products.tenantId, tenantId)))
       .returning();
     if (!product) throw new Error("Product not found");

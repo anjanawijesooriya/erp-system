@@ -15,9 +15,15 @@ export async function createAppointmentAction(
   await assertCan(userId, PERMISSIONS.APPOINTMENT_MANAGE);
 
   const parsed = appointmentInput.safeParse({
-    customerId: formData.get("customerId"),
+    participantType: formData.get("participantType") || "customer",
+    customerId: formData.get("customerId") || undefined,
+    supplierId: formData.get("supplierId") || undefined,
+    otherParticipantName: formData.get("otherParticipantName") || undefined,
     title: formData.get("title"),
     scheduledAt: formData.get("scheduledAt"),
+    endAt: formData.get("endAt"),
+    location: formData.get("location") || undefined,
+    isRecurring: formData.get("isRecurring") === "on",
     note: formData.get("note") || undefined,
   });
 

@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { suppliers, supplierInvoices, supplierInvoiceLines, supplierPaymentAllocations } from "@erp/db/schema";
+import { assertRecycleBinEnabled } from "../recycle-bin/guard";
 import type { PartyInput } from "./schemas";
 
 export async function listSuppliers(tenantId: string) {
@@ -11,10 +12,11 @@ export async function listSuppliers(tenantId: string) {
 }
 
 /** Soft-delete ("move to recycle bin") / restore — never a hard delete, so purchase history referencing this supplier stays intact. */
-export async function setSupplierActive(tenantId: string, supplierId: string, isActive: boolean) {
+export async function setSupplierActive(tenantId: string, supplierId: string, isActive: boolean, deletedByUserId?: string) {
+  if (!isActive) await assertRecycleBinEnabled(tenantId);
   const [row] = await db
     .update(suppliers)
-    .set({ isActive, updatedAt: new Date() })
+    .set({ isActive, deletedByUserId: isActive ? null : (deletedByUserId ?? null), updatedAt: new Date() })
     .where(and(eq(suppliers.id, supplierId), eq(suppliers.tenantId, tenantId)))
     .returning();
   if (!row) throw new Error("Supplier not found");
