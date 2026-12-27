@@ -53,6 +53,12 @@ export const BUSINESS_TYPE_PRESETS: Record<string, TenantFeatureKey[]> = {
   grocery: ["loyalty_program", "gift_vouchers"],
   textile: ["appointments", "estimates", "project_costing"],
   wholesale: ["route_distribution", "courier_integrations"],
+  restaurant: ["loyalty_program"],
+  electronics: ["service_jobs", "estimates"],
+  automotive: ["service_jobs", "estimates", "appointments"],
+  salon: ["appointments", "loyalty_program"],
+  construction: ["estimates", "project_costing", "subcontracting"],
+  bakery: ["loyalty_program", "gift_vouchers"],
 };
 
 export const TENANT_FEATURE_META: Record<TenantFeatureKey, { label: string; description: string }> = {

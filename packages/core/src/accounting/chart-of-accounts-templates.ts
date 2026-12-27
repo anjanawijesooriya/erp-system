@@ -63,6 +63,12 @@ const BUSINESS_TYPE_EXTRAS: Record<string, AccountTemplateEntry[]> = {
   grocery: [{ code: "5200", name: "Shrinkage / Wastage", type: "expense" }],
   textile: [{ code: "6500", name: "Alteration & Tailoring Costs", type: "expense" }],
   wholesale: [],
+  restaurant: [{ code: "5300", name: "Spoilage / Wastage - Perishables", type: "expense" }],
+  electronics: [{ code: "5400", name: "Warranty Claims Expense", type: "expense" }],
+  automotive: [{ code: "6600", name: "Workshop Consumables", type: "expense" }],
+  salon: [{ code: "6700", name: "Salon Supplies Usage", type: "expense" }],
+  construction: [{ code: "5500", name: "Site Material Wastage", type: "expense" }],
+  bakery: [{ code: "5600", name: "Raw Material Spoilage", type: "expense" }],
 };
 
 /** Returns the full account template (base + business-type extras) for a tenant. */

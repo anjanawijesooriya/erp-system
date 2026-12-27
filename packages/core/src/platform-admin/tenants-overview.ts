@@ -37,6 +37,7 @@ export async function listTenantsWithUsage(): Promise<TenantOverviewRow[]> {
       amount: subscriptions.amount,
       currency: subscriptions.currency,
       currentPeriodEnd: subscriptions.currentPeriodEnd,
+      trialEndsAt: subscriptions.trialEndsAt,
       subscriptionCreatedAt: subscriptions.createdAt,
       branchCount: sql<number>`(select count(*) from ${branches} where ${branches.tenantId} = ${tenants.id})`,
       userCount: sql<number>`(select count(*) from ${users} where ${users.tenantId} = ${tenants.id})`,
@@ -47,13 +48,14 @@ export async function listTenantsWithUsage(): Promise<TenantOverviewRow[]> {
     .leftJoin(subscriptions, eq(subscriptions.tenantId, tenants.id))
     .orderBy(tenants.name);
 
-  return rows.map(({ subscriptionCreatedAt, ...row }) => ({
+  return rows.map(({ subscriptionCreatedAt, trialEndsAt, ...row }) => ({
     ...row,
     effectiveStatus: row.subscriptionStatus
       ? getEffectiveStatus({
           status: row.subscriptionStatus as never,
           billingCycle: (row.billingCycle ?? "monthly") as never,
           currentPeriodEnd: row.currentPeriodEnd,
+          trialEndsAt,
           createdAt: subscriptionCreatedAt ?? row.signedUpAt,
         })
       : "trialing",

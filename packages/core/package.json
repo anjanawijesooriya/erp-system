@@ -16,6 +16,8 @@
     "./sales": "./src/sales/index.ts",
     "./reports": "./src/reports/index.ts",
     "./plans": "./src/plans/index.ts",
+    "./plans/plan-tiers": "./src/plans/plan-tiers.ts",
+    "./plans/plan-pricing": "./src/plans/plan-pricing.ts",
     "./tenants": "./src/tenants/index.ts",
     "./platform-admin": "./src/platform-admin/index.ts",
     "./pilot": "./src/pilot/index.ts",
@@ -42,6 +44,7 @@
     "bcryptjs": "^2.4.3",
     "drizzle-orm": "^0.38.3",
     "exceljs": "^4.4.0",
+    "resend": "^6.51.2",
     "zod": "^3.24.1"
   },
   "devDependencies": {

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { subscriptions } from "@erp/db/schema";
 import type { PlanTier } from "./plan-tiers";
+import { TRIAL_DAYS } from "./plan-pricing";
 import type { DbTx } from "../tenant-context";
 
 export type Subscription = typeof subscriptions.$inferSelect;
@@ -10,16 +11,25 @@ export async function getSubscription(tenantId: string) {
   return db.query.subscriptions.findFirst({ where: eq(subscriptions.tenantId, tenantId) });
 }
 
+export type BillingCycle = "monthly" | "lifetime";
+
 /**
  * Every tenant should have exactly one subscription row — created at
- * onboarding, defaulting to the POS tier. Pass `tx` to run inside a
- * larger transaction (e.g. tenant onboarding).
+ * onboarding on the plan/cycle the owner chose in the signup wizard, starting
+ * a 14-day trial of that plan. Pass `tx` to run inside a larger transaction
+ * (e.g. tenant onboarding).
  */
-export async function createSubscription(tenantId: string, plan: PlanTier = "pos", tx?: DbTx) {
+export async function createSubscription(
+  tenantId: string,
+  plan: PlanTier = "pos",
+  tx?: DbTx,
+  billingCycle: BillingCycle = "monthly",
+) {
   const executor = tx ?? db;
+  const trialEndsAt = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
   const [row] = await executor
     .insert(subscriptions)
-    .values({ tenantId, plan, status: "trialing" })
+    .values({ tenantId, plan, status: "trialing", billingCycle, trialEndsAt })
     .onConflictDoNothing()
     .returning();
   return row;
@@ -35,7 +45,6 @@ export async function setPlan(tenantId: string, plan: PlanTier) {
 }
 
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled";
-export type BillingCycle = "monthly" | "lifetime";
 
 /**
  * The status actually in effect right now, derived from the stored status
@@ -44,9 +53,9 @@ export type BillingCycle = "monthly" | "lifetime";
  * (dashboards, plan gating) so a missed renewal shows up automatically
  * instead of staying "active" forever until someone notices.
  *
- * - "expired": a monthly subscription whose paid period has passed —
- *   `getPlanTier` drops these back to the free "pos" tier right away (it
- *   renews every cycle, so there's no grace period to extend).
+ * - "expired": a monthly subscription whose paid period has passed, or a
+ *   trial whose 14-day `trialEndsAt` has passed with no payment recorded yet
+ *   — `getPlanTier` drops these back to the free "pos" tier right away.
  * - "maintenance_due": a lifetime purchase whose free year (or last paid
  *   maintenance year) has just passed — a reminder only, inside the grace
  *   period in `LIFETIME_MAINTENANCE_GRACE_DAYS`, access is unaffected.
@@ -73,10 +82,17 @@ export function defaultLifetimeSupportEnd(createdAt: Date): Date {
 }
 
 export function getEffectiveStatus(
-  sub: Pick<Subscription, "status" | "billingCycle" | "currentPeriodEnd" | "createdAt"> | null | undefined,
+  sub:
+    | Pick<Subscription, "status" | "billingCycle" | "currentPeriodEnd" | "createdAt" | "trialEndsAt">
+    | null
+    | undefined,
 ): EffectiveStatus {
   if (!sub) return "trialing";
-  if (sub.status === "canceled" || sub.status === "trialing") return sub.status;
+  if (sub.status === "canceled") return sub.status;
+  if (sub.status === "trialing") {
+    if (sub.trialEndsAt && sub.trialEndsAt < new Date()) return "expired";
+    return sub.status;
+  }
 
   const now = new Date();
   const periodEnd =

@@ -1,4 +1,4 @@
-import { numeric, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { integer, numeric, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { tenants } from "./tenants";
 
 /**
@@ -36,6 +36,26 @@ export const subscriptions = pgTable("subscriptions", {
   amount: numeric("amount", { precision: 12, scale: 2 }),
   currency: text("currency").notNull().default("LKR"),
   currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+  /** End of the 14-day free trial — once passed with status still "trialing", access drops to the free POS tier (see getEffectiveStatus). Null for a subscription created outside the self-service signup wizard. */
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * A pending self-service signup, created at "enter your details" and
+ * discarded once the tenant is actually provisioned (or left to expire) —
+ * nothing in `users`/`tenants` exists until the OTP is verified, a password
+ * is set, and a plan is chosen, so an abandoned signup leaves no half-made
+ * account behind.
+ */
+export const signupVerifications = pgTable("signup_verifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  ownerName: text("owner_name").notNull(),
+  ownerEmail: text("owner_email").notNull(),
+  otpHash: text("otp_hash").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
