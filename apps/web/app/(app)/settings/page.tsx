@@ -15,6 +15,7 @@ import {
   BuildingIcon,
   WalletIcon,
   PackageIcon,
+  LockIcon,
 } from "@/components/icons";
 
 export default async function SettingsPage() {
@@ -141,6 +142,22 @@ export default async function SettingsPage() {
                 title="Inventory valuation"
                 description="Choose how stock value on hand is costed — weighted average or latest cost."
                 href="/settings/inventory-valuation"
+              />
+              <SettingsCard
+                icon={<CogIcon className="h-5 w-5" />}
+                iconBg="bg-violet-50"
+                iconText="text-violet-700"
+                title="Dashboard"
+                description="Choose which widgets show on your dashboard and in what order."
+                href="/settings/dashboard"
+              />
+              <SettingsCard
+                icon={<LockIcon className="h-5 w-5" />}
+                iconBg="bg-slate-100"
+                iconText="text-slate-700"
+                title="Change password"
+                description="Update the password you sign in with."
+                href="/settings/password"
               />
             </div>
           </section>

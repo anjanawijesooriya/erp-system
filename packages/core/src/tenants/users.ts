@@ -59,6 +59,25 @@ export async function reactivateUser(tenantId: string, userId: string) {
   return row;
 }
 
+export class IncorrectPasswordError extends Error {
+  constructor() {
+    super("Current password is incorrect.");
+    this.name = "IncorrectPasswordError";
+  }
+}
+
+/** Lets a signed-in user change their own password, after verifying the current one. */
+export async function changeOwnPassword(tenantId: string, userId: string, currentPassword: string, newPassword: string) {
+  const user = await db.query.users.findFirst({ where: and(eq(users.id, userId), eq(users.tenantId, tenantId)) });
+  if (!user || !user.passwordHash) throw new IncorrectPasswordError();
+
+  const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!valid) throw new IncorrectPasswordError();
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
+}
+
 export class UserHasActivityError extends Error {
   constructor() {
     super(
