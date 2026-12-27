@@ -44,6 +44,27 @@ export const serviceJobs = pgTable("service_jobs", {
 export const serviceJobsRelations = relations(serviceJobs, ({ one, many }) => ({
   customer: one(customers, { fields: [serviceJobs.customerId], references: [customers.id] }),
   lines: many(serviceJobLines),
+  equipment: many(serviceJobEquipment),
+}));
+
+/** A piece of equipment the customer dropped off for diagnostic/repair — distinct from itemDescription, which is the job's own one-line summary. Protected transitively through serviceJobId (cascade delete), same as other line tables. */
+export const serviceJobEquipment = pgTable("service_job_equipment", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  serviceJobId: uuid("service_job_id")
+    .notNull()
+    .references(() => serviceJobs.id, { onDelete: "cascade" }),
+  productName: text("product_name").notNull(),
+  brand: text("brand"),
+  model: text("model"),
+  serialNo: text("serial_no"),
+  warrantyNo: text("warranty_no"),
+  defectType: text("defect_type"),
+  remarks: text("remarks"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const serviceJobEquipmentRelations = relations(serviceJobEquipment, ({ one }) => ({
+  serviceJob: one(serviceJobs, { fields: [serviceJobEquipment.serviceJobId], references: [serviceJobs.id] }),
 }));
 
 /** A part or service charged against a service job — qty × unitPrice, optionally tied to a catalog item and a technician. Protected transitively through serviceJobId (cascade delete), same as other line tables. */
@@ -80,13 +101,31 @@ export const estimates = pgTable("estimates", {
     .references(() => customers.id, { onDelete: "restrict" }),
   description: text("description").notNull(),
   amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+  insuranceCompany: text("insurance_company"),
   status: estimateStatusEnum("status").notNull().default("draft"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const estimatesRelations = relations(estimates, ({ one }) => ({
+export const estimatesRelations = relations(estimates, ({ one, many }) => ({
   customer: one(customers, { fields: [estimates.customerId], references: [customers.id] }),
+  lines: many(estimateLines),
+}));
+
+/** An itemized repair/part line under an estimate — informational detail; the estimate's own `amount` stays the quoted total, same relationship as a service job's itemDescription vs its charged lines. Protected transitively through estimateId (cascade delete). */
+export const estimateLines = pgTable("estimate_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  estimateId: uuid("estimate_id")
+    .notNull()
+    .references(() => estimates.id, { onDelete: "cascade" }),
+  description: text("description").notNull(),
+  qty: numeric("qty", { precision: 14, scale: 4 }).notNull().default("1"),
+  unitPrice: numeric("unit_price", { precision: 14, scale: 4 }).notNull().default("0"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const estimateLinesRelations = relations(estimateLines, ({ one }) => ({
+  estimate: one(estimates, { fields: [estimateLines.estimateId], references: [estimates.id] }),
 }));
 
 // --- Gift vouchers -----------------------------------------------------

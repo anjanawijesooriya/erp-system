@@ -8,8 +8,10 @@ import { Badge } from "@erp/ui/badge";
 import { useActionToast } from "@/lib/use-action-toast";
 import { useToast } from "@erp/ui/toast";
 import {
+  addServiceJobEquipmentAction,
   addServiceJobLineAction,
   createServiceJobAction,
+  removeServiceJobEquipmentAction,
   removeServiceJobLineAction,
   setServiceJobStatusAction,
 } from "./actions";
@@ -23,6 +25,17 @@ interface ServiceJobLine {
   technician: { name: string } | null;
 }
 
+interface ServiceJobEquipment {
+  id: string;
+  productName: string;
+  brand: string | null;
+  model: string | null;
+  serialNo: string | null;
+  warrantyNo: string | null;
+  defectType: string | null;
+  remarks: string | null;
+}
+
 interface ServiceJob {
   id: string;
   itemDescription: string;
@@ -30,6 +43,7 @@ interface ServiceJob {
   customer: { name: string } | null;
   customFieldValues?: unknown;
   lines: ServiceJobLine[];
+  equipment: ServiceJobEquipment[];
 }
 
 interface CustomFieldDef {
@@ -80,6 +94,13 @@ export function ServiceJobsClient({
     startTransition(async () => {
       const result = await removeServiceJobLineAction(jobId, lineId);
       toast(result.error ?? "Line removed.", result.error ? "error" : "success");
+    });
+  }
+
+  function handleRemoveEquipment(jobId: string, equipmentId: string) {
+    startTransition(async () => {
+      const result = await removeServiceJobEquipmentAction(jobId, equipmentId);
+      toast(result.error ?? "Equipment removed.", result.error ? "error" : "success");
     });
   }
 
@@ -189,7 +210,7 @@ export function ServiceJobsClient({
                     onClick={() => setExpandedJobId(isExpanded ? null : j.id)}
                     className="mr-3 text-xs font-medium text-slate-500 hover:underline"
                   >
-                    {isExpanded ? "Hide parts/services" : `Parts/services${j.lines.length > 0 ? ` (${j.lines.length})` : ""}`}
+                    {isExpanded ? "Hide details" : "Details"}
                   </button>
                   {canManage && j.status === "open" && (
                     <button
@@ -214,7 +235,58 @@ export function ServiceJobsClient({
               {isExpanded && (
                 <tr>
                   <td colSpan={4} className="bg-slate-50 px-4 py-4">
-                    <div className="space-y-3">
+                    <div className="space-y-5">
+                      <div className="space-y-2">
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                          Customer equipment brought in
+                        </h4>
+                        {j.equipment.length > 0 && (
+                          <table className="w-full text-left text-xs">
+                            <thead className="text-slate-500">
+                              <tr>
+                                <th className="pb-1.5">Product</th>
+                                <th className="pb-1.5">Brand</th>
+                                <th className="pb-1.5">Model</th>
+                                <th className="pb-1.5">Serial no</th>
+                                <th className="pb-1.5">Warranty no</th>
+                                <th className="pb-1.5">Defect</th>
+                                <th className="pb-1.5">Remarks</th>
+                                <th className="pb-1.5" />
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200">
+                              {j.equipment.map((eq) => (
+                                <tr key={eq.id}>
+                                  <td className="py-1.5">{eq.productName}</td>
+                                  <td className="py-1.5">{eq.brand ?? "—"}</td>
+                                  <td className="py-1.5">{eq.model ?? "—"}</td>
+                                  <td className="py-1.5">{eq.serialNo ?? "—"}</td>
+                                  <td className="py-1.5">{eq.warrantyNo ?? "—"}</td>
+                                  <td className="py-1.5">{eq.defectType ?? "—"}</td>
+                                  <td className="py-1.5">{eq.remarks ?? "—"}</td>
+                                  <td className="py-1.5 text-right">
+                                    {canManage && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRemoveEquipment(j.id, eq.id)}
+                                        className="text-danger-600 hover:underline"
+                                      >
+                                        Remove
+                                      </button>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+                        {canManage && <AddServiceJobEquipmentForm jobId={j.id} />}
+                      </div>
+
+                      <div className="space-y-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                        Parts / services charged
+                      </h4>
                       {j.lines.length > 0 && (
                         <table className="w-full text-left text-xs">
                           <thead className="text-slate-500">
@@ -265,6 +337,7 @@ export function ServiceJobsClient({
                       {canManage && (
                         <AddServiceJobLineForm jobId={j.id} variants={variants} technicians={technicians} />
                       )}
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -331,6 +404,48 @@ function AddServiceJobLineForm({
       </div>
       <Button type="submit" disabled={pending} variant="outline" className="sm:col-span-6 sm:w-fit">
         {pending ? "Adding..." : "Add line"}
+      </Button>
+    </form>
+  );
+}
+
+function AddServiceJobEquipmentForm({ jobId }: { jobId: string }) {
+  const [state, formAction, pending] = useActionState(addServiceJobEquipmentAction, undefined);
+  useActionToast(state, pending, "Equipment added.");
+
+  return (
+    <form action={formAction} className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+      <input type="hidden" name="jobId" value={jobId} />
+      <div>
+        <Label htmlFor={`eq_product_${jobId}`}>Product / item</Label>
+        <Input id={`eq_product_${jobId}`} name="productName" placeholder="e.g. Front bumper" required />
+      </div>
+      <div>
+        <Label htmlFor={`eq_brand_${jobId}`}>Brand (optional)</Label>
+        <Input id={`eq_brand_${jobId}`} name="brand" />
+      </div>
+      <div>
+        <Label htmlFor={`eq_model_${jobId}`}>Model (optional)</Label>
+        <Input id={`eq_model_${jobId}`} name="model" />
+      </div>
+      <div>
+        <Label htmlFor={`eq_serial_${jobId}`}>Serial no (optional)</Label>
+        <Input id={`eq_serial_${jobId}`} name="serialNo" />
+      </div>
+      <div>
+        <Label htmlFor={`eq_warranty_${jobId}`}>Warranty no (optional)</Label>
+        <Input id={`eq_warranty_${jobId}`} name="warrantyNo" />
+      </div>
+      <div>
+        <Label htmlFor={`eq_defect_${jobId}`}>Defect type (optional)</Label>
+        <Input id={`eq_defect_${jobId}`} name="defectType" />
+      </div>
+      <div className="sm:col-span-2">
+        <Label htmlFor={`eq_remarks_${jobId}`}>Remarks (optional)</Label>
+        <Input id={`eq_remarks_${jobId}`} name="remarks" />
+      </div>
+      <Button type="submit" disabled={pending} variant="outline" className="sm:col-span-4 sm:w-fit">
+        {pending ? "Adding..." : "Add equipment"}
       </Button>
     </form>
   );

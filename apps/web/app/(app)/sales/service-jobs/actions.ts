@@ -1,7 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addServiceJobLine, createServiceJob, removeServiceJobLine, serviceJobInput, serviceJobLineInput, setServiceJobStatus } from "@erp/core/sales";
+import {
+  addServiceJobEquipment,
+  addServiceJobLine,
+  createServiceJob,
+  removeServiceJobEquipment,
+  removeServiceJobLine,
+  serviceJobEquipmentInput,
+  serviceJobInput,
+  serviceJobLineInput,
+  setServiceJobStatus,
+} from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
 import { listCustomFieldDefinitions, parseCustomFieldValues } from "@erp/core/custom-fields";
@@ -83,6 +93,56 @@ export async function removeServiceJobLineAction(jobId: string, lineId: string):
     await removeServiceJobLine(tenantId, jobId, lineId);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to remove line" };
+  }
+
+  revalidatePath("/sales/service-jobs");
+  return {};
+}
+
+export async function addServiceJobEquipmentAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertFeature(tenantId, "service_jobs");
+  await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE);
+
+  const jobId = formData.get("jobId");
+  if (typeof jobId !== "string" || !jobId) return { error: "Missing service job." };
+
+  const parsed = serviceJobEquipmentInput.safeParse({
+    productName: formData.get("productName"),
+    brand: formData.get("brand") || undefined,
+    model: formData.get("model") || undefined,
+    serialNo: formData.get("serialNo") || undefined,
+    warrantyNo: formData.get("warrantyNo") || undefined,
+    defectType: formData.get("defectType") || undefined,
+    remarks: formData.get("remarks") || undefined,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await addServiceJobEquipment(tenantId, jobId, parsed.data);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to add equipment" };
+  }
+
+  revalidatePath("/sales/service-jobs");
+  return {};
+}
+
+export async function removeServiceJobEquipmentAction(jobId: string, equipmentId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertFeature(tenantId, "service_jobs");
+  await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE);
+
+  try {
+    await removeServiceJobEquipment(tenantId, jobId, equipmentId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to remove equipment" };
   }
 
   revalidatePath("/sales/service-jobs");

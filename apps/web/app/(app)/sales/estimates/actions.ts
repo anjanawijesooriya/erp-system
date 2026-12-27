@@ -1,7 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createEstimate, estimateInput, setEstimateStatus } from "@erp/core/sales";
+import {
+  addEstimateLine,
+  createEstimate,
+  estimateInput,
+  estimateLineInput,
+  removeEstimateLine,
+  setEstimateStatus,
+} from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
@@ -18,6 +25,7 @@ export async function createEstimateAction(
     customerId: formData.get("customerId"),
     description: formData.get("description"),
     amount: formData.get("amount"),
+    insuranceCompany: formData.get("insuranceCompany") || undefined,
   });
 
   if (!parsed.success) {
@@ -28,6 +36,52 @@ export async function createEstimateAction(
     await createEstimate(tenantId, parsed.data);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to create estimate" };
+  }
+
+  revalidatePath("/sales/estimates");
+  return {};
+}
+
+export async function addEstimateLineAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertFeature(tenantId, "estimates");
+  await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE);
+
+  const estimateId = formData.get("estimateId");
+  if (typeof estimateId !== "string" || !estimateId) return { error: "Missing estimate." };
+
+  const parsed = estimateLineInput.safeParse({
+    description: formData.get("description"),
+    qty: formData.get("qty") || undefined,
+    unitPrice: formData.get("unitPrice") || undefined,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await addEstimateLine(tenantId, estimateId, parsed.data);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to add line" };
+  }
+
+  revalidatePath("/sales/estimates");
+  return {};
+}
+
+export async function removeEstimateLineAction(estimateId: string, lineId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertFeature(tenantId, "estimates");
+  await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE);
+
+  try {
+    await removeEstimateLine(tenantId, estimateId, lineId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to remove line" };
   }
 
   revalidatePath("/sales/estimates");

@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@erp/db";
-import { serviceJobs, serviceJobLines } from "@erp/db/schema";
+import { serviceJobs, serviceJobLines, serviceJobEquipment } from "@erp/db/schema";
 
 export const serviceJobInput = z.object({
   customerId: z.string().uuid(),
@@ -19,11 +19,26 @@ export const serviceJobLineInput = z.object({
 });
 export type ServiceJobLineInput = z.infer<typeof serviceJobLineInput>;
 
+export const serviceJobEquipmentInput = z.object({
+  productName: z.string().min(1),
+  brand: z.string().optional(),
+  model: z.string().optional(),
+  serialNo: z.string().optional(),
+  warrantyNo: z.string().optional(),
+  defectType: z.string().optional(),
+  remarks: z.string().optional(),
+});
+export type ServiceJobEquipmentInput = z.infer<typeof serviceJobEquipmentInput>;
+
 export async function listServiceJobs(tenantId: string) {
   return db.query.serviceJobs.findMany({
     where: eq(serviceJobs.tenantId, tenantId),
     orderBy: desc(serviceJobs.createdAt),
-    with: { customer: true, lines: { with: { productVariant: true, technician: true } } },
+    with: {
+      customer: true,
+      lines: { with: { productVariant: true, technician: true } },
+      equipment: true,
+    },
   });
 }
 
@@ -75,6 +90,32 @@ export async function removeServiceJobLine(tenantId: string, jobId: string, line
   if (!job) throw new Error("Service job not found");
 
   await db.delete(serviceJobLines).where(and(eq(serviceJobLines.id, lineId), eq(serviceJobLines.serviceJobId, jobId)));
+}
+
+/** Equipment the customer brought in for diagnostic/repair — matches AsipBook's per-item intake table (brand/model/serial/warranty/defect), separate from the job's own one-line itemDescription. */
+export async function addServiceJobEquipment(tenantId: string, jobId: string, input: ServiceJobEquipmentInput) {
+  const job = await db.query.serviceJobs.findFirst({
+    where: and(eq(serviceJobs.id, jobId), eq(serviceJobs.tenantId, tenantId)),
+  });
+  if (!job) throw new Error("Service job not found");
+
+  const [row] = await db
+    .insert(serviceJobEquipment)
+    .values({ serviceJobId: jobId, ...input })
+    .returning();
+  if (!row) throw new Error("Failed to add equipment");
+  return row;
+}
+
+export async function removeServiceJobEquipment(tenantId: string, jobId: string, equipmentId: string) {
+  const job = await db.query.serviceJobs.findFirst({
+    where: and(eq(serviceJobs.id, jobId), eq(serviceJobs.tenantId, tenantId)),
+  });
+  if (!job) throw new Error("Service job not found");
+
+  await db
+    .delete(serviceJobEquipment)
+    .where(and(eq(serviceJobEquipment.id, equipmentId), eq(serviceJobEquipment.serviceJobId, jobId)));
 }
 
 export async function setServiceJobStatus(
