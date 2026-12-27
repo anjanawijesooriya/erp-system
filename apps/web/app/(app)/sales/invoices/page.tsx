@@ -6,6 +6,8 @@ import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { getVariantOptions } from "@/lib/product-options";
 import { ReceiptIcon } from "@/components/icons";
+import { ReportExportBar } from "@/components/report-export";
+import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 import { SalesInvoicesClient } from "./invoice-client";
 
 export default async function SalesInvoicesPage() {
@@ -21,10 +23,20 @@ export default async function SalesInvoicesPage() {
   const ready = branches.length > 0 && customers.length > 0 && variants.length > 0;
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
-      <PageHeader title="Sales invoices" description="Bills sent to customers." icon={<ReceiptIcon className="h-5 w-5" />} />
+    <main className="mx-auto max-w-5xl p-8 print:max-w-none">
+      <ReportPrintHeader title="Invoice Detail Report" />
+      <div className="print:hidden">
+        <PageHeader title="Sales invoices" description="Bills sent to customers." icon={<ReceiptIcon className="h-5 w-5" />} />
+        {canCreate && !ready && <p className="mb-6 text-sm text-slate-500">Add a customer and a product before invoicing.</p>}
+      </div>
 
-      {canCreate && !ready && <p className="mb-6 text-sm text-slate-500">Add a customer and a product before invoicing.</p>}
+      {invoices.length > 0 && (
+        <ReportExportBar
+          filename="invoice-detail-report"
+          headers={["Invoice", "Customer", "Date", "Total", "Status"]}
+          rows={invoices.map((i) => [i.docNumber, i.customer?.name ?? "", i.invoiceDate, Number(i.totalAmount), i.status])}
+        />
+      )}
 
       <SalesInvoicesClient
         invoices={invoices}
@@ -33,6 +45,7 @@ export default async function SalesInvoicesPage() {
         variants={variants}
         canCreate={canCreate && ready}
       />
+      <ReportPrintFooter />
     </main>
   );
 }

@@ -72,7 +72,7 @@ export function SalesInvoicesClient({
 
   return (
     <>
-      <div className="mb-4 flex items-end justify-between gap-3">
+      <div className="mb-4 flex items-end justify-between gap-3 print:hidden">
         <p className="text-sm text-slate-500">
           {invoices.length} invoice{invoices.length === 1 ? "" : "s"} · {totalThisPage.toLocaleString()} total shown
         </p>
@@ -84,7 +84,7 @@ export function SalesInvoicesClient({
         )}
       </div>
 
-      <Card className="mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-4">
+      <Card className="mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-4 print:hidden">
         <div>
           <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Customer</label>
           <select
@@ -197,12 +197,14 @@ export function SalesInvoicesClient({
               })}
             </tbody>
           </table>
-          <Pagination
-            page={pageSafe}
-            totalPages={totalPages}
-            onChange={setPage}
-            summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          />
+          <div className="print:hidden">
+            <Pagination
+              page={pageSafe}
+              totalPages={totalPages}
+              onChange={setPage}
+              summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+            />
+          </div>
         </Card>
       )}
 
