@@ -19,8 +19,8 @@ export interface SupplierCashBookEntry {
  * "how much have we paid out, and to whom" that the Payables Aging report
  * (what's still owed) doesn't give you. Optionally scoped to one supplier.
  */
-export async function getSupplierCashBook(tenantId: string, supplierId?: string): Promise<SupplierCashBookEntry[]> {
-  const payments = await listSupplierPayments(tenantId);
+export async function getSupplierCashBook(tenantId: string, supplierId?: string, branchId?: string): Promise<SupplierCashBookEntry[]> {
+  const payments = await listSupplierPayments(tenantId, branchId);
   const filtered = (supplierId ? payments.filter((p) => p.supplierId === supplierId) : payments)
     .slice()
     .sort((a, b) => a.paymentDate.localeCompare(b.paymentDate) || a.createdAt.getTime() - b.createdAt.getTime());

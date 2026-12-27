@@ -2,6 +2,7 @@ import { listCheques } from "@erp/core/accounting";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { AccessRestricted } from "@/components/access-restricted";
 import { getBranchOptions } from "@/lib/branch-options";
@@ -12,9 +13,10 @@ import { ChequesClient } from "./cheques-client";
 export default async function ChequesPage() {
   const { tenantId, userId } = await requireSession();
   if (!(await can(userId, PERMISSIONS.CHEQUE_MANAGE))) return <AccessRestricted />;
+  const branchId = await getActiveBranchFilter(tenantId);
 
   const [cheques, branches, customers, suppliers, canManage] = await Promise.all([
-    listCheques(tenantId),
+    listCheques(tenantId, branchId),
     getBranchOptions(tenantId),
     getCustomerOptions(tenantId),
     getSupplierOptions(tenantId),

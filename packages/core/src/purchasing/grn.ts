@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { goodsReceiptNotes, goodsReceiptNoteLines, purchaseOrders } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
@@ -101,9 +101,11 @@ export async function createGrn(tenantId: string, userId: string, input: GrnInpu
   });
 }
 
-export async function listGrns(tenantId: string) {
+export async function listGrns(tenantId: string, branchId?: string) {
   return db.query.goodsReceiptNotes.findMany({
-    where: eq(goodsReceiptNotes.tenantId, tenantId),
+    where: branchId
+      ? and(eq(goodsReceiptNotes.tenantId, tenantId), eq(goodsReceiptNotes.branchId, branchId))
+      : eq(goodsReceiptNotes.tenantId, tenantId),
     orderBy: (g, { desc }) => [desc(g.createdAt)],
     with: { lines: { with: { productVariant: { with: { product: true } } } }, supplier: true, warehouse: true, purchaseOrder: true },
   });

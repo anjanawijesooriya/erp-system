@@ -34,10 +34,12 @@ interface Estimate {
 export function EstimatesClient({
   estimates,
   customers,
+  branches,
   canManage,
 }: {
   estimates: Estimate[];
   customers: { id: string; label: string }[];
+  branches: { id: string; name: string }[];
   canManage: boolean;
 }) {
   const [state, formAction, pending] = useActionState(createEstimateAction, undefined);
@@ -79,6 +81,19 @@ export function EstimatesClient({
                 ))}
               </Select>
             </div>
+            {branches.length > 0 && (
+              <div>
+                <Label htmlFor="branchId">Branch (optional)</Label>
+                <Select id="branchId" name="branchId" defaultValue="">
+                  <option value="">— Not set —</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div>
               <Label htmlFor="description">Description</Label>
               <Input id="description" name="description" placeholder="e.g. Front bumper repair & painting" required />

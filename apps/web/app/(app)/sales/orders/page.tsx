@@ -3,6 +3,7 @@ import { listStockOnHand } from "@erp/core/inventory";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { getVariantOptions } from "@/lib/product-options";
@@ -11,8 +12,9 @@ import { SalesOrdersClient } from "./order-client";
 
 export default async function SalesOrdersPage() {
   const { tenantId, userId } = await requireSession();
+  const branchId = await getActiveBranchFilter(tenantId);
   const [orders, branches, customers, variants, stock, canCreate, canCancel] = await Promise.all([
-    listSalesOrders(tenantId),
+    listSalesOrders(tenantId, branchId),
     getBranchOptions(tenantId),
     getCustomerOptions(tenantId),
     getVariantOptions(tenantId),

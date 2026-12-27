@@ -19,6 +19,7 @@ export async function createBankAccountAction(
     branchName: formData.get("branchName") || undefined,
     accountNumber: formData.get("accountNumber") || undefined,
     openingBalance: formData.get("openingBalance") || undefined,
+    branchId: formData.get("branchId") || undefined,
   });
 
   if (!parsed.success) {

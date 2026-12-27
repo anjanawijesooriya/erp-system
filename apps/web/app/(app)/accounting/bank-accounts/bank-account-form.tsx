@@ -11,7 +11,13 @@ import { createBankAccountAction } from "./actions";
 const inputClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm shadow-sm transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
 
-export function BankAccountForm({ onDone }: { onDone: () => void }) {
+export function BankAccountForm({
+  branches,
+  onDone,
+}: {
+  branches: { id: string; name: string }[];
+  onDone: () => void;
+}) {
   const [state, formAction, pending] = useActionState(createBankAccountAction, undefined);
   const toast = useToast();
   const wasPending = useRef(false);
@@ -52,7 +58,7 @@ export function BankAccountForm({ onDone }: { onDone: () => void }) {
           <input name="bankName" placeholder="e.g. Commercial Bank" className={inputClass} />
         </div>
         <div>
-          <Label>Branch (optional)</Label>
+          <Label>Bank&apos;s branch (optional)</Label>
           <input name="branchName" placeholder="e.g. Anamaduwa" className={inputClass} />
         </div>
         <div>
@@ -63,6 +69,19 @@ export function BankAccountForm({ onDone }: { onDone: () => void }) {
           <Label>Opening balance</Label>
           <input name="openingBalance" type="number" step="0.01" defaultValue={0} className={inputClass} />
         </div>
+        {branches.length > 0 && (
+          <div className="col-span-3">
+            <Label>Dedicated to branch (optional)</Label>
+            <select name="branchId" defaultValue="" className={inputClass}>
+              <option value="">— Shared, usable by every branch —</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </FormBody>
       <FormFooter>
         <Button type="submit" disabled={pending} className="gap-1.5">

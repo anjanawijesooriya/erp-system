@@ -26,6 +26,7 @@ export async function createShipmentAction(
 
   const parsed = shipmentInput.safeParse({
     customerId: formData.get("customerId"),
+    branchId: formData.get("branchId") || undefined,
     invoiceId: formData.get("invoiceId") || undefined,
     courierName: formData.get("courierName"),
     provider: formData.get("provider") || undefined,
@@ -69,6 +70,7 @@ export async function setShipmentStatusAction(
 
 const bookDhlShipmentFormInput = dhlShipmentInput.extend({
   customerId: z.string().uuid(),
+  branchId: z.string().uuid().optional(),
   invoiceId: z.string().uuid().optional(),
   codAmount: z.coerce.number().positive().optional(),
 });
@@ -83,6 +85,7 @@ export async function bookDhlShipmentAction(
 
   const parsed = bookDhlShipmentFormInput.safeParse({
     customerId: formData.get("customerId"),
+    branchId: formData.get("branchId") || undefined,
     invoiceId: formData.get("invoiceId") || undefined,
     receiverName: formData.get("receiverName"),
     receiverPhone: formData.get("receiverPhone"),
@@ -104,6 +107,7 @@ export async function bookDhlShipmentAction(
 
     await createShipment(tenantId, {
       customerId: parsed.data.customerId,
+      branchId: parsed.data.branchId,
       invoiceId: parsed.data.invoiceId,
       courierName: "DHL Express",
       provider: "dhl",

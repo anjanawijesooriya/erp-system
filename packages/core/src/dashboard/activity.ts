@@ -1,6 +1,6 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@erp/db";
-import { customers, salesInvoices, stockMovements, productVariants, products } from "@erp/db/schema";
+import { customers, salesInvoices, stockMovements, productVariants, products, warehouses } from "@erp/db/schema";
 
 export interface ActivityEvent {
   at: string;
@@ -14,10 +14,13 @@ export interface ActivityEvent {
  * merges timestamps already captured by existing records instead of adding
  * that plumbing everywhere just for this widget.
  */
-export async function listRecentActivity(tenantId: string, limit = 12): Promise<ActivityEvent[]> {
+/** Customers are tenant-wide master data (no branchId on the table), so "new customer added" events always show regardless of branchId. */
+export async function listRecentActivity(tenantId: string, limit = 12, branchId?: string): Promise<ActivityEvent[]> {
   const [invoices, newCustomers, movements] = await Promise.all([
     db.query.salesInvoices.findMany({
-      where: eq(salesInvoices.tenantId, tenantId),
+      where: branchId
+        ? and(eq(salesInvoices.tenantId, tenantId), eq(salesInvoices.branchId, branchId))
+        : eq(salesInvoices.tenantId, tenantId),
       orderBy: [desc(salesInvoices.createdAt)],
       limit,
       with: { customer: true },
@@ -38,7 +41,13 @@ export async function listRecentActivity(tenantId: string, limit = 12): Promise<
       .from(stockMovements)
       .innerJoin(productVariants, eq(productVariants.id, stockMovements.productVariantId))
       .innerJoin(products, eq(products.id, productVariants.productId))
-      .where(eq(stockMovements.tenantId, tenantId))
+      .innerJoin(warehouses, eq(warehouses.id, stockMovements.warehouseId))
+      .where(
+        and(
+          eq(stockMovements.tenantId, tenantId),
+          branchId ? eq(warehouses.branchId, branchId) : undefined,
+        ),
+      )
       .orderBy(desc(stockMovements.createdAt))
       .limit(limit),
   ]);

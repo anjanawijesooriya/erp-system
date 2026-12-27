@@ -36,9 +36,11 @@ export async function createPurchaseOrder(tenantId: string, userId: string, inpu
   });
 }
 
-export async function listPurchaseOrders(tenantId: string) {
+export async function listPurchaseOrders(tenantId: string, branchId?: string) {
   return db.query.purchaseOrders.findMany({
-    where: eq(purchaseOrders.tenantId, tenantId),
+    where: branchId
+      ? and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.branchId, branchId))
+      : eq(purchaseOrders.tenantId, tenantId),
     orderBy: (po, { desc }) => [desc(po.createdAt)],
     with: { lines: { with: { productVariant: { with: { product: true } } } }, supplier: true },
   });
@@ -51,9 +53,13 @@ export async function listPurchaseOrders(tenantId: string) {
  * several partial receipts), so a partly-received PO only offers what's
  * still owed.
  */
-export async function listOutstandingPurchaseOrders(tenantId: string) {
+export async function listOutstandingPurchaseOrders(tenantId: string, branchId?: string) {
   const orders = await db.query.purchaseOrders.findMany({
-    where: and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.status, "open")),
+    where: and(
+      eq(purchaseOrders.tenantId, tenantId),
+      eq(purchaseOrders.status, "open"),
+      branchId ? eq(purchaseOrders.branchId, branchId) : undefined,
+    ),
     with: { lines: true },
     orderBy: (po, { desc }) => [desc(po.createdAt)],
   });

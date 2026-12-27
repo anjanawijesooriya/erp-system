@@ -2,6 +2,7 @@ import { listQuotations } from "@erp/core/sales";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { getVariantOptions } from "@/lib/product-options";
@@ -10,8 +11,9 @@ import { QuotationsClient } from "./quotation-client";
 
 export default async function QuotationsPage() {
   const { tenantId, userId } = await requireSession();
+  const branchId = await getActiveBranchFilter(tenantId);
   const [quotations, branches, customers, variants, canCreate, canCancel, canConvert] = await Promise.all([
-    listQuotations(tenantId),
+    listQuotations(tenantId, branchId),
     getBranchOptions(tenantId),
     getCustomerOptions(tenantId),
     getVariantOptions(tenantId),

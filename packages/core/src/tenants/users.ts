@@ -59,6 +59,16 @@ export async function reactivateUser(tenantId: string, userId: string) {
   return row;
 }
 
+export async function updateOwnProfile(tenantId: string, userId: string, input: { name: string }) {
+  const [row] = await db
+    .update(users)
+    .set({ name: input.name, updatedAt: new Date() })
+    .where(and(eq(users.id, userId), eq(users.tenantId, tenantId)))
+    .returning();
+  if (!row) throw new Error("User not found");
+  return row;
+}
+
 export class IncorrectPasswordError extends Error {
   constructor() {
     super("Current password is incorrect.");

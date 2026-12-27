@@ -35,6 +35,7 @@ interface InvoiceOption {
   id: string;
   docNumber: string;
   customerId: string;
+  warehouseId: string | null;
   lines: { productVariantId: string; qty: number }[];
 }
 

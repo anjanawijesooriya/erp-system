@@ -1,6 +1,6 @@
 import { relations } from "drizzle-orm";
 import { boolean, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { tenants } from "./tenants";
+import { tenants, branches } from "./tenants";
 import { users } from "./users";
 import { customers, suppliers } from "./parties";
 import { productVariants } from "./catalog";
@@ -32,6 +32,7 @@ export const serviceJobs = pgTable("service_jobs", {
   customerId: uuid("customer_id")
     .notNull()
     .references(() => customers.id, { onDelete: "restrict" }),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
   itemDescription: text("item_description").notNull(),
   status: serviceJobStatusEnum("status").notNull().default("open"),
   note: text("note"),
@@ -45,6 +46,7 @@ export const serviceJobs = pgTable("service_jobs", {
 
 export const serviceJobsRelations = relations(serviceJobs, ({ one, many }) => ({
   customer: one(customers, { fields: [serviceJobs.customerId], references: [customers.id] }),
+  branch: one(branches, { fields: [serviceJobs.branchId], references: [branches.id] }),
   lines: many(serviceJobLines),
   equipment: many(serviceJobEquipment),
 }));
@@ -101,6 +103,7 @@ export const estimates = pgTable("estimates", {
   customerId: uuid("customer_id")
     .notNull()
     .references(() => customers.id, { onDelete: "restrict" }),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
   description: text("description").notNull(),
   amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
   insuranceCompany: text("insurance_company"),
@@ -111,6 +114,7 @@ export const estimates = pgTable("estimates", {
 
 export const estimatesRelations = relations(estimates, ({ one, many }) => ({
   customer: one(customers, { fields: [estimates.customerId], references: [customers.id] }),
+  branch: one(branches, { fields: [estimates.branchId], references: [branches.id] }),
   lines: many(estimateLines),
 }));
 
@@ -394,6 +398,7 @@ export const shipments = pgTable("shipments", {
   customerId: uuid("customer_id")
     .notNull()
     .references(() => customers.id, { onDelete: "restrict" }),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
   invoiceId: uuid("invoice_id").references(() => salesInvoices.id, { onDelete: "set null" }),
   courierName: text("courier_name").notNull(),
   provider: courierProviderEnum("provider").notNull().default("manual"),
@@ -410,5 +415,6 @@ export const shipments = pgTable("shipments", {
 
 export const shipmentsRelations = relations(shipments, ({ one }) => ({
   customer: one(customers, { fields: [shipments.customerId], references: [customers.id] }),
+  branch: one(branches, { fields: [shipments.branchId], references: [branches.id] }),
   invoice: one(salesInvoices, { fields: [shipments.invoiceId], references: [salesInvoices.id] }),
 }));

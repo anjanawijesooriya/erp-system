@@ -22,9 +22,11 @@ export async function createProductionOrder(
   return row;
 }
 
-export async function listProductionOrders(tenantId: string) {
+export async function listProductionOrders(tenantId: string, branchId?: string) {
   return db.query.productionOrders.findMany({
-    where: eq(productionOrders.tenantId, tenantId),
+    where: branchId
+      ? and(eq(productionOrders.tenantId, tenantId), eq(productionOrders.branchId, branchId))
+      : eq(productionOrders.tenantId, tenantId),
     with: { branch: true, warehouse: true, bom: { with: { outputVariant: true } } },
     orderBy: (t, { desc }) => [desc(t.createdAt)],
   });

@@ -2,6 +2,7 @@ import { listBankAccounts } from "@erp/core/accounting";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getBranchOptions } from "@/lib/branch-options";
 import { AccessRestricted } from "@/components/access-restricted";
 import { ModuleGate } from "@/components/module-gate";
 import { BuildingIcon } from "@/components/icons";
@@ -11,8 +12,9 @@ export default async function BankAccountsPage() {
   const { tenantId, userId } = await requireSession();
   if (!(await can(userId, PERMISSIONS.ACCOUNT_MANAGE))) return <AccessRestricted />;
 
-  const [accounts, canManage] = await Promise.all([
+  const [accounts, branches, canManage] = await Promise.all([
     listBankAccounts(tenantId),
+    getBranchOptions(tenantId),
     can(userId, PERMISSIONS.ACCOUNT_MANAGE),
   ]);
 
@@ -26,6 +28,7 @@ export default async function BankAccountsPage() {
     openingBalance: a.openingBalance,
     isActive: a.isActive,
     ledgerAccountCode: a.ledgerAccount.code,
+    dedicatedBranchName: a.branch?.name ?? null,
   }));
 
   return (
@@ -37,7 +40,7 @@ export default async function BankAccountsPage() {
           icon={<BuildingIcon className="h-5 w-5" />}
         />
 
-        <BankAccountsClient accounts={rows} canManage={canManage} />
+        <BankAccountsClient accounts={rows} branches={branches} canManage={canManage} />
       </main>
     </ModuleGate>
   );

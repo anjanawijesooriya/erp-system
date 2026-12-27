@@ -18,6 +18,7 @@ export async function createAppointmentAction(
     participantType: formData.get("participantType") || "customer",
     customerId: formData.get("customerId") || undefined,
     supplierId: formData.get("supplierId") || undefined,
+    branchId: formData.get("branchId") || undefined,
     otherParticipantName: formData.get("otherParticipantName") || undefined,
     title: formData.get("title"),
     scheduledAt: formData.get("scheduledAt"),

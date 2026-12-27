@@ -5,15 +5,18 @@ import { returnableDeposits } from "@erp/db/schema";
 
 export const returnableDepositInput = z.object({
   customerId: z.string().uuid(),
+  branchId: z.string().uuid().optional(),
   itemName: z.string().min(1),
   quantity: z.coerce.number().positive().default(1),
   depositAmount: z.coerce.number().positive(),
 });
 export type ReturnableDepositInput = z.infer<typeof returnableDepositInput>;
 
-export async function listReturnableDeposits(tenantId: string) {
+export async function listReturnableDeposits(tenantId: string, branchId?: string) {
   return db.query.returnableDeposits.findMany({
-    where: eq(returnableDeposits.tenantId, tenantId),
+    where: branchId
+      ? and(eq(returnableDeposits.tenantId, tenantId), eq(returnableDeposits.branchId, branchId))
+      : eq(returnableDeposits.tenantId, tenantId),
     orderBy: desc(returnableDeposits.createdAt),
     with: { customer: true },
   });
@@ -25,6 +28,7 @@ export async function createReturnableDeposit(tenantId: string, input: Returnabl
     .values({
       tenantId,
       customerId: input.customerId,
+      branchId: input.branchId,
       itemName: input.itemName,
       quantity: input.quantity.toString(),
       depositAmount: input.depositAmount.toString(),

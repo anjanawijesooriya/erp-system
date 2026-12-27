@@ -27,6 +27,7 @@ export async function createServiceJobAction(
 
   const parsed = serviceJobInput.safeParse({
     customerId: formData.get("customerId"),
+    branchId: formData.get("branchId") || undefined,
     itemDescription: formData.get("itemDescription"),
     note: formData.get("note") || undefined,
   });

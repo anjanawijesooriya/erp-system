@@ -5,6 +5,8 @@ import { listCustomFieldDefinitions } from "@erp/core/custom-fields";
 import { listTenantUsers } from "@erp/core/tenants";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
+import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { getVariantOptions } from "@/lib/product-options";
 import { CogIcon } from "@/components/icons";
@@ -42,9 +44,11 @@ export default async function ServiceJobsPage() {
 }
 
 async function ServiceJobsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
-  const [jobs, customers, canManage, customFields, variants, staff] = await Promise.all([
-    listServiceJobs(tenantId),
+  const branchId = await getActiveBranchFilter(tenantId);
+  const [jobs, customers, branches, canManage, customFields, variants, staff] = await Promise.all([
+    listServiceJobs(tenantId, branchId),
     getCustomerOptions(tenantId),
+    getBranchOptions(tenantId),
     can(userId, PERMISSIONS.SERVICE_JOB_MANAGE),
     listCustomFieldDefinitions(tenantId, "service_job"),
     getVariantOptions(tenantId),
@@ -71,6 +75,7 @@ async function ServiceJobsBody({ tenantId, userId }: { tenantId: string; userId:
       <ServiceJobsClient
         jobs={jobs}
         customers={customers}
+        branches={branches}
         canManage={canManage}
         customFields={customFields}
         variants={variants}

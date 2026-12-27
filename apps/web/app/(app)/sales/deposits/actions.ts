@@ -16,6 +16,7 @@ export async function createReturnableDepositAction(
 
   const parsed = returnableDepositInput.safeParse({
     customerId: formData.get("customerId"),
+    branchId: formData.get("branchId") || undefined,
     itemName: formData.get("itemName"),
     quantity: formData.get("quantity"),
     depositAmount: formData.get("depositAmount"),

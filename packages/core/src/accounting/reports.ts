@@ -17,6 +17,7 @@ const DEBIT_NORMAL_TYPES = new Set(["asset", "expense"]);
 export async function getTrialBalance(
   tenantId: string,
   range?: { from?: string; to?: string },
+  branchId?: string,
 ): Promise<TrialBalanceRow[]> {
   const rows = await db
     .select({
@@ -34,6 +35,7 @@ export async function getTrialBalance(
         eq(ledgerAccounts.tenantId, tenantId),
         range?.from ? gte(journalEntries.entryDate, range.from) : undefined,
         range?.to ? lte(journalEntries.entryDate, range.to) : undefined,
+        branchId ? eq(journalEntries.branchId, branchId) : undefined,
       ),
     )
     .groupBy(ledgerAccounts.code, ledgerAccounts.name, ledgerAccounts.type)
@@ -66,8 +68,9 @@ export interface ProfitAndLossResult {
 export async function getProfitAndLoss(
   tenantId: string,
   range: { from: string; to: string },
+  branchId?: string,
 ): Promise<ProfitAndLossResult> {
-  const trialBalance = await getTrialBalance(tenantId, range);
+  const trialBalance = await getTrialBalance(tenantId, range, branchId);
 
   const income = trialBalance
     .filter((r) => r.type === "income")
@@ -106,8 +109,8 @@ export interface BalanceSheetResult {
  * own equity line instead; assets should equal liabilities + equity +
  * unclosedNetIncome.
  */
-export async function getBalanceSheet(tenantId: string, asOf: string): Promise<BalanceSheetResult> {
-  const trialBalance = await getTrialBalance(tenantId, { to: asOf });
+export async function getBalanceSheet(tenantId: string, asOf: string, branchId?: string): Promise<BalanceSheetResult> {
+  const trialBalance = await getTrialBalance(tenantId, { to: asOf }, branchId);
 
   const assets = trialBalance
     .filter((r) => r.type === "asset")
@@ -149,7 +152,7 @@ export interface MonthlyFinancialRow {
  * trend chart. One aggregation query grouped by month and account type,
  * not `months` separate `getProfitAndLoss` calls.
  */
-export async function getMonthlyRevenueExpense(tenantId: string, months = 6): Promise<MonthlyFinancialRow[]> {
+export async function getMonthlyRevenueExpense(tenantId: string, months = 6, branchId?: string): Promise<MonthlyFinancialRow[]> {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
   const from = start.toISOString().slice(0, 10);
@@ -169,6 +172,7 @@ export async function getMonthlyRevenueExpense(tenantId: string, months = 6): Pr
         eq(ledgerAccounts.tenantId, tenantId),
         gte(journalEntries.entryDate, from),
         sql`${ledgerAccounts.type} in ('income', 'expense')`,
+        branchId ? eq(journalEntries.branchId, branchId) : undefined,
       ),
     )
     .groupBy(sql`to_char(${journalEntries.entryDate}, 'YYYY-MM')`, ledgerAccounts.type);
@@ -204,7 +208,7 @@ export interface DailyFinancialRow {
  * (zero-filled for every day, not just days with activity) — the P&L
  * calendar view, one aggregation query grouped by day and account type.
  */
-export async function getDailyProfitAndLoss(tenantId: string, month: string): Promise<DailyFinancialRow[]> {
+export async function getDailyProfitAndLoss(tenantId: string, month: string, branchId?: string): Promise<DailyFinancialRow[]> {
   const [year, mon] = month.split("-").map(Number);
   const daysInMonth = new Date(year!, mon!, 0).getDate();
   const from = `${month}-01`;
@@ -226,6 +230,7 @@ export async function getDailyProfitAndLoss(tenantId: string, month: string): Pr
         gte(journalEntries.entryDate, from),
         lte(journalEntries.entryDate, to),
         sql`${ledgerAccounts.type} in ('income', 'expense')`,
+        branchId ? eq(journalEntries.branchId, branchId) : undefined,
       ),
     )
     .groupBy(sql`to_char(${journalEntries.entryDate}, 'YYYY-MM-DD')`, ledgerAccounts.type);

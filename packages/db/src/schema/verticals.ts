@@ -1,6 +1,6 @@
 import { relations } from "drizzle-orm";
 import { boolean, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { tenants } from "./tenants";
+import { tenants, branches } from "./tenants";
 import { customers, suppliers } from "./parties";
 
 /**
@@ -45,6 +45,7 @@ export const appointments = pgTable("appointments", {
   participantType: appointmentParticipantTypeEnum("participant_type").notNull().default("customer"),
   customerId: uuid("customer_id").references(() => customers.id, { onDelete: "restrict" }),
   supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "restrict" }),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
   otherParticipantName: text("other_participant_name"),
   title: text("title").notNull(),
   scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
@@ -60,6 +61,7 @@ export const appointments = pgTable("appointments", {
 export const appointmentsRelations = relations(appointments, ({ one }) => ({
   customer: one(customers, { fields: [appointments.customerId], references: [customers.id] }),
   supplier: one(suppliers, { fields: [appointments.supplierId], references: [suppliers.id] }),
+  branch: one(branches, { fields: [appointments.branchId], references: [branches.id] }),
 }));
 
 // --- Route distribution (wholesale) -------------------------------------

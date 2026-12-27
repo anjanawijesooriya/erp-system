@@ -3,6 +3,8 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
+import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { ReceiptIcon } from "@/components/icons";
 import { EstimatesClient } from "./estimates-client";
@@ -35,11 +37,13 @@ export default async function EstimatesPage() {
 }
 
 async function EstimatesBody({ tenantId, userId }: { tenantId: string; userId: string }) {
-  const [estimates, customers, canManage] = await Promise.all([
-    listEstimates(tenantId),
+  const branchId = await getActiveBranchFilter(tenantId);
+  const [estimates, customers, branches, canManage] = await Promise.all([
+    listEstimates(tenantId, branchId),
     getCustomerOptions(tenantId),
+    getBranchOptions(tenantId),
     can(userId, PERMISSIONS.ESTIMATE_MANAGE),
   ]);
 
-  return <EstimatesClient estimates={estimates} customers={customers} canManage={canManage} />;
+  return <EstimatesClient estimates={estimates} customers={customers} branches={branches} canManage={canManage} />;
 }

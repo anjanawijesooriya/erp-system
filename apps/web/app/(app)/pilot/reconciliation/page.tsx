@@ -3,6 +3,7 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { getBranchOptions } from "@/lib/branch-options";
 import { ClipboardIcon } from "@/components/icons";
 import { ReconciliationEntryForm } from "./reconciliation-form";
@@ -15,8 +16,9 @@ const METRIC_LABELS: Record<string, string> = {
 
 export default async function ReconciliationPage() {
   const { tenantId, userId } = await requireSession();
+  const branchId = await getActiveBranchFilter(tenantId);
   const [rows, branches, canManage] = await Promise.all([
-    getReconciliationComparison(tenantId),
+    getReconciliationComparison(tenantId, branchId),
     getBranchOptions(tenantId),
     can(userId, PERMISSIONS.RECONCILIATION_MANAGE),
   ]);

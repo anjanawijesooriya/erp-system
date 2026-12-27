@@ -3,6 +3,7 @@ import { listWarehouses, listStockOnHand } from "@erp/core/inventory";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { getBranchOptions } from "@/lib/branch-options";
 import { ClipboardIcon } from "@/components/icons";
@@ -15,9 +16,10 @@ export default async function ProductionPage() {
   const { tenantId, userId } = await requireSession();
   const canManage = await can(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE);
   if (!canManage) return <AccessRestricted />;
+  const branchId = await getActiveBranchFilter(tenantId);
 
   const [orders, branches, warehouses, boms, stock] = await Promise.all([
-    listProductionOrders(tenantId),
+    listProductionOrders(tenantId, branchId),
     getBranchOptions(tenantId),
     listWarehouses(tenantId),
     listBoms(tenantId),

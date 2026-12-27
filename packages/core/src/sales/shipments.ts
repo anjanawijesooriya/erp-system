@@ -8,6 +8,7 @@ const courierProviderSchema = z.enum(["manual", "fardar", "koombiyo", "dhl"]);
 
 export const shipmentInput = z.object({
   customerId: z.string().uuid(),
+  branchId: z.string().uuid().optional(),
   invoiceId: z.string().uuid().optional(),
   courierName: z.string().min(1),
   provider: courierProviderSchema.optional(),
@@ -18,9 +19,11 @@ export const shipmentInput = z.object({
 });
 export type ShipmentInput = z.infer<typeof shipmentInput>;
 
-export async function listShipments(tenantId: string) {
+export async function listShipments(tenantId: string, branchId?: string) {
   return db.query.shipments.findMany({
-    where: eq(shipments.tenantId, tenantId),
+    where: branchId
+      ? and(eq(shipments.tenantId, tenantId), eq(shipments.branchId, branchId))
+      : eq(shipments.tenantId, tenantId),
     orderBy: desc(shipments.createdAt),
     with: { customer: true, invoice: true },
   });
@@ -32,6 +35,7 @@ export async function createShipment(tenantId: string, input: ShipmentInput) {
     .values({
       tenantId,
       customerId: input.customerId,
+      branchId: input.branchId,
       invoiceId: input.invoiceId,
       courierName: input.courierName,
       provider: input.provider ?? "manual",

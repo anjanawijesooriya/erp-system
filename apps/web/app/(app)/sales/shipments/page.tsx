@@ -3,6 +3,8 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
+import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { TruckIcon } from "@/components/icons";
 import { ShipmentsClient } from "./shipments-client";
@@ -35,9 +37,11 @@ export default async function ShipmentsPage() {
 }
 
 async function ShipmentsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
-  const [shipments, customers, invoices, integrations, canManage, dhlConfigured] = await Promise.all([
-    listShipments(tenantId),
+  const branchId = await getActiveBranchFilter(tenantId);
+  const [shipments, customers, branches, invoices, integrations, canManage, dhlConfigured] = await Promise.all([
+    listShipments(tenantId, branchId),
     getCustomerOptions(tenantId),
+    getBranchOptions(tenantId),
     listSalesInvoices(tenantId),
     listCourierIntegrations(tenantId),
     can(userId, PERMISSIONS.SHIPMENT_MANAGE),
@@ -60,6 +64,7 @@ async function ShipmentsBody({ tenantId, userId }: { tenantId: string; userId: s
     <ShipmentsClient
       shipments={shipments}
       customers={customers}
+      branches={branches}
       invoices={invoiceOptions}
       enabledProviders={enabledProviders}
       dhlConfigured={dhlConfigured}

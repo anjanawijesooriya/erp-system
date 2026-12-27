@@ -1,6 +1,7 @@
 import { listPayablesAging } from "@erp/core/purchasing";
 import { PageHeader, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
@@ -25,7 +26,8 @@ const BUCKET_TONE: Record<string, "default" | "accent" | "amber" | "rose"> = {
 
 export default async function PayablesAgingPage() {
   const { tenantId } = await requireSession();
-  const rows = await listPayablesAging(tenantId);
+  const branchId = await getActiveBranchFilter(tenantId);
+  const rows = await listPayablesAging(tenantId, branchId);
 
   const totalsByBucket = Object.fromEntries(
     Object.keys(BUCKET_LABELS).map((bucket) => [

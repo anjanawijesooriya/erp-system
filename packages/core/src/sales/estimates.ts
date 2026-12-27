@@ -5,6 +5,7 @@ import { estimates, estimateLines } from "@erp/db/schema";
 
 export const estimateInput = z.object({
   customerId: z.string().uuid(),
+  branchId: z.string().uuid().optional(),
   description: z.string().min(1),
   amount: z.coerce.number().positive(),
   insuranceCompany: z.string().optional(),
@@ -18,9 +19,11 @@ export const estimateLineInput = z.object({
 });
 export type EstimateLineInput = z.infer<typeof estimateLineInput>;
 
-export async function listEstimates(tenantId: string) {
+export async function listEstimates(tenantId: string, branchId?: string) {
   return db.query.estimates.findMany({
-    where: eq(estimates.tenantId, tenantId),
+    where: branchId
+      ? and(eq(estimates.tenantId, tenantId), eq(estimates.branchId, branchId))
+      : eq(estimates.tenantId, tenantId),
     orderBy: desc(estimates.createdAt),
     with: { customer: true, lines: true },
   });
@@ -32,6 +35,7 @@ export async function createEstimate(tenantId: string, input: EstimateInput) {
     .values({
       tenantId,
       customerId: input.customerId,
+      branchId: input.branchId,
       description: input.description,
       amount: input.amount.toString(),
       insuranceCompany: input.insuranceCompany,

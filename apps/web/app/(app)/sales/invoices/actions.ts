@@ -29,6 +29,7 @@ export async function createSalesInvoiceAction(
 
   const parsed = salesInvoiceInput.safeParse({
     branchId: formData.get("branchId"),
+    warehouseId: formData.get("warehouseId") || undefined,
     customerId: formData.get("customerId"),
     invoiceDate: formData.get("invoiceDate"),
     note: formData.get("note") || undefined,

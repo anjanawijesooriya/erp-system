@@ -2,6 +2,7 @@ import { getAccountingOverview, getAgingSummary, getMonthlyRevenueExpense, getPr
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { AccessRestricted } from "@/components/access-restricted";
 import { AgingChart, ExpenseBreakdownChart, RevenueExpenseChart } from "@/components/charts";
@@ -18,12 +19,13 @@ function startOfMonth() {
 export default async function AccountingOverviewPage() {
   const { tenantId, userId } = await requireSession();
   if (!(await can(userId, PERMISSIONS.REPORTS_FINANCIAL_VIEW))) return <AccessRestricted />;
+  const branchId = await getActiveBranchFilter(tenantId);
 
   const [overview, monthlyFinancials, aging, mtdPl] = await Promise.all([
-    getAccountingOverview(tenantId),
-    getMonthlyRevenueExpense(tenantId, 6),
-    getAgingSummary(tenantId),
-    getProfitAndLoss(tenantId, { from: startOfMonth(), to: today() }),
+    getAccountingOverview(tenantId, branchId),
+    getMonthlyRevenueExpense(tenantId, 6, branchId),
+    getAgingSummary(tenantId, branchId),
+    getProfitAndLoss(tenantId, { from: startOfMonth(), to: today() }, branchId),
   ]);
 
   const netProfitMtd = Number(mtdPl.netProfit);

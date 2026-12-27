@@ -9,6 +9,7 @@ import { Sheet } from "@erp/ui/sheet";
 import { useToast } from "@erp/ui/toast";
 import { PlusIcon, BuildingIcon, SwapIcon } from "@/components/icons";
 import { WarehouseForm } from "./warehouse-form";
+import { BranchForm } from "./branch-form";
 import { setBranchSyncModeAction, syncBranchNowAction, syncAllBranchesAction } from "./actions";
 
 interface BranchSync {
@@ -59,6 +60,7 @@ export function WarehousesClient({
   canManage: boolean;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
+  const [createBranchOpen, setCreateBranchOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const show = useToast();
@@ -94,7 +96,11 @@ export function WarehousesClient({
   return (
     <>
       {canManage && (
-        <div className="mb-6 flex justify-end">
+        <div className="mb-6 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setCreateBranchOpen(true)} className="gap-1.5">
+            <PlusIcon className="h-4 w-4" />
+            Add branch
+          </Button>
           <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
             <PlusIcon className="h-4 w-4" />
             Add warehouse
@@ -240,6 +246,16 @@ export function WarehousesClient({
         icon={<BuildingIcon className="h-4 w-4" />}
       >
         <WarehouseForm branches={branches} />
+      </Sheet>
+
+      <Sheet
+        open={createBranchOpen}
+        onClose={() => setCreateBranchOpen(false)}
+        title="New branch"
+        description="Add a physical location your business operates from — it'll show up in the header's branch switcher and in reports."
+        icon={<BuildingIcon className="h-4 w-4" />}
+      >
+        <BranchForm />
       </Sheet>
     </>
   );

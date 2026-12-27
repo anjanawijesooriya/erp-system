@@ -10,7 +10,7 @@ import { productVariants, products, stockBalances, stockMovements, tenants, ware
  * ledger, no extra column needed. Either way, quantity itself is never
  * recomputed here — it's still the materialized stockBalances total.
  */
-export async function getStockValuation(tenantId: string) {
+export async function getStockValuation(tenantId: string, branchId?: string) {
   const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) });
   const method = tenant?.inventoryValuationMethod ?? "weighted_average";
 
@@ -28,7 +28,12 @@ export async function getStockValuation(tenantId: string) {
     .innerJoin(warehouses, eq(warehouses.id, stockBalances.warehouseId))
     .innerJoin(productVariants, eq(productVariants.id, stockBalances.productVariantId))
     .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(and(eq(stockBalances.tenantId, tenantId)))
+    .where(
+      and(
+        eq(stockBalances.tenantId, tenantId),
+        branchId ? eq(warehouses.branchId, branchId) : undefined,
+      ),
+    )
     .groupBy(
       stockBalances.warehouseId,
       warehouses.name,

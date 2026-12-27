@@ -3,12 +3,20 @@ import { z } from "zod";
 import { db } from "@erp/db";
 import { bankAccounts, ledgerAccounts } from "@erp/db/schema";
 
-export async function listBankAccounts(tenantId: string) {
-  return db.query.bankAccounts.findMany({
+/**
+ * `visibleToBranchId`, when given, returns an account only if it's shared
+ * (no `branchId` — usable by every branch) or dedicated to that branch —
+ * the same "shared vs. dedicated" rule warehouses use. Omit it to see
+ * every account tenant-wide (e.g. Settings → Bank accounts).
+ */
+export async function listBankAccounts(tenantId: string, visibleToBranchId?: string) {
+  const accounts = await db.query.bankAccounts.findMany({
     where: eq(bankAccounts.tenantId, tenantId),
     orderBy: (b, { asc }) => [asc(b.name)],
-    with: { ledgerAccount: true },
+    with: { ledgerAccount: true, branch: true },
   });
+  if (!visibleToBranchId) return accounts;
+  return accounts.filter((a) => !a.branchId || a.branchId === visibleToBranchId);
 }
 
 export const bankAccountInput = z.object({
@@ -18,6 +26,8 @@ export const bankAccountInput = z.object({
   branchName: z.string().max(200).optional(),
   accountNumber: z.string().max(64).optional(),
   openingBalance: z.coerce.number().default(0),
+  /** The tenant's own branch this account is dedicated to — distinct from `branchName` (the bank's own branch, e.g. "Commercial Bank - Colombo"). Omit for a shared account usable by every branch. */
+  branchId: z.string().uuid().optional(),
 });
 export type BankAccountInput = z.infer<typeof bankAccountInput>;
 
@@ -53,6 +63,7 @@ export async function createBankAccount(tenantId: string, input: BankAccountInpu
       .values({
         tenantId,
         ledgerAccountId: ledgerAccount.id,
+        branchId: input.branchId,
         accountType: input.accountType,
         name: input.name,
         bankName: input.bankName,

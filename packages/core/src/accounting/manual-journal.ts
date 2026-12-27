@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@erp/db";
 import { journalEntries } from "@erp/db/schema";
@@ -66,9 +66,11 @@ export async function voidJournalEntry(tenantId: string, userId: string, branchI
   return db.transaction((tx) => reverseJournalEntry(tx, tenantId, branchId, userId, entryId));
 }
 
-export async function listJournalEntries(tenantId: string) {
+export async function listJournalEntries(tenantId: string, branchId?: string) {
   return db.query.journalEntries.findMany({
-    where: eq(journalEntries.tenantId, tenantId),
+    where: branchId
+      ? and(eq(journalEntries.tenantId, tenantId), eq(journalEntries.branchId, branchId))
+      : eq(journalEntries.tenantId, tenantId),
     orderBy: [desc(journalEntries.entryDate), desc(journalEntries.createdAt)],
     with: { lines: { with: { account: true } } },
   });

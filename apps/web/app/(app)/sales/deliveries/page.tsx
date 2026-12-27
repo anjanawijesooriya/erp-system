@@ -3,6 +3,7 @@ import { listWarehouses, listStockOnHand } from "@erp/core/inventory";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { getVariantOptions } from "@/lib/product-options";
@@ -11,8 +12,9 @@ import { DeliveriesClient } from "./delivery-client";
 
 export default async function DeliveriesPage() {
   const { tenantId, userId } = await requireSession();
+  const branchId = await getActiveBranchFilter(tenantId);
   const [deliveries, branches, warehouses, customers, variants, invoices, stock, canCreate] = await Promise.all([
-    listDeliveries(tenantId),
+    listDeliveries(tenantId, branchId),
     getBranchOptions(tenantId),
     listWarehouses(tenantId),
     getCustomerOptions(tenantId),
@@ -26,6 +28,7 @@ export default async function DeliveriesPage() {
     id: inv.id,
     docNumber: inv.docNumber,
     customerId: inv.customerId,
+    warehouseId: inv.warehouseId,
     lines: inv.lines.map((l) => ({ productVariantId: l.productVariantId, qty: Number(l.qty) })),
   }));
   const stockRows = stock.map((s) => ({ warehouseId: s.warehouseId, productVariantId: s.productVariantId, quantity: Number(s.quantity) }));

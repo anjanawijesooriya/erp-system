@@ -37,9 +37,9 @@ export async function recordCheque(tenantId: string, userId: string, input: Cheq
   return row;
 }
 
-export async function listCheques(tenantId: string) {
+export async function listCheques(tenantId: string, branchId?: string) {
   return db.query.cheques.findMany({
-    where: eq(cheques.tenantId, tenantId),
+    where: branchId ? and(eq(cheques.tenantId, tenantId), eq(cheques.branchId, branchId)) : eq(cheques.tenantId, tenantId),
     orderBy: [desc(cheques.chequeDate)],
     with: { customer: true, supplier: true },
   });

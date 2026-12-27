@@ -16,10 +16,12 @@ export function SalesInvoiceForm({
   branches,
   customers,
   variants,
+  warehouses,
 }: {
   branches: { id: string; name: string }[];
   customers: { id: string; label: string }[];
   variants: { id: string; label: string }[];
+  warehouses: { id: string; name: string }[];
 }) {
   const [state, formAction, pending] = useActionState(createSalesInvoiceAction, undefined);
   useActionToast(state, pending, "Sales invoice recorded.");
@@ -52,6 +54,19 @@ export function SalesInvoiceForm({
             ))}
           </select>
         </div>
+        {warehouses.length > 0 && (
+          <div>
+            <Label>Warehouse (optional)</Label>
+            <select name="warehouseId" defaultValue="" className={inputClass}>
+              <option value="">— Not set —</option>
+              {warehouses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <Label>Customer</Label>
           <select name="customerId" required className={inputClass}>

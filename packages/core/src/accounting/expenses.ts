@@ -53,9 +53,13 @@ export async function listExpenseAccounts(tenantId: string) {
 }
 
 /** Expenses recorded through this screen specifically — journal entries tagged `referenceType: "expense"`, not every expense-type posting (COGS from a sale, payroll, etc. use their own reference types). */
-export async function listExpenses(tenantId: string) {
+export async function listExpenses(tenantId: string, branchId?: string) {
   return db.query.journalEntries.findMany({
-    where: and(eq(journalEntries.tenantId, tenantId), eq(journalEntries.referenceType, "expense")),
+    where: and(
+      eq(journalEntries.tenantId, tenantId),
+      eq(journalEntries.referenceType, "expense"),
+      branchId ? eq(journalEntries.branchId, branchId) : undefined,
+    ),
     orderBy: [desc(journalEntries.entryDate), desc(journalEntries.createdAt)],
     with: { lines: { with: { account: true } }, branch: true },
   });

@@ -5,6 +5,7 @@ import { serviceJobs, serviceJobLines, serviceJobEquipment } from "@erp/db/schem
 
 export const serviceJobInput = z.object({
   customerId: z.string().uuid(),
+  branchId: z.string().uuid().optional(),
   itemDescription: z.string().min(1),
   note: z.string().optional(),
 });
@@ -30,9 +31,11 @@ export const serviceJobEquipmentInput = z.object({
 });
 export type ServiceJobEquipmentInput = z.infer<typeof serviceJobEquipmentInput>;
 
-export async function listServiceJobs(tenantId: string) {
+export async function listServiceJobs(tenantId: string, branchId?: string) {
   return db.query.serviceJobs.findMany({
-    where: eq(serviceJobs.tenantId, tenantId),
+    where: branchId
+      ? and(eq(serviceJobs.tenantId, tenantId), eq(serviceJobs.branchId, branchId))
+      : eq(serviceJobs.tenantId, tenantId),
     orderBy: desc(serviceJobs.createdAt),
     with: {
       customer: true,
@@ -52,6 +55,7 @@ export async function createServiceJob(
     .values({
       tenantId,
       customerId: input.customerId,
+      branchId: input.branchId,
       itemDescription: input.itemDescription,
       note: input.note,
       customFieldValues: customFieldValues ?? {},

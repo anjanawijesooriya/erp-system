@@ -1,7 +1,9 @@
 import { listSalesInvoices } from "@erp/core/sales";
+import { listWarehouses } from "@erp/core/inventory";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { getVariantOptions } from "@/lib/product-options";
@@ -12,11 +14,13 @@ import { SalesInvoicesClient } from "./invoice-client";
 
 export default async function SalesInvoicesPage() {
   const { tenantId, userId } = await requireSession();
-  const [invoices, branches, customers, variants, canCreate] = await Promise.all([
-    listSalesInvoices(tenantId),
+  const branchId = await getActiveBranchFilter(tenantId);
+  const [invoices, branches, customers, variants, warehouses, canCreate] = await Promise.all([
+    listSalesInvoices(tenantId, branchId),
     getBranchOptions(tenantId),
     getCustomerOptions(tenantId),
     getVariantOptions(tenantId),
+    listWarehouses(tenantId),
     can(userId, PERMISSIONS.SALES_INVOICE_CREATE),
   ]);
 
@@ -43,6 +47,7 @@ export default async function SalesInvoicesPage() {
         branches={branches}
         customers={customers}
         variants={variants}
+        warehouses={warehouses.map((w) => ({ id: w.id, name: w.name }))}
         canCreate={canCreate && ready}
       />
       <ReportPrintFooter />

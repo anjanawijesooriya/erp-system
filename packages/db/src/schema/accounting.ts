@@ -139,6 +139,8 @@ export const bankAccounts = pgTable("bank_accounts", {
   ledgerAccountId: uuid("ledger_account_id")
     .notNull()
     .references(() => ledgerAccounts.id, { onDelete: "restrict" }),
+  /** Null = shared across all branches (today's default). Set = this account is dedicated to one branch. */
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
   accountType: bankAccountTypeEnum("account_type").notNull().default("bank"),
   name: text("name").notNull(),
   bankName: text("bank_name"),
@@ -205,6 +207,7 @@ export const bankAccountsRelations = relations(bankAccounts, ({ one }) => ({
     fields: [bankAccounts.ledgerAccountId],
     references: [ledgerAccounts.id],
   }),
+  branch: one(branches, { fields: [bankAccounts.branchId], references: [branches.id] }),
 }));
 
 export const bankReconciliationsRelations = relations(bankReconciliations, ({ many, one }) => ({

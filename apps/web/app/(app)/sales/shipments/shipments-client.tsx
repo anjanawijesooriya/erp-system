@@ -45,6 +45,7 @@ const PROVIDER_LABELS: Record<Shipment["provider"], string> = {
 export function ShipmentsClient({
   shipments,
   customers,
+  branches,
   invoices,
   enabledProviders,
   dhlConfigured,
@@ -52,6 +53,7 @@ export function ShipmentsClient({
 }: {
   shipments: Shipment[];
   customers: { id: string; label: string }[];
+  branches: { id: string; name: string }[];
   invoices: InvoiceOption[];
   enabledProviders: { value: string; label: string }[];
   dhlConfigured: boolean;
@@ -66,6 +68,7 @@ export function ShipmentsClient({
   const useLiveDhl = (p: string) => p === "dhl" && dhlConfigured;
 
   const [customerId, setCustomerId] = useState("");
+  const [branchId, setBranchId] = useState("");
   const [invoiceId, setInvoiceId] = useState("");
   const [provider, setProvider] = useState("manual");
   const [isCod, setIsCod] = useState(false);
@@ -118,6 +121,19 @@ export function ShipmentsClient({
                 ))}
               </Select>
             </div>
+            {branches.length > 0 && (
+              <div>
+                <Label htmlFor="branchId">Branch (optional)</Label>
+                <Select id="branchId" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+                  <option value="">— Not set —</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div>
               <Label htmlFor="invoiceId">Linked invoice (optional)</Label>
               <Select id="invoiceId" value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}>
@@ -164,6 +180,7 @@ export function ShipmentsClient({
           {!useLiveDhl(provider) ? (
             <form action={formAction} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <input type="hidden" name="customerId" value={customerId} />
+              <input type="hidden" name="branchId" value={branchId} />
               <input type="hidden" name="invoiceId" value={invoiceId} />
               <input type="hidden" name="provider" value={provider} />
               <div className="sm:col-span-2">
@@ -222,6 +239,7 @@ export function ShipmentsClient({
           ) : (
             <form action={dhlFormAction} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <input type="hidden" name="customerId" value={customerId} />
+              <input type="hidden" name="branchId" value={branchId} />
               <input type="hidden" name="invoiceId" value={invoiceId} />
               <p className="sm:col-span-4 -mb-1 text-xs text-slate-500">
                 This calls DHL&apos;s live API and gets back a real AWB/tracking number — fill in the receiver&apos;s

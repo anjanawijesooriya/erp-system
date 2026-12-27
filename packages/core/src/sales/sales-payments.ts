@@ -151,9 +151,11 @@ export async function markSalesInvoicePaid(
   });
 }
 
-export async function listSalesPayments(tenantId: string) {
+export async function listSalesPayments(tenantId: string, branchId?: string) {
   return db.query.salesPayments.findMany({
-    where: eq(salesPayments.tenantId, tenantId),
+    where: branchId
+      ? and(eq(salesPayments.tenantId, tenantId), eq(salesPayments.branchId, branchId))
+      : eq(salesPayments.tenantId, tenantId),
     orderBy: (p, { desc }) => [desc(p.createdAt)],
     with: { allocations: { with: { invoice: true } }, customer: true },
   });

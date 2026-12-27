@@ -141,9 +141,11 @@ export async function createSupplierPayment(tenantId: string, userId: string, in
   });
 }
 
-export async function listSupplierPayments(tenantId: string) {
+export async function listSupplierPayments(tenantId: string, branchId?: string) {
   return db.query.supplierPayments.findMany({
-    where: eq(supplierPayments.tenantId, tenantId),
+    where: branchId
+      ? and(eq(supplierPayments.tenantId, tenantId), eq(supplierPayments.branchId, branchId))
+      : eq(supplierPayments.tenantId, tenantId),
     orderBy: (p, { desc }) => [desc(p.createdAt)],
     with: { allocations: { with: { invoice: true } }, supplier: true },
   });

@@ -39,9 +39,11 @@ export async function createQuotation(tenantId: string, userId: string, input: Q
   });
 }
 
-export async function listQuotations(tenantId: string) {
+export async function listQuotations(tenantId: string, branchId?: string) {
   return db.query.quotations.findMany({
-    where: eq(quotations.tenantId, tenantId),
+    where: branchId
+      ? and(eq(quotations.tenantId, tenantId), eq(quotations.branchId, branchId))
+      : eq(quotations.tenantId, tenantId),
     orderBy: (q, { desc }) => [desc(q.createdAt)],
     with: { lines: { with: { productVariant: true } }, customer: true },
   });

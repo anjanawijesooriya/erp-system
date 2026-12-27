@@ -23,6 +23,7 @@ export async function createEstimateAction(
 
   const parsed = estimateInput.safeParse({
     customerId: formData.get("customerId"),
+    branchId: formData.get("branchId") || undefined,
     description: formData.get("description"),
     amount: formData.get("amount"),
     insuranceCompany: formData.get("insuranceCompany") || undefined,

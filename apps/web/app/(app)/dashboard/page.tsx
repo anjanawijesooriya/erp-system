@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { customers, suppliers, tenants } from "@erp/db/schema";
 import { requireSession } from "@/lib/session";
+import { getActiveBranch } from "@/lib/active-branch";
 import { getStockValuation, getSalesByDay, getTopProducts, getMonthlySales, getDailyCollectionByMethod } from "@erp/core/reports";
 import { getMonthlyRevenueExpense, listCheques } from "@erp/core/accounting";
 import { listReceivablesAging, listSalesInvoices } from "@erp/core/sales";
@@ -48,6 +49,8 @@ function TrendChip({ value, flip = false }: { value: number | null; flip?: boole
 
 export default async function DashboardPage() {
   const { tenantId, userId } = await requireSession();
+  const activeBranch = await getActiveBranch(tenantId);
+  const branchId = activeBranch?.isHeadOffice ? undefined : activeBranch?.id;
   const today = daysAgo(0);
   const yesterday = daysAgo(1);
   const fortnightAgo = daysAgo(13);
@@ -81,20 +84,20 @@ export default async function DashboardPage() {
       .where(eq(customers.tenantId, tenantId))
       .then((rows) => rows.filter((c) => new Date(c.createdAt) >= new Date(monthAgo)).length),
     db.select().from(suppliers).where(eq(suppliers.tenantId, tenantId)).then((r) => r.length),
-    getSalesByDay(tenantId, { from: fortnightAgo, to: today }),
-    getMonthlyRevenueExpense(tenantId, 6),
-    getStockValuation(tenantId),
-    listReceivablesAging(tenantId),
-    listSalesInvoices(tenantId),
+    getSalesByDay(tenantId, { from: fortnightAgo, to: today }, branchId),
+    getMonthlyRevenueExpense(tenantId, 6, branchId),
+    getStockValuation(tenantId, branchId),
+    listReceivablesAging(tenantId, branchId),
+    listSalesInvoices(tenantId, branchId),
     listWidgetPreferences(tenantId, userId),
-    getTopProducts(tenantId, { from: monthAgo, to: today }, 5),
+    getTopProducts(tenantId, { from: monthAgo, to: today }, 5, branchId),
     getCustomerDistribution(tenantId),
-    listPayablesAging(tenantId),
-    getDailyCollectionByMethod(tenantId, { from: fortnightAgo, to: today }),
-    getMonthlySales(tenantId, 12),
-    listRecentActivity(tenantId, 10),
-    listCheques(tenantId),
-    listGrns(tenantId),
+    listPayablesAging(tenantId, branchId),
+    getDailyCollectionByMethod(tenantId, { from: fortnightAgo, to: today }, branchId),
+    getMonthlySales(tenantId, 12, branchId),
+    listRecentActivity(tenantId, 10, branchId),
+    listCheques(tenantId, branchId),
+    listGrns(tenantId, branchId),
   ]);
 
   const todaysSales = salesByDay.find((d) => d.day === today);
@@ -478,7 +481,10 @@ export default async function DashboardPage() {
           <h1 className="text-[23px] font-semibold tracking-tight text-slate-900">
             {greeting}{tenant ? `, ${tenant.name}` : ""}
           </h1>
-          <p className="mt-1 text-[13.5px] text-slate-500">Here&apos;s what&apos;s happening today, {dateLabel}.</p>
+          <p className="mt-1 text-[13.5px] text-slate-500">
+            Here&apos;s what&apos;s happening today, {dateLabel}
+            {branchId && activeBranch ? ` — showing ${activeBranch.name}` : ""}.
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <Badge tone="accent" className="gap-1.5 rounded-full px-3 py-1.5">

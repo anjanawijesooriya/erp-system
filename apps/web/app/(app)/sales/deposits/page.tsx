@@ -3,6 +3,8 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
+import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
@@ -39,9 +41,11 @@ export default async function ReturnableDepositsPage() {
 }
 
 async function DepositsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
-  const [deposits, customers, canManage] = await Promise.all([
-    listReturnableDeposits(tenantId),
+  const branchId = await getActiveBranchFilter(tenantId);
+  const [deposits, customers, branches, canManage] = await Promise.all([
+    listReturnableDeposits(tenantId, branchId),
     getCustomerOptions(tenantId),
+    getBranchOptions(tenantId),
     can(userId, PERMISSIONS.DEPOSIT_MANAGE),
   ]);
 
@@ -63,7 +67,7 @@ async function DepositsBody({ tenantId, userId }: { tenantId: string; userId: st
           ])}
         />
       )}
-      <DepositsClient deposits={deposits} customers={customers} canManage={canManage} />
+      <DepositsClient deposits={deposits} customers={customers} branches={branches} canManage={canManage} />
       <ReportPrintFooter />
     </>
   );

@@ -35,6 +35,8 @@ export type SalesOrderInput = z.infer<typeof salesOrderInput>;
 
 export const salesInvoiceInput = z.object({
   branchId: z.string().uuid(),
+  /** The warehouse goods are expected to ship from — optional, since a business may have no warehouses set up yet, or only one. Carried onto the invoice purely as a hint; stock is only actually deducted when a delivery is posted, which defaults its own warehouse from this when linked back to the invoice. */
+  warehouseId: z.string().uuid().optional(),
   customerId: z.string().uuid(),
   salesOrderId: z.string().uuid().optional(),
   invoiceDate: z.string().min(1),

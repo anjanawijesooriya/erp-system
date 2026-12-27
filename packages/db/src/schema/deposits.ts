@@ -1,6 +1,6 @@
 import { relations } from "drizzle-orm";
 import { numeric, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { tenants } from "./tenants";
+import { tenants, branches } from "./tenants";
 import { customers } from "./parties";
 
 /**
@@ -22,6 +22,7 @@ export const returnableDeposits = pgTable("returnable_deposits", {
   customerId: uuid("customer_id")
     .notNull()
     .references(() => customers.id, { onDelete: "restrict" }),
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
   itemName: text("item_name").notNull(),
   quantity: numeric("quantity", { precision: 12, scale: 2 }).notNull().default("1"),
   depositAmount: numeric("deposit_amount", { precision: 14, scale: 2 }).notNull(),
@@ -34,4 +35,5 @@ export const returnableDeposits = pgTable("returnable_deposits", {
 
 export const returnableDepositsRelations = relations(returnableDeposits, ({ one }) => ({
   customer: one(customers, { fields: [returnableDeposits.customerId], references: [customers.id] }),
+  branch: one(branches, { fields: [returnableDeposits.branchId], references: [branches.id] }),
 }));

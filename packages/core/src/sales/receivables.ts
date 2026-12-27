@@ -16,7 +16,7 @@ export interface ReceivablesAgingRow {
 }
 
 /** One row per outstanding (unpaid or partially paid) sales invoice, bucketed by days past due. */
-export async function listReceivablesAging(tenantId: string): Promise<ReceivablesAgingRow[]> {
+export async function listReceivablesAging(tenantId: string, branchId?: string): Promise<ReceivablesAgingRow[]> {
   const rows = await db
     .select({
       invoiceId: salesInvoices.id,
@@ -31,7 +31,11 @@ export async function listReceivablesAging(tenantId: string): Promise<Receivable
     .innerJoin(customers, eq(customers.id, salesInvoices.customerId))
     .leftJoin(salesPaymentAllocations, eq(salesPaymentAllocations.invoiceId, salesInvoices.id))
     .where(
-      and(eq(salesInvoices.tenantId, tenantId), sql`${salesInvoices.status} not in ('paid', 'cancelled')`),
+      and(
+        eq(salesInvoices.tenantId, tenantId),
+        sql`${salesInvoices.status} not in ('paid', 'cancelled')`,
+        branchId ? eq(salesInvoices.branchId, branchId) : undefined,
+      ),
     )
     .groupBy(salesInvoices.id, salesInvoices.customerId, customers.name);
 

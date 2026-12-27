@@ -7,8 +7,8 @@ export interface DateRange {
   to: string;
 }
 
-/** Sales totals per calendar day, from invoiced amounts (not delivered — matches "sales" as billed). */
-export async function getSalesByDay(tenantId: string, range: DateRange) {
+/** Sales totals per calendar day, from invoiced amounts (not delivered — matches "sales" as billed). Pass branchId to scope to one branch, e.g. the header's "working as" branch switcher. */
+export async function getSalesByDay(tenantId: string, range: DateRange, branchId?: string) {
   return db
     .select({
       day: salesInvoices.invoiceDate,
@@ -22,6 +22,7 @@ export async function getSalesByDay(tenantId: string, range: DateRange) {
         eq(salesInvoices.tenantId, tenantId),
         gte(salesInvoices.invoiceDate, range.from),
         lte(salesInvoices.invoiceDate, range.to),
+        branchId ? eq(salesInvoices.branchId, branchId) : undefined,
       ),
     )
     .groupBy(salesInvoices.invoiceDate)
@@ -29,7 +30,7 @@ export async function getSalesByDay(tenantId: string, range: DateRange) {
 }
 
 /** Monthly sales totals for the trailing `months` calendar months (this month inclusive), zero-filled for months with no invoices. */
-export async function getMonthlySales(tenantId: string, months = 12) {
+export async function getMonthlySales(tenantId: string, months = 12, branchId?: string) {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
   const from = start.toISOString().slice(0, 10);
@@ -42,7 +43,13 @@ export async function getMonthlySales(tenantId: string, months = 12) {
     })
     .from(salesInvoices)
     .innerJoin(salesInvoiceLines, eq(salesInvoiceLines.invoiceId, salesInvoices.id))
-    .where(and(eq(salesInvoices.tenantId, tenantId), gte(salesInvoices.invoiceDate, from)))
+    .where(
+      and(
+        eq(salesInvoices.tenantId, tenantId),
+        gte(salesInvoices.invoiceDate, from),
+        branchId ? eq(salesInvoices.branchId, branchId) : undefined,
+      ),
+    )
     .groupBy(sql`to_char(${salesInvoices.invoiceDate}::date, 'YYYY-MM')`);
 
   const byMonth = new Map(rows.map((r) => [r.month, r]));
@@ -55,7 +62,7 @@ export async function getMonthlySales(tenantId: string, months = 12) {
 }
 
 /** Daily totals per payment method (cash/card/etc.) over the given range — "collection" meaning cash actually received, not invoiced. */
-export async function getDailyCollectionByMethod(tenantId: string, range: DateRange) {
+export async function getDailyCollectionByMethod(tenantId: string, range: DateRange, branchId?: string) {
   const rows = await db
     .select({
       day: salesPayments.paymentDate,
@@ -63,7 +70,14 @@ export async function getDailyCollectionByMethod(tenantId: string, range: DateRa
       total: sql<string>`coalesce(sum(${salesPayments.amount}), 0)`,
     })
     .from(salesPayments)
-    .where(and(eq(salesPayments.tenantId, tenantId), gte(salesPayments.paymentDate, range.from), lte(salesPayments.paymentDate, range.to)))
+    .where(
+      and(
+        eq(salesPayments.tenantId, tenantId),
+        gte(salesPayments.paymentDate, range.from),
+        lte(salesPayments.paymentDate, range.to),
+        branchId ? eq(salesPayments.branchId, branchId) : undefined,
+      ),
+    )
     .groupBy(salesPayments.paymentDate, salesPayments.method)
     .orderBy(salesPayments.paymentDate);
 
@@ -79,7 +93,7 @@ export async function getDailyCollectionByMethod(tenantId: string, range: DateRa
   return Array.from(byDay.values()).sort((a, b) => a.day.localeCompare(b.day));
 }
 
-export async function getTopProducts(tenantId: string, range: DateRange, limit = 10) {
+export async function getTopProducts(tenantId: string, range: DateRange, limit = 10, branchId?: string) {
   return db
     .select({
       productVariantId: productVariants.id,
@@ -97,6 +111,7 @@ export async function getTopProducts(tenantId: string, range: DateRange, limit =
         eq(salesInvoices.tenantId, tenantId),
         gte(salesInvoices.invoiceDate, range.from),
         lte(salesInvoices.invoiceDate, range.to),
+        branchId ? eq(salesInvoices.branchId, branchId) : undefined,
       ),
     )
     .groupBy(productVariants.id, productVariants.sku, products.name)

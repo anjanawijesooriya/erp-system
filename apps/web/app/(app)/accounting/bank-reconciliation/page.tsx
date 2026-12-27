@@ -2,6 +2,7 @@ import { listBankAccountTransactions, listBankAccounts, listReconciliations } fr
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { AccessRestricted } from "@/components/access-restricted";
 import { BuildingIcon } from "@/components/icons";
@@ -16,8 +17,9 @@ export default async function BankReconciliationPage({
   if (!(await can(userId, PERMISSIONS.BANK_RECONCILIATION_MANAGE))) return <AccessRestricted />;
 
   const { account } = await searchParams;
+  const branchId = await getActiveBranchFilter(tenantId);
   const [namedAccounts, canManage] = await Promise.all([
-    listBankAccounts(tenantId),
+    listBankAccounts(tenantId, branchId),
     can(userId, PERMISSIONS.BANK_RECONCILIATION_MANAGE),
   ]);
 

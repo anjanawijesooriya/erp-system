@@ -435,6 +435,34 @@
       "when": 1798368429099,
       "tag": "0061_lazy_angel",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798382729698,
+      "tag": "0062_chief_dust",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798387019760,
+      "tag": "0063_flippant_blue_blade",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1798387277590,
+      "tag": "0064_goofy_arclight",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798388705203,
+      "tag": "0065_shiny_proteus",
+      "breakpoints": true
     }
   ]
 }

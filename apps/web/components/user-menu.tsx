@@ -49,7 +49,9 @@ export function UserMenu({ tenantName, email, children }: { tenantName: string; 
             <p className="text-sm font-medium text-slate-900">{tenantName}</p>
             <p className="text-xs text-slate-500">{email}</p>
           </div>
-          <div className="p-0.5">{children}</div>
+          <div className="p-0.5" onClick={() => setOpen(false)}>
+            {children}
+          </div>
         </div>
       )}
     </div>

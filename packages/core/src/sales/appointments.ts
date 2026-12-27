@@ -8,6 +8,7 @@ export const appointmentInput = z
     participantType: z.enum(["customer", "supplier", "other"]).default("customer"),
     customerId: z.string().uuid().optional(),
     supplierId: z.string().uuid().optional(),
+    branchId: z.string().uuid().optional(),
     otherParticipantName: z.string().max(200).optional(),
     title: z.string().min(1),
     scheduledAt: z.coerce.date(),
@@ -23,9 +24,11 @@ export const appointmentInput = z
   });
 export type AppointmentInput = z.infer<typeof appointmentInput>;
 
-export async function listAppointments(tenantId: string) {
+export async function listAppointments(tenantId: string, branchId?: string) {
   return db.query.appointments.findMany({
-    where: eq(appointments.tenantId, tenantId),
+    where: branchId
+      ? and(eq(appointments.tenantId, tenantId), eq(appointments.branchId, branchId))
+      : eq(appointments.tenantId, tenantId),
     orderBy: desc(appointments.scheduledAt),
     with: { customer: true, supplier: true },
   });
@@ -39,6 +42,7 @@ export async function createAppointment(tenantId: string, input: AppointmentInpu
       participantType: input.participantType,
       customerId: input.participantType === "customer" ? input.customerId : null,
       supplierId: input.participantType === "supplier" ? input.supplierId : null,
+      branchId: input.branchId,
       otherParticipantName: input.participantType === "other" ? input.otherParticipantName : null,
       title: input.title,
       scheduledAt: input.scheduledAt,

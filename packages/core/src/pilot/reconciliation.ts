@@ -34,9 +34,11 @@ export async function recordReconciliationEntry(
   return row;
 }
 
-export async function listReconciliationEntries(tenantId: string) {
+export async function listReconciliationEntries(tenantId: string, branchId?: string) {
   return db.query.pilotReconciliationEntries.findMany({
-    where: eq(pilotReconciliationEntries.tenantId, tenantId),
+    where: branchId
+      ? and(eq(pilotReconciliationEntries.tenantId, tenantId), eq(pilotReconciliationEntries.branchId, branchId))
+      : eq(pilotReconciliationEntries.tenantId, tenantId),
     orderBy: [desc(pilotReconciliationEntries.entryDate)],
     with: { branch: true },
   });
@@ -52,9 +54,11 @@ export interface ReconciliationRow {
 }
 
 /** The system-computed side of each entered reconciliation row, joined and diffed against the manual figure. */
-export async function getReconciliationComparison(tenantId: string): Promise<ReconciliationRow[]> {
+export async function getReconciliationComparison(tenantId: string, branchId?: string): Promise<ReconciliationRow[]> {
   const entries = await db.query.pilotReconciliationEntries.findMany({
-    where: eq(pilotReconciliationEntries.tenantId, tenantId),
+    where: branchId
+      ? and(eq(pilotReconciliationEntries.tenantId, tenantId), eq(pilotReconciliationEntries.branchId, branchId))
+      : eq(pilotReconciliationEntries.tenantId, tenantId),
     orderBy: [desc(pilotReconciliationEntries.entryDate)],
   });
 

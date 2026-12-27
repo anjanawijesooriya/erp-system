@@ -48,9 +48,11 @@ export async function createSalesOrder(tenantId: string, userId: string, input: 
   });
 }
 
-export async function listSalesOrders(tenantId: string) {
+export async function listSalesOrders(tenantId: string, branchId?: string) {
   return db.query.salesOrders.findMany({
-    where: eq(salesOrders.tenantId, tenantId),
+    where: branchId
+      ? and(eq(salesOrders.tenantId, tenantId), eq(salesOrders.branchId, branchId))
+      : eq(salesOrders.tenantId, tenantId),
     orderBy: (o, { desc }) => [desc(o.createdAt)],
     with: { lines: { with: { productVariant: true } }, customer: true },
   });

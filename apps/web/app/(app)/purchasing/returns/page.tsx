@@ -3,6 +3,7 @@ import { listWarehouses } from "@erp/core/inventory";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getSupplierOptions } from "@/lib/party-options";
@@ -12,13 +13,14 @@ import { PurchaseReturnsClient } from "./return-client";
 
 export default async function PurchaseReturnsPage() {
   const { tenantId, userId } = await requireSession();
+  const branchId = await getActiveBranchFilter(tenantId);
   const [returns, branches, warehouses, suppliers, variants, grns, canCreate] = await Promise.all([
-    listPurchaseReturns(tenantId),
+    listPurchaseReturns(tenantId, branchId),
     getBranchOptions(tenantId),
     listWarehouses(tenantId),
     getSupplierOptions(tenantId),
     getVariantOptions(tenantId),
-    listGrns(tenantId),
+    listGrns(tenantId, branchId),
     can(userId, PERMISSIONS.PURCHASE_RETURN_CREATE),
   ]);
 

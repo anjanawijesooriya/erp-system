@@ -2,6 +2,7 @@ import { listSupplierPayments, listPayablesAging } from "@erp/core/purchasing";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getSupplierOptions } from "@/lib/party-options";
@@ -10,11 +11,12 @@ import { SupplierPaymentsClient } from "./payment-client";
 
 export default async function SupplierPaymentsPage() {
   const { tenantId, userId } = await requireSession();
+  const branchId = await getActiveBranchFilter(tenantId);
   const [payments, branches, suppliers, outstanding, canCreate] = await Promise.all([
-    listSupplierPayments(tenantId),
+    listSupplierPayments(tenantId, branchId),
     getBranchOptions(tenantId),
     getSupplierOptions(tenantId),
-    listPayablesAging(tenantId),
+    listPayablesAging(tenantId, branchId),
     can(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE),
   ]);
 

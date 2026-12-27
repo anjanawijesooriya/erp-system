@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createWarehouse, warehouseInput } from "@erp/core/inventory";
-import { setBranchStockSyncMode, syncBranchStock, syncAllBranches, BRANCH_STOCK_SYNC_MODES } from "@erp/core/tenants";
+import { createBranch, branchInput, setBranchStockSyncMode, syncBranchStock, syncAllBranches, BRANCH_STOCK_SYNC_MODES } from "@erp/core/tenants";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -30,6 +30,34 @@ export async function createWarehouseAction(
   }
 
   revalidatePath("/warehouses");
+  return {};
+}
+
+export async function createBranchAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE);
+
+  const parsed = branchInput.safeParse({
+    name: formData.get("name"),
+    code: formData.get("code"),
+    address: formData.get("address") || undefined,
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await createBranch(tenantId, parsed.data);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to create branch" };
+  }
+
+  revalidatePath("/warehouses");
+  revalidatePath("/", "layout");
   return {};
 }
 

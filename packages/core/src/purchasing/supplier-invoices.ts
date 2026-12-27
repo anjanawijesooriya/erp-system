@@ -66,7 +66,7 @@ export async function createSupplierInvoice(tenantId: string, userId: string, in
  * billed in full by a single invoice (one `grnId` per invoice), so once
  * any invoice references it, it drops off this list.
  */
-export async function listUninvoicedGrns(tenantId: string) {
+export async function listUninvoicedGrns(tenantId: string, branchId?: string) {
   const billed = await db
     .select({ grnId: supplierInvoices.grnId })
     .from(supplierInvoices)
@@ -74,7 +74,9 @@ export async function listUninvoicedGrns(tenantId: string) {
   const billedIds = new Set(billed.map((r) => r.grnId).filter((id): id is string => !!id));
 
   const grns = await db.query.goodsReceiptNotes.findMany({
-    where: eq(goodsReceiptNotes.tenantId, tenantId),
+    where: branchId
+      ? and(eq(goodsReceiptNotes.tenantId, tenantId), eq(goodsReceiptNotes.branchId, branchId))
+      : eq(goodsReceiptNotes.tenantId, tenantId),
     with: { lines: true },
     orderBy: (g, { desc }) => [desc(g.createdAt)],
   });
@@ -128,9 +130,11 @@ export async function cancelSupplierInvoice(tenantId: string, userId: string, in
   });
 }
 
-export async function listSupplierInvoices(tenantId: string) {
+export async function listSupplierInvoices(tenantId: string, branchId?: string) {
   return db.query.supplierInvoices.findMany({
-    where: eq(supplierInvoices.tenantId, tenantId),
+    where: branchId
+      ? and(eq(supplierInvoices.tenantId, tenantId), eq(supplierInvoices.branchId, branchId))
+      : eq(supplierInvoices.tenantId, tenantId),
     orderBy: (i, { desc }) => [desc(i.createdAt)],
     with: { lines: true, supplier: true, allocations: true, grn: true },
   });

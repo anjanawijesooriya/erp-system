@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { salesReturns, salesReturnLines } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
@@ -63,9 +63,11 @@ export async function createSalesReturn(tenantId: string, userId: string, input:
   });
 }
 
-export async function listSalesReturns(tenantId: string) {
+export async function listSalesReturns(tenantId: string, branchId?: string) {
   return db.query.salesReturns.findMany({
-    where: eq(salesReturns.tenantId, tenantId),
+    where: branchId
+      ? and(eq(salesReturns.tenantId, tenantId), eq(salesReturns.branchId, branchId))
+      : eq(salesReturns.tenantId, tenantId),
     orderBy: (r, { desc }) => [desc(r.createdAt)],
     with: { lines: { with: { productVariant: true } }, customer: true, warehouse: true, invoice: true },
   });

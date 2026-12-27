@@ -21,8 +21,8 @@ function sumByCode(rows: { accountCode: string; balance: string }[], prefixCodes
  * what customers owe (1100), and what's owed to suppliers (2000) — all
  * as-of-now, not a period range.
  */
-export async function getAccountingOverview(tenantId: string): Promise<AccountingOverview> {
-  const trialBalance = await getTrialBalance(tenantId);
+export async function getAccountingOverview(tenantId: string, branchId?: string): Promise<AccountingOverview> {
+  const trialBalance = await getTrialBalance(tenantId, undefined, branchId);
   return {
     cashPosition: sumByCode(trialBalance, ["1000", "1010"]),
     receivables: sumByCode(trialBalance, ["1100"]),
@@ -39,8 +39,11 @@ export interface AgingSummaryRow {
 }
 
 /** Outstanding receivables and payables grouped side by side by days-overdue bucket, for the Overview page's aging chart. */
-export async function getAgingSummary(tenantId: string): Promise<AgingSummaryRow[]> {
-  const [receivables, payables] = await Promise.all([listReceivablesAging(tenantId), listPayablesAging(tenantId)]);
+export async function getAgingSummary(tenantId: string, branchId?: string): Promise<AgingSummaryRow[]> {
+  const [receivables, payables] = await Promise.all([
+    listReceivablesAging(tenantId, branchId),
+    listPayablesAging(tenantId, branchId),
+  ]);
 
   const byBucket = new Map<AgingBucket, AgingSummaryRow>(BUCKET_ORDER.map((bucket) => [bucket, { bucket, receivables: 0, payables: 0 }]));
   for (const r of receivables) byBucket.get(r.bucket)!.receivables += Number(r.amountDue);

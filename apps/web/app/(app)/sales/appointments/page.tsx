@@ -3,6 +3,8 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
+import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions, getSupplierOptions } from "@/lib/party-options";
 import { ClipboardIcon } from "@/components/icons";
 import { AppointmentsClient } from "./appointments-client";
@@ -35,12 +37,16 @@ export default async function AppointmentsPage() {
 }
 
 async function AppointmentsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
-  const [appointments, customers, suppliers, canManage] = await Promise.all([
-    listAppointments(tenantId),
+  const branchId = await getActiveBranchFilter(tenantId);
+  const [appointments, customers, suppliers, branches, canManage] = await Promise.all([
+    listAppointments(tenantId, branchId),
     getCustomerOptions(tenantId),
     getSupplierOptions(tenantId),
+    getBranchOptions(tenantId),
     can(userId, PERMISSIONS.APPOINTMENT_MANAGE),
   ]);
 
-  return <AppointmentsClient appointments={appointments} customers={customers} suppliers={suppliers} canManage={canManage} />;
+  return (
+    <AppointmentsClient appointments={appointments} customers={customers} suppliers={suppliers} branches={branches} canManage={canManage} />
+  );
 }

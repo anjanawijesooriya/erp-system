@@ -1,6 +1,7 @@
 import { getSupplierCashBook, listCashBookSuppliers } from "@erp/core/accounting";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
@@ -13,9 +14,10 @@ export default async function SupplierCashBookPage({
 }) {
   const { tenantId } = await requireSession();
   const { supplier } = await searchParams;
+  const branchId = await getActiveBranchFilter(tenantId);
 
   const [entries, suppliers] = await Promise.all([
-    getSupplierCashBook(tenantId, supplier || undefined),
+    getSupplierCashBook(tenantId, supplier || undefined, branchId),
     listCashBookSuppliers(tenantId),
   ]);
 

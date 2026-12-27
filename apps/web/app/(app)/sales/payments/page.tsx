@@ -2,6 +2,7 @@ import { listSalesPayments } from "@erp/core/sales";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { CreditCardIcon } from "@/components/icons";
@@ -9,8 +10,9 @@ import { ReceiptsClient } from "./receipt-client";
 
 export default async function SalesPaymentsPage() {
   const { tenantId, userId } = await requireSession();
+  const branchId = await getActiveBranchFilter(tenantId);
   const [payments, branches, customers, canCreate] = await Promise.all([
-    listSalesPayments(tenantId),
+    listSalesPayments(tenantId, branchId),
     getBranchOptions(tenantId),
     getCustomerOptions(tenantId),
     can(userId, PERMISSIONS.SALES_PAYMENT_CREATE),

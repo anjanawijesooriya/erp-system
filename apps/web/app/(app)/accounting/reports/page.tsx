@@ -3,6 +3,7 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card } from "@erp/ui/card";
 import { DataTable, type DataTableColumn } from "@erp/ui/data-table";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { AccessRestricted } from "@/components/access-restricted";
 import { BalanceSheetSummaryChart, ExpenseBreakdownChart, ProfitLossSummaryChart } from "@/components/charts";
@@ -39,12 +40,13 @@ export default async function ReportsPage({
   if (!(await can(userId, PERMISSIONS.REPORTS_FINANCIAL_VIEW))) return <AccessRestricted />;
 
   const { from = startOfYear(), to = today(), asOf = today(), plMonth = currentMonth() } = await searchParams;
+  const branchId = await getActiveBranchFilter(tenantId);
 
   const [trialBalance, pl, bs, dailyPL] = await Promise.all([
-    getTrialBalance(tenantId, { from, to }),
-    getProfitAndLoss(tenantId, { from, to }),
-    getBalanceSheet(tenantId, asOf),
-    getDailyProfitAndLoss(tenantId, plMonth),
+    getTrialBalance(tenantId, { from, to }, branchId),
+    getProfitAndLoss(tenantId, { from, to }, branchId),
+    getBalanceSheet(tenantId, asOf, branchId),
+    getDailyProfitAndLoss(tenantId, plMonth, branchId),
   ]);
 
   const trialBalanceColumns: DataTableColumn<(typeof trialBalance)[number]>[] = [

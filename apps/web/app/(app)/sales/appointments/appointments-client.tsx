@@ -33,11 +33,13 @@ export function AppointmentsClient({
   appointments,
   customers,
   suppliers,
+  branches,
   canManage,
 }: {
   appointments: Appointment[];
   customers: { id: string; label: string }[];
   suppliers: { id: string; label: string }[];
+  branches: { id: string; name: string }[];
   canManage: boolean;
 }) {
   const [state, formAction, pending] = useActionState(createAppointmentAction, undefined);
@@ -113,6 +115,19 @@ export function AppointmentsClient({
               <div>
                 <Label htmlFor="otherParticipantName">Name</Label>
                 <Input id="otherParticipantName" name="otherParticipantName" required />
+              </div>
+            )}
+            {branches.length > 0 && (
+              <div>
+                <Label htmlFor="branchId">Branch (optional)</Label>
+                <Select id="branchId" name="branchId" defaultValue="">
+                  <option value="">— Not set —</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </Select>
               </div>
             )}
             <div>

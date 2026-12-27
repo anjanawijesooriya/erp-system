@@ -16,7 +16,7 @@ export interface PayablesAgingRow {
 }
 
 /** One row per outstanding (unpaid or partially paid) supplier invoice, bucketed by days past due. */
-export async function listPayablesAging(tenantId: string): Promise<PayablesAgingRow[]> {
+export async function listPayablesAging(tenantId: string, branchId?: string): Promise<PayablesAgingRow[]> {
   const rows = await db
     .select({
       invoiceId: supplierInvoices.id,
@@ -34,6 +34,7 @@ export async function listPayablesAging(tenantId: string): Promise<PayablesAging
       and(
         eq(supplierInvoices.tenantId, tenantId),
         sql`${supplierInvoices.status} not in ('paid', 'cancelled')`,
+        branchId ? eq(supplierInvoices.branchId, branchId) : undefined,
       ),
     )
     .groupBy(supplierInvoices.id, suppliers.name, supplierInvoices.supplierId);

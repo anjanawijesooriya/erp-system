@@ -15,6 +15,7 @@ interface InvoiceOption {
   id: string;
   docNumber: string;
   customerId: string;
+  warehouseId: string | null;
   lines: { productVariantId: string; qty: number }[];
 }
 
@@ -77,6 +78,7 @@ export function DeliveryForm({
     const inv = invoices.find((i) => i.id === id);
     if (inv) {
       setLines(inv.lines.map((l) => ({ productVariantId: l.productVariantId, quantity: l.qty })));
+      if (inv.warehouseId) setWarehouseId(inv.warehouseId);
     }
   }
 

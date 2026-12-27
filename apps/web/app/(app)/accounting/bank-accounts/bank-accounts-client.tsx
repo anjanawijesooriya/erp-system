@@ -20,9 +20,18 @@ export interface BankAccountRow {
   openingBalance: string;
   isActive: boolean;
   ledgerAccountCode: string;
+  dedicatedBranchName: string | null;
 }
 
-export function BankAccountsClient({ accounts, canManage }: { accounts: BankAccountRow[]; canManage: boolean }) {
+export function BankAccountsClient({
+  accounts,
+  branches,
+  canManage,
+}: {
+  accounts: BankAccountRow[];
+  branches: { id: string; name: string }[];
+  canManage: boolean;
+}) {
   const [createOpen, setCreateOpen] = useState(false);
   const toast = useToast();
   const [, startTransition] = useTransition();
@@ -55,10 +64,11 @@ export function BankAccountsClient({ accounts, canManage }: { accounts: BankAcco
         </Card>
       ) : (
         <Card className="overflow-hidden">
-          <div className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr_1fr_0.8fr] px-5 py-3 text-xs font-bold uppercase tracking-wide text-slate-400">
+          <div className="grid grid-cols-[1.3fr_1fr_1fr_1fr_0.7fr_1fr_0.8fr] px-5 py-3 text-xs font-bold uppercase tracking-wide text-slate-400">
             <span>Account</span>
             <span>Bank</span>
             <span>Account no.</span>
+            <span>Branch</span>
             <span>GL code</span>
             <span className="text-right">Opening balance</span>
             <span className="text-right">Status</span>
@@ -66,7 +76,7 @@ export function BankAccountsClient({ accounts, canManage }: { accounts: BankAcco
           {accounts.map((a) => (
             <div
               key={a.id}
-              className="grid grid-cols-[1.4fr_1fr_1fr_0.8fr_1fr_0.8fr] items-center border-t border-slate-100 px-5 py-3 text-sm transition-colors hover:bg-slate-50/70"
+              className="grid grid-cols-[1.3fr_1fr_1fr_1fr_0.7fr_1fr_0.8fr] items-center border-t border-slate-100 px-5 py-3 text-sm transition-colors hover:bg-slate-50/70"
             >
               <span className="font-medium text-slate-900">
                 {a.name}
@@ -74,6 +84,7 @@ export function BankAccountsClient({ accounts, canManage }: { accounts: BankAcco
               </span>
               <span className="text-slate-500">{[a.bankName, a.branchName].filter(Boolean).join(" — ") || "—"}</span>
               <span className="text-slate-500">{a.accountNumber ?? "—"}</span>
+              <span className="text-slate-500">{a.dedicatedBranchName ?? <span className="text-xs text-slate-400">Shared — all branches</span>}</span>
               <span className="text-slate-500">{a.ledgerAccountCode}</span>
               <span className="text-right font-medium text-slate-900">{Number(a.openingBalance).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
               <span className="flex items-center justify-end gap-2">
@@ -100,7 +111,7 @@ export function BankAccountsClient({ accounts, canManage }: { accounts: BankAcco
         description="A named bank or cash account, posting to its own sub-account of the chart of accounts."
         icon={<BuildingIcon className="h-4 w-4" />}
       >
-        <BankAccountForm onDone={() => setCreateOpen(false)} />
+        <BankAccountForm branches={branches} onDone={() => setCreateOpen(false)} />
       </Sheet>
     </>
   );

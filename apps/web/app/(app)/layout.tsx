@@ -2,7 +2,9 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { tenants } from "@erp/db/schema";
 import { getEnabledFeatures } from "@erp/core/plans";
+import { listBranches } from "@erp/core/tenants";
 import { requireSession } from "@/lib/session";
+import { getActiveBranch } from "@/lib/active-branch";
 import { Sidebar } from "@/components/sidebar";
 import { Topbar } from "@/components/topbar";
 import { MobileNavProvider } from "@/components/mobile-nav";
@@ -17,9 +19,11 @@ import { ImpersonationBanner } from "@/components/impersonation-banner";
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { tenantId, email } = await requireSession();
-  const [tenant, enabledFeatures] = await Promise.all([
+  const [tenant, enabledFeatures, branches, activeBranch] = await Promise.all([
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
     getEnabledFeatures(tenantId),
+    listBranches(tenantId),
+    getActiveBranch(tenantId),
   ]);
 
   return (
@@ -29,7 +33,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex min-h-0 flex-1 overflow-hidden print:block print:overflow-visible">
           <Sidebar enabledFeatures={[...enabledFeatures]} />
           <div className="flex min-w-0 flex-1 flex-col print:block">
-            <Topbar tenantName={tenant?.name ?? "Unknown shop"} email={email} />
+            <Topbar
+              tenantName={tenant?.name ?? "Unknown shop"}
+              email={email}
+              branches={branches.map((b) => ({ id: b.id, name: b.name, address: b.address, isHeadOffice: b.isHeadOffice }))}
+              activeBranchId={activeBranch?.id ?? null}
+            />
             <div className="flex-1 overflow-y-auto print:overflow-visible">{children}</div>
           </div>
         </div>

@@ -70,9 +70,11 @@ export async function createDelivery(tenantId: string, userId: string, input: De
   return db.transaction((tx) => insertDelivery(tx, tenantId, userId, input));
 }
 
-export async function listDeliveries(tenantId: string) {
+export async function listDeliveries(tenantId: string, branchId?: string) {
   return db.query.deliveries.findMany({
-    where: eq(deliveries.tenantId, tenantId),
+    where: branchId
+      ? and(eq(deliveries.tenantId, tenantId), eq(deliveries.branchId, branchId))
+      : eq(deliveries.tenantId, tenantId),
     orderBy: (d, { desc }) => [desc(d.createdAt)],
     with: { lines: { with: { productVariant: true } }, customer: true, warehouse: true, invoice: true },
   });

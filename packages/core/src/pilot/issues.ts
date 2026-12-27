@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@erp/db";
 import { pilotIssues } from "@erp/db/schema";
@@ -26,9 +26,11 @@ export async function reportIssue(tenantId: string, userId: string, input: Issue
   return row;
 }
 
-export async function listIssues(tenantId: string) {
+export async function listIssues(tenantId: string, branchId?: string) {
   return db.query.pilotIssues.findMany({
-    where: eq(pilotIssues.tenantId, tenantId),
+    where: branchId
+      ? and(eq(pilotIssues.tenantId, tenantId), or(eq(pilotIssues.branchId, branchId), isNull(pilotIssues.branchId)))
+      : eq(pilotIssues.tenantId, tenantId),
     orderBy: [desc(pilotIssues.createdAt)],
     with: { branch: true, reportedBy: true },
   });

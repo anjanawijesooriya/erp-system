@@ -65,6 +65,7 @@ const STATUS_TONE: Record<ServiceJob["status"], "sky" | "amber" | "accent" | "sl
 export function ServiceJobsClient({
   jobs,
   customers,
+  branches,
   canManage,
   customFields,
   variants,
@@ -72,6 +73,7 @@ export function ServiceJobsClient({
 }: {
   jobs: ServiceJob[];
   customers: { id: string; label: string }[];
+  branches: { id: string; name: string }[];
   canManage: boolean;
   customFields: CustomFieldDef[];
   variants: { id: string; label: string }[];
@@ -123,6 +125,19 @@ export function ServiceJobsClient({
                 ))}
               </Select>
             </div>
+            {branches.length > 0 && (
+              <div>
+                <Label htmlFor="branchId">Branch (optional)</Label>
+                <Select id="branchId" name="branchId" defaultValue="">
+                  <option value="">— Not set —</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div>
               <Label htmlFor="itemDescription">Item</Label>
               <Input id="itemDescription" name="itemDescription" placeholder="e.g. Washing machine - won't spin" required />

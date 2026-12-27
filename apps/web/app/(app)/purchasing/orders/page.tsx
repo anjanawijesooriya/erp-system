@@ -3,6 +3,7 @@ import { listReorderSuggestions } from "@erp/core/inventory";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getSupplierOptions } from "@/lib/party-options";
@@ -14,8 +15,9 @@ import { PurchaseOrdersClient } from "./po-client";
 
 export default async function PurchaseOrdersPage() {
   const { tenantId, userId } = await requireSession();
+  const branchId = await getActiveBranchFilter(tenantId);
   const [orders, branches, suppliers, variants, canCreate, canCancel, reorderSuggestions] = await Promise.all([
-    listPurchaseOrders(tenantId),
+    listPurchaseOrders(tenantId, branchId),
     getBranchOptions(tenantId),
     getSupplierOptions(tenantId),
     getVariantOptions(tenantId),

@@ -35,6 +35,7 @@ export async function insertSalesInvoice(
     .values({
       tenantId,
       branchId: input.branchId,
+      warehouseId: input.warehouseId,
       customerId: input.customerId,
       salesOrderId: input.salesOrderId,
       docNumber,
@@ -73,11 +74,13 @@ export async function createSalesInvoice(tenantId: string, userId: string, input
   return db.transaction((tx) => insertSalesInvoice(tx, tenantId, userId, input));
 }
 
-export async function listSalesInvoices(tenantId: string) {
+export async function listSalesInvoices(tenantId: string, branchId?: string) {
   return db.query.salesInvoices.findMany({
-    where: eq(salesInvoices.tenantId, tenantId),
+    where: branchId
+      ? and(eq(salesInvoices.tenantId, tenantId), eq(salesInvoices.branchId, branchId))
+      : eq(salesInvoices.tenantId, tenantId),
     orderBy: (i, { desc }) => [desc(i.createdAt)],
-    with: { lines: true, customer: true, allocations: true },
+    with: { lines: true, customer: true, allocations: true, warehouse: true },
   });
 }
 
@@ -133,6 +136,7 @@ export async function getSalesInvoice(tenantId: string, invoiceId: string) {
       lines: { with: { productVariant: { with: { product: true } } } },
       customer: true,
       branch: true,
+      warehouse: true,
     },
   });
 }

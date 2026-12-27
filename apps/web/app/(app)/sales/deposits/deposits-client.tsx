@@ -22,10 +22,12 @@ interface Deposit {
 export function DepositsClient({
   deposits,
   customers,
+  branches,
   canManage,
 }: {
   deposits: Deposit[];
   customers: { id: string; label: string }[];
+  branches: { id: string; name: string }[];
   canManage: boolean;
 }) {
   const [state, formAction, pending] = useActionState(createReturnableDepositAction, undefined);
@@ -59,6 +61,19 @@ export function DepositsClient({
                 ))}
               </Select>
             </div>
+            {branches.length > 0 && (
+              <div>
+                <Label htmlFor="branchId">Branch (optional)</Label>
+                <Select id="branchId" name="branchId" defaultValue="">
+                  <option value="">— Not set —</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div>
               <Label htmlFor="itemName">Item</Label>
               <Input id="itemName" name="itemName" placeholder="e.g. Gas cylinder 12.5kg" required />

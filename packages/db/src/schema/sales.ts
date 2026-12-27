@@ -111,6 +111,7 @@ export const salesInvoices = pgTable("sales_invoices", {
   branchId: uuid("branch_id")
     .notNull()
     .references(() => branches.id, { onDelete: "restrict" }),
+  warehouseId: uuid("warehouse_id").references(() => warehouses.id, { onDelete: "set null" }),
   customerId: uuid("customer_id")
     .notNull()
     .references(() => customers.id, { onDelete: "restrict" }),
@@ -299,6 +300,7 @@ export const salesInvoicesRelations = relations(salesInvoices, ({ many, one }) =
   allocations: many(salesPaymentAllocations),
   customer: one(customers, { fields: [salesInvoices.customerId], references: [customers.id] }),
   branch: one(branches, { fields: [salesInvoices.branchId], references: [branches.id] }),
+  warehouse: one(warehouses, { fields: [salesInvoices.warehouseId], references: [warehouses.id] }),
 }));
 
 export const salesInvoiceLinesRelations = relations(salesInvoiceLines, ({ one }) => ({
