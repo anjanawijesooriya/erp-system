@@ -8,6 +8,9 @@ const TABS = [
   { href: "/inventory/transfers", label: "Transfers" },
   { href: "/inventory/adjustments", label: "Adjustments" },
   { href: "/inventory/counts", label: "Stock Counts" },
+  { href: "/inventory/material-issues", label: "Material Issues" },
+  { href: "/inventory/supplier-material-issues", label: "Supplier Material Issues" },
+  { href: "/inventory/spare-part-requests", label: "Spare Part Requests" },
 ];
 
 export function InventoryTabs() {

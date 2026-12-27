@@ -2,8 +2,9 @@ import { relations } from "drizzle-orm";
 import { jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { tenants } from "./tenants";
 import { users } from "./users";
-import { customers } from "./parties";
+import { customers, suppliers } from "./parties";
 import { productVariants } from "./catalog";
+import { warehouses } from "./inventory";
 
 /**
  * Remaining minimal modules behind the business-vertical feature flags
@@ -171,8 +172,177 @@ export const costingProjects = pgTable("costing_projects", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const costingProjectsRelations = relations(costingProjects, ({ one }) => ({
+export const costingProjectsRelations = relations(costingProjects, ({ one, many }) => ({
   customer: one(customers, { fields: [costingProjects.customerId], references: [customers.id] }),
+  materialIssues: many(materialIssues),
+}));
+
+/**
+ * Stock issued against a project (or directly to a customer) for later
+ * billing — matches AsipBook's Material Issue Notes. Posts a stock
+ * movement immediately per line (material_issue_out), same timing as a
+ * delivery or stock adjustment; `status` is manual/tracking-only — this
+ * doesn't auto-generate or link an invoice.
+ */
+export const materialIssueStatusEnum = pgEnum("material_issue_status", [
+  "issued",
+  "partially_invoiced",
+  "fully_invoiced",
+]);
+
+export const materialIssues = pgTable("material_issues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  projectId: uuid("project_id").references(() => costingProjects.id, { onDelete: "set null" }),
+  customerId: uuid("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  warehouseId: uuid("warehouse_id")
+    .notNull()
+    .references(() => warehouses.id, { onDelete: "restrict" }),
+  status: materialIssueStatusEnum("status").notNull().default("issued"),
+  note: text("note"),
+  createdByUserId: uuid("created_by_user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const materialIssuesRelations = relations(materialIssues, ({ one, many }) => ({
+  project: one(costingProjects, { fields: [materialIssues.projectId], references: [costingProjects.id] }),
+  customer: one(customers, { fields: [materialIssues.customerId], references: [customers.id] }),
+  warehouse: one(warehouses, { fields: [materialIssues.warehouseId], references: [warehouses.id] }),
+  lines: many(materialIssueLines),
+}));
+
+export const materialIssueLines = pgTable("material_issue_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  materialIssueId: uuid("material_issue_id")
+    .notNull()
+    .references(() => materialIssues.id, { onDelete: "cascade" }),
+  productVariantId: uuid("product_variant_id")
+    .notNull()
+    .references(() => productVariants.id, { onDelete: "restrict" }),
+  qty: numeric("qty", { precision: 14, scale: 4 }).notNull(),
+  unitCost: numeric("unit_cost", { precision: 14, scale: 4 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const materialIssueLinesRelations = relations(materialIssueLines, ({ one }) => ({
+  materialIssue: one(materialIssues, { fields: [materialIssueLines.materialIssueId], references: [materialIssues.id] }),
+  productVariant: one(productVariants, { fields: [materialIssueLines.productVariantId], references: [productVariants.id] }),
+}));
+
+// --- Supplier material issues (subcontracting) ----------------------------
+
+/**
+ * Raw materials sent to a processor/supplier for subcontracted work (e.g. a
+ * garment factory sending fabric to a stitching unit) — matches AsipBook's
+ * Supplier Material Issues. Posts a stock movement out immediately, same as
+ * materialIssues. `settlementStatus` is manual/tracking-only: actually
+ * deducting the issued value from the supplier's finished-goods GRN cost is
+ * a manual step on the GRN, not automated here.
+ */
+export const supplierMaterialIssueStatusEnum = pgEnum("supplier_material_issue_status", [
+  "pending",
+  "partially_settled",
+  "fully_settled",
+  "cancelled",
+]);
+
+export const supplierMaterialIssues = pgTable("supplier_material_issues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  supplierId: uuid("supplier_id")
+    .notNull()
+    .references(() => suppliers.id, { onDelete: "restrict" }),
+  warehouseId: uuid("warehouse_id")
+    .notNull()
+    .references(() => warehouses.id, { onDelete: "restrict" }),
+  settlementStatus: supplierMaterialIssueStatusEnum("settlement_status").notNull().default("pending"),
+  note: text("note"),
+  createdByUserId: uuid("created_by_user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const supplierMaterialIssuesRelations = relations(supplierMaterialIssues, ({ one, many }) => ({
+  supplier: one(suppliers, { fields: [supplierMaterialIssues.supplierId], references: [suppliers.id] }),
+  warehouse: one(warehouses, { fields: [supplierMaterialIssues.warehouseId], references: [warehouses.id] }),
+  lines: many(supplierMaterialIssueLines),
+}));
+
+export const supplierMaterialIssueLines = pgTable("supplier_material_issue_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  supplierMaterialIssueId: uuid("supplier_material_issue_id")
+    .notNull()
+    .references(() => supplierMaterialIssues.id, { onDelete: "cascade" }),
+  productVariantId: uuid("product_variant_id")
+    .notNull()
+    .references(() => productVariants.id, { onDelete: "restrict" }),
+  qty: numeric("qty", { precision: 14, scale: 4 }).notNull(),
+  unitCost: numeric("unit_cost", { precision: 14, scale: 4 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const supplierMaterialIssueLinesRelations = relations(supplierMaterialIssueLines, ({ one }) => ({
+  supplierMaterialIssue: one(supplierMaterialIssues, {
+    fields: [supplierMaterialIssueLines.supplierMaterialIssueId],
+    references: [supplierMaterialIssues.id],
+  }),
+  productVariant: one(productVariants, { fields: [supplierMaterialIssueLines.productVariantId], references: [productVariants.id] }),
+}));
+
+// --- Spare part requests (service job store/supervisor approval) ---------
+
+/**
+ * A technician's request for a spare part against a service job, routed
+ * through a store-approval step before the part is issued (stock deducted)
+ * and charged onto the job — matches AsipBook's Store Approvals screen.
+ * Simplified to a single approval tier (pending → approved → issued/
+ * rejected); AsipBook's extra supervisor tier for high-value parts is
+ * skipped as unnecessary process weight for a first pass.
+ */
+export const sparePartRequestStatusEnum = pgEnum("spare_part_request_status", [
+  "pending",
+  "approved",
+  "rejected",
+  "issued",
+]);
+
+export const sparePartRequests = pgTable("spare_part_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  serviceJobId: uuid("service_job_id")
+    .notNull()
+    .references(() => serviceJobs.id, { onDelete: "cascade" }),
+  productVariantId: uuid("product_variant_id")
+    .notNull()
+    .references(() => productVariants.id, { onDelete: "restrict" }),
+  warehouseId: uuid("warehouse_id")
+    .notNull()
+    .references(() => warehouses.id, { onDelete: "restrict" }),
+  requestedQty: numeric("requested_qty", { precision: 14, scale: 4 }).notNull(),
+  technicianUserId: uuid("technician_user_id").references(() => users.id, { onDelete: "set null" }),
+  status: sparePartRequestStatusEnum("status").notNull().default("pending"),
+  note: text("note"),
+  createdByUserId: uuid("created_by_user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "restrict" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sparePartRequestsRelations = relations(sparePartRequests, ({ one }) => ({
+  serviceJob: one(serviceJobs, { fields: [sparePartRequests.serviceJobId], references: [serviceJobs.id] }),
+  productVariant: one(productVariants, { fields: [sparePartRequests.productVariantId], references: [productVariants.id] }),
+  warehouse: one(warehouses, { fields: [sparePartRequests.warehouseId], references: [warehouses.id] }),
+  technician: one(users, { fields: [sparePartRequests.technicianUserId], references: [users.id] }),
 }));
 
 // --- Multi-option quotations ---------------------------------------------

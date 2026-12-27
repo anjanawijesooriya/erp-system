@@ -17,3 +17,4 @@ export * from "./gift-vouchers";
 export * from "./costing-projects";
 export * from "./multi-option-quotes";
 export * from "./shipments";
+export * from "./spare-part-requests";

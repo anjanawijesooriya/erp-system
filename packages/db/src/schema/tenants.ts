@@ -49,6 +49,7 @@ export const tenantFeatureEnum = pgEnum("tenant_feature", [
   "multi_option_quotes",
   "route_distribution",
   "courier_integrations",
+  "subcontracting",
 ]);
 
 export const tenantFeatures = pgTable(

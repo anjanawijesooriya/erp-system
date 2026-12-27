@@ -23,6 +23,10 @@ export const PERMISSIONS = {
   STOCK_ADJUST: "inventory.stock.adjust",
   STOCK_TRANSFER: "inventory.stock.transfer",
   STOCK_COUNT_MANAGE: "inventory.stock_count.manage",
+  MATERIAL_ISSUE_MANAGE: "inventory.material_issue.manage",
+  SUPPLIER_MATERIAL_ISSUE_MANAGE: "inventory.supplier_material_issue.manage",
+  SPARE_PART_REQUEST_MANAGE: "inventory.spare_part_request.manage",
+  SPARE_PART_REQUEST_APPROVE: "inventory.spare_part_request.approve",
 
   // Purchasing
   PURCHASE_ORDER_CREATE: "purchasing.order.create",

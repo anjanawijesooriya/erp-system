@@ -19,7 +19,8 @@ export type TenantFeatureKey =
   | "project_costing"
   | "multi_option_quotes"
   | "route_distribution"
-  | "courier_integrations";
+  | "courier_integrations"
+  | "subcontracting";
 
 export const TENANT_FEATURE_KEYS: TenantFeatureKey[] = [
   "service_jobs",
@@ -32,6 +33,7 @@ export const TENANT_FEATURE_KEYS: TenantFeatureKey[] = [
   "multi_option_quotes",
   "route_distribution",
   "courier_integrations",
+  "subcontracting",
 ];
 
 /**
@@ -93,6 +95,10 @@ export const TENANT_FEATURE_META: Record<TenantFeatureKey, { label: string; desc
   courier_integrations: {
     label: "Courier integrations",
     description: "Sync parcel pickup and tracking with third-party courier partners.",
+  },
+  subcontracting: {
+    label: "Subcontracting",
+    description: "Issue raw materials to a processor/supplier and track settlement against their GRNs.",
   },
 };
 

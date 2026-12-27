@@ -45,6 +45,8 @@ export const stockMovementTypeEnum = pgEnum("stock_movement_type", [
   "opening_balance",
   "production_consumption",
   "production_output",
+  "material_issue_out",
+  "material_issue_return",
 ]);
 
 export const stockMovementDirectionEnum = pgEnum("stock_movement_direction", ["in", "out"]);
