@@ -1,27 +1,53 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Button } from "@erp/ui/button";
 import { Badge } from "@erp/ui/badge";
 import { useToast } from "@erp/ui/toast";
 import { FormSectionLabel } from "@erp/ui/form";
 import { useActionToast } from "@/lib/use-action-toast";
-import { addProductVariantAction, setProductVariantActiveAction } from "./actions";
+import { addProductVariantAction, setProductVariantActiveAction, updateProductVariantPricingAction } from "./actions";
 import type { ProductRow } from "./products-client";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
 
-export function ProductVariantsSection({ product, canManage }: { product: ProductRow; canManage: boolean }) {
+export function ProductVariantsSection({
+  product,
+  canManage,
+  canSeeCost,
+}: {
+  product: ProductRow;
+  canManage: boolean;
+  canSeeCost: boolean;
+}) {
   const [state, formAction, pending] = useActionState(addProductVariantAction, undefined);
   useActionToast(state, pending, "Variant added.");
   const toast = useToast();
   const [, startTransition] = useTransition();
+  const [edits, setEdits] = useState<Record<string, { costPrice: string; sellingPrice: string }>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
 
   function handleToggleActive(variantId: string, isActive: boolean) {
     startTransition(async () => {
       const result = await setProductVariantActiveAction(variantId, isActive);
       toast(result.error ?? "Variant updated.", result.error ? "error" : "success");
+    });
+  }
+
+  function editFor(v: ProductRow["variants"][number]) {
+    return edits[v.id] ?? { costPrice: v.costPrice ?? "0", sellingPrice: v.sellingPrice };
+  }
+
+  function handleSavePricing(variantId: string) {
+    const edit = edits[variantId];
+    if (!edit) return;
+    setSavingId(variantId);
+    startTransition(async () => {
+      const result = await updateProductVariantPricingAction(variantId, Number(edit.costPrice) || 0, Number(edit.sellingPrice) || 0);
+      setSavingId(null);
+      if (!result.error) setEdits((prev) => { const next = { ...prev }; delete next[variantId]; return next; });
+      toast(result.error ?? "Variant pricing updated.", result.error ? "error" : "success");
     });
   }
 
@@ -38,13 +64,17 @@ export function ProductVariantsSection({ product, canManage }: { product: Produc
             <tr>
               <th className="px-3 py-2">Variant</th>
               <th className="px-3 py-2">SKU</th>
+              {canSeeCost && <th className="px-3 py-2 text-right">Cost</th>}
               <th className="px-3 py-2 text-right">Price</th>
               <th className="px-3 py-2">Status</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
-            {product.variants.map((v) => (
+            {product.variants.map((v) => {
+              const edit = editFor(v);
+              const dirty = edit.costPrice !== (v.costPrice ?? "0") || edit.sellingPrice !== v.sellingPrice;
+              return (
               <tr key={v.id} className="border-t border-slate-100">
                 <td className="px-3 py-1.5">
                   {v.name}
@@ -57,23 +87,65 @@ export function ProductVariantsSection({ product, canManage }: { product: Produc
                   )}
                 </td>
                 <td className="px-3 py-1.5 text-slate-500">{v.sku}</td>
-                <td className="px-3 py-1.5 text-right">{Number(v.sellingPrice).toLocaleString()}</td>
+                {canSeeCost && (
+                  <td className="px-3 py-1.5">
+                    {canManage ? (
+                      <input
+                        value={edit.costPrice}
+                        onChange={(e) => setEdits((prev) => ({ ...prev, [v.id]: { ...editFor(v), costPrice: e.target.value } }))}
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        className={`${inputClass} py-1 text-right`}
+                      />
+                    ) : (
+                      Number(v.costPrice ?? 0).toLocaleString()
+                    )}
+                  </td>
+                )}
+                <td className="px-3 py-1.5">
+                  {canManage ? (
+                    <input
+                      value={edit.sellingPrice}
+                      onChange={(e) => setEdits((prev) => ({ ...prev, [v.id]: { ...editFor(v), sellingPrice: e.target.value } }))}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      className={`${inputClass} py-1 text-right`}
+                    />
+                  ) : (
+                    Number(v.sellingPrice).toLocaleString()
+                  )}
+                </td>
                 <td className="px-3 py-1.5">
                   <Badge tone={v.isActive ? "accent" : "slate"}>{v.isActive ? "Active" : "Inactive"}</Badge>
                 </td>
                 <td className="px-3 py-1.5 text-right">
-                  {canManage && (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleActive(v.id, !v.isActive)}
-                      className="text-xs font-medium text-brand-700 hover:underline"
-                    >
-                      {v.isActive ? "Deactivate" : "Activate"}
-                    </button>
-                  )}
+                  <div className="flex items-center justify-end gap-2">
+                    {canManage && dirty && (
+                      <button
+                        type="button"
+                        onClick={() => handleSavePricing(v.id)}
+                        disabled={savingId === v.id}
+                        className="text-xs font-medium text-success-700 hover:underline"
+                      >
+                        {savingId === v.id ? "Saving..." : "Save"}
+                      </button>
+                    )}
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(v.id, !v.isActive)}
+                        className="text-xs font-medium text-brand-700 hover:underline"
+                      >
+                        {v.isActive ? "Deactivate" : "Activate"}
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

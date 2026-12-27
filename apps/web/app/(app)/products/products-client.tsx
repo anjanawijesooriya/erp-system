@@ -84,7 +84,12 @@ export function ProductsClient({
   categories: { id: string; name: string }[];
 }) {
   const [createOpen, setCreateOpen] = useState(false);
-  const [editing, setEditing] = useState<ProductRow | null>(null);
+  // Hold only the id, not a snapshot of the row — a server action (adding a
+  // variant, toggling it, editing its price) revalidates the page and hands
+  // this component a fresh `products` array, and re-deriving from it here
+  // keeps the open sheet in sync instead of showing stale pre-edit values.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editing = editingId ? (products.find((p) => p.id === editingId) ?? null) : null;
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<"all" | "active">("all");
   const [page, setPage] = useState(1);
@@ -230,7 +235,7 @@ export function ProductsClient({
                 return (
                   <tr
                     key={p.id}
-                    onClick={() => canManage && setEditing(p)}
+                    onClick={() => canManage && setEditingId(p.id)}
                     className={`border-t border-slate-100 transition-colors hover:bg-slate-50/70 ${canManage ? "cursor-pointer" : ""}`}
                   >
                     <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
@@ -283,15 +288,15 @@ export function ProductsClient({
 
       <Sheet
         open={!!editing}
-        onClose={() => setEditing(null)}
+        onClose={() => setEditingId(null)}
         title={editing?.name ?? ""}
         description="Edit product details and pricing."
         icon={<PackageIcon className="h-4 w-4" />}
       >
         {editing && (
           <>
-            <ProductForm mode="edit" product={editing} categories={categories} onDone={() => setEditing(null)} />
-            {editing.itemType === "stock" && <ProductVariantsSection product={editing} canManage={canManage} />}
+            <ProductForm mode="edit" product={editing} categories={categories} onDone={() => setEditingId(null)} />
+            {editing.itemType === "stock" && <ProductVariantsSection product={editing} canManage={canManage} canSeeCost={canSeeCost} />}
           </>
         )}
       </Sheet>

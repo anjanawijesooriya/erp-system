@@ -10,6 +10,7 @@ import {
   setProductVariantActive,
   updateProduct,
   updateProductInput,
+  updateProductVariantPricing,
 } from "@erp/core/catalog";
 import { createAdjustment } from "@erp/core/inventory";
 import { importProductsFromExcel } from "@erp/core/import";
@@ -165,6 +166,24 @@ export async function setProductVariantActiveAction(variantId: string, isActive:
 
   try {
     await setProductVariantActive(tenantId, variantId, isActive);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to update variant" };
+  }
+
+  revalidatePath("/products");
+  return {};
+}
+
+export async function updateProductVariantPricingAction(
+  variantId: string,
+  costPrice: number,
+  sellingPrice: number,
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+
+  try {
+    await updateProductVariantPricing(tenantId, variantId, { costPrice, sellingPrice });
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to update variant" };
   }

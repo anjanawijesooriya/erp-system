@@ -179,12 +179,26 @@ export async function setProductVariantActive(tenantId: string, variantId: strin
   return variant;
 }
 
+export async function updateProductVariantPricing(
+  tenantId: string,
+  variantId: string,
+  input: { costPrice: number; sellingPrice: number },
+) {
+  const [variant] = await db
+    .update(productVariants)
+    .set({ costPrice: input.costPrice.toString(), sellingPrice: input.sellingPrice.toString(), updatedAt: new Date() })
+    .where(and(eq(productVariants.id, variantId), eq(productVariants.tenantId, tenantId)))
+    .returning();
+  if (!variant) throw new Error("Variant not found");
+  return variant;
+}
+
 export async function listProducts(tenantId: string) {
   return db.query.products.findMany({
     where: eq(products.tenantId, tenantId),
     orderBy: (p, { asc }) => [asc(p.name)],
     with: {
-      variants: true,
+      variants: { orderBy: (v, { asc }) => [asc(v.createdAt)] },
       category: true,
     },
   });
