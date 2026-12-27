@@ -3,6 +3,7 @@ import { PageHeader, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { WalletIcon } from "@/components/icons";
+import { ReportExportBar } from "@/components/report-export";
 import { PayablesClient } from "./payables-client";
 
 const BUCKET_LABELS: Record<string, string> = {
@@ -52,6 +53,13 @@ export default async function PayablesAgingPage() {
         ))}
       </div>
 
+      {rows.length > 0 && (
+        <ReportExportBar
+          filename="payables-aging"
+          headers={["Invoice", "Supplier", "Due date", "Amount due", "Days past due", "Bucket"]}
+          rows={rows.map((r) => [r.docNumber, r.supplierName, r.dueDate, r.amountDue, r.daysPastDue, r.bucket])}
+        />
+      )}
       <PayablesClient rows={rows} />
     </main>
     </ModuleGate>

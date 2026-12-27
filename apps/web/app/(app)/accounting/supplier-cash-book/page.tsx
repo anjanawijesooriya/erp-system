@@ -3,6 +3,7 @@ import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { WalletIcon } from "@/components/icons";
+import { ReportExportBar } from "@/components/report-export";
 
 export default async function SupplierCashBookPage({
   searchParams,
@@ -55,6 +56,12 @@ export default async function SupplierCashBookPage({
           <EmptyState icon={<WalletIcon className="h-5 w-5" />} title="No payments recorded." description="Supplier payments will appear here once you pay an invoice." />
         </Card>
       ) : (
+        <>
+        <ReportExportBar
+          filename="supplier-cash-book"
+          headers={["Date", "Doc #", "Supplier", "Method", "Amount", "Running total"]}
+          rows={entries.map((e) => [e.paymentDate, e.docNumber, e.supplierName, e.method, e.amount, e.runningTotal])}
+        />
         <Card className="overflow-hidden">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
@@ -81,6 +88,7 @@ export default async function SupplierCashBookPage({
             </tbody>
           </table>
         </Card>
+        </>
       )}
     </main>
     </ModuleGate>

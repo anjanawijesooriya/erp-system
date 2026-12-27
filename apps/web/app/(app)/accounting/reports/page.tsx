@@ -7,6 +7,7 @@ import { ModuleGate } from "@/components/module-gate";
 import { AccessRestricted } from "@/components/access-restricted";
 import { BalanceSheetSummaryChart, ExpenseBreakdownChart, ProfitLossSummaryChart } from "@/components/charts";
 import { ReceiptIcon, BuildingIcon, WalletIcon } from "@/components/icons";
+import { ReportExportBar } from "@/components/report-export";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -98,6 +99,13 @@ export default async function ReportsPage({
 
       <section id="trial-balance" className="mb-8">
         <h2 className="mb-2 text-sm font-semibold uppercase text-slate-500">Trial balance ({from} – {to})</h2>
+        {trialBalance.length > 0 && (
+          <ReportExportBar
+            filename={`trial-balance-${from}-to-${to}`}
+            headers={["Code", "Account", "Debit", "Credit", "Balance"]}
+            rows={trialBalance.map((r) => [r.accountCode, r.accountName, r.totalDebit, r.totalCredit, r.balance])}
+          />
+        )}
         <DataTable
           columns={trialBalanceColumns}
           rows={trialBalance}

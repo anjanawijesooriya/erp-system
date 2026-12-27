@@ -11,6 +11,7 @@ import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
 import { ChartIcon, AlertTriangleIcon } from "@/components/icons";
 import { SalesTrendChart } from "@/components/charts";
+import { ReportExportBar } from "@/components/report-export";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -53,6 +54,9 @@ export default async function ReportsPage({
           description="Sales performance, margins and stock health over any date range."
           icon={<ChartIcon className="h-5 w-5" />}
         />
+        <a href="/reports/daily-item-sales" className="whitespace-nowrap rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+          Daily item-wise sales →
+        </a>
         <form className="flex items-center gap-2.5 text-sm">
           <input name="from" type="date" defaultValue={from} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           <span className="text-slate-400">to</span>
@@ -102,6 +106,13 @@ export default async function ReportsPage({
         <StatTile label="Stock valuation" value={Number(valuation.totalValue).toLocaleString(undefined, { maximumFractionDigits: 0 })} />
       </section>
 
+      {topProducts.length > 0 && (
+        <ReportExportBar
+          filename="top-products"
+          headers={["Product", "Units sold", "Revenue"]}
+          rows={topProducts.map((r) => [r.productName, Number(r.qtySold), Number(r.totalRevenue)])}
+        />
+      )}
       <Card className="mb-6 overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4">
           <h3 className="text-sm font-semibold text-slate-900">Top products by revenue</h3>
@@ -135,6 +146,13 @@ export default async function ReportsPage({
         )}
       </Card>
 
+      {valuation.rows.length > 0 && (
+        <ReportExportBar
+          filename="stock-valuation"
+          headers={["Warehouse", "Product", "Qty", "Value"]}
+          rows={valuation.rows.map((r) => [r.warehouseName, r.productName, Number(r.quantity), Number(r.value)])}
+        />
+      )}
       <Card className="mb-6 overflow-hidden">
         <div className="border-b border-slate-100 px-5 py-4">
           <h3 className="text-sm font-semibold text-slate-900">Stock valuation</h3>

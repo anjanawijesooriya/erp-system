@@ -2,6 +2,7 @@ import { listReceivablesAging } from "@erp/core/sales";
 import { PageHeader, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { WalletIcon } from "@/components/icons";
+import { ReportExportBar } from "@/components/report-export";
 import { ReceivablesClient } from "./receivables-client";
 
 const BUCKET_LABELS: Record<string, string> = {
@@ -50,6 +51,13 @@ export default async function ReceivablesAgingPage() {
         ))}
       </div>
 
+      {rows.length > 0 && (
+        <ReportExportBar
+          filename="receivables-aging"
+          headers={["Invoice", "Customer", "Due date", "Amount due", "Days past due", "Bucket"]}
+          rows={rows.map((r) => [r.docNumber, r.customerName, r.dueDate, r.amountDue, r.daysPastDue, r.bucket])}
+        />
+      )}
       <ReceivablesClient rows={rows} />
     </main>
   );

@@ -104,6 +104,31 @@ export async function getTopProducts(tenantId: string, range: DateRange, limit =
     .limit(limit);
 }
 
+/** Every product sold on one calendar day — qty, average rate and revenue, plus how many invoices it appeared on. Unlike getTopProducts, no limit: a single day's item list is short enough to show in full. */
+export async function getItemSalesForDay(tenantId: string, date: string) {
+  const rows = await db
+    .select({
+      productVariantId: productVariants.id,
+      sku: productVariants.sku,
+      productName: products.name,
+      invoiceCount: sql<number>`count(distinct ${salesInvoices.id})`,
+      qtySold: sql<string>`coalesce(sum(${salesInvoiceLines.qty}), 0)`,
+      totalRevenue: sql<string>`coalesce(sum(${salesInvoiceLines.lineTotal}), 0)`,
+    })
+    .from(salesInvoiceLines)
+    .innerJoin(salesInvoices, eq(salesInvoices.id, salesInvoiceLines.invoiceId))
+    .innerJoin(productVariants, eq(productVariants.id, salesInvoiceLines.productVariantId))
+    .innerJoin(products, eq(products.id, productVariants.productId))
+    .where(and(eq(salesInvoices.tenantId, tenantId), eq(salesInvoices.invoiceDate, date)))
+    .groupBy(productVariants.id, productVariants.sku, products.name)
+    .orderBy(sql`sum(${salesInvoiceLines.lineTotal}) desc`);
+
+  return rows.map((r) => ({
+    ...r,
+    avgRate: Number(r.qtySold) > 0 ? Number(r.totalRevenue) / Number(r.qtySold) : 0,
+  }));
+}
+
 export async function getTopCustomers(tenantId: string, range: DateRange, limit = 10) {
   return db
     .select({

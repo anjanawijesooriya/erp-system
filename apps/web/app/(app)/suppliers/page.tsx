@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/session";
 import { ImportForm } from "@/components/import-form";
 import { PartyForm } from "@/components/party-form";
 import { PartyStatsList } from "@/components/party-stats-list";
+import { ReportExportBar } from "@/components/report-export";
 import { TruckIcon } from "@/components/icons";
 import { createSupplierAction, importSuppliersAction, deleteSupplierAction } from "./actions";
 
@@ -37,6 +38,12 @@ export default async function SuppliersPage() {
           />
         </div>
       )}
+
+      <ReportExportBar
+        filename="supplier-report"
+        headers={["Code", "Name", "Phone", "Total purchases", "Outstanding balance"]}
+        rows={suppliers.map((s) => [s.code ?? "", s.name, s.phone ?? "", s.totalPurchases, s.balance])}
+      />
 
       <PartyStatsList
         parties={suppliers.map((s) => ({ ...s, totalValue: s.totalPurchases }))}
