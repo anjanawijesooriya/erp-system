@@ -125,14 +125,14 @@ export function PartyStatsList({
 
   return (
     <>
-      <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-4 print:hidden">
         <StatTile label={`Total ${totalLabel}`} value={parties.length} />
         <StatTile label="New this month" value={`+${newCount}`} tone="accent" />
         <StatTile label="Outstanding balance" value={outstandingTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })} tone="rose" />
         <StatTile label={`${totalValueLabel} (lifetime)`} value={lifetimeTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })} />
       </div>
 
-      <Card className="mb-4 flex flex-wrap items-center gap-3 p-4">
+      <Card className="mb-4 flex flex-wrap items-center gap-3 p-4 print:hidden">
         <input
           value={search}
           onChange={(e) => {
@@ -225,12 +225,14 @@ export function PartyStatsList({
               ))}
             </tbody>
           </table>
-          <Pagination
-            page={pageSafe}
-            totalPages={totalPages}
-            onChange={setPage}
-            summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
-          />
+          <div className="print:hidden">
+            <Pagination
+              page={pageSafe}
+              totalPages={totalPages}
+              onChange={setPage}
+              summary={`Showing ${(pageSafe - 1) * PAGE_SIZE + 1}–${Math.min(pageSafe * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+            />
+          </div>
         </Card>
       )}
     </>

@@ -66,7 +66,7 @@ export function ReceivablesClient({ rows }: { rows: ReceivablesRow[] }) {
 
   return (
     <>
-      <div className="mb-6 flex items-center justify-between gap-3">
+      <div className="mb-6 flex items-center justify-between gap-3 print:hidden">
         <Card className="flex flex-1 flex-wrap items-center gap-3 p-3.5">
           <div className="relative min-w-[240px] flex-1">
             <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -141,12 +141,14 @@ export function ReceivablesClient({ rows }: { rows: ReceivablesRow[] }) {
               ))}
             </tbody>
           </table>
-          <Pagination
-            page={page}
-            totalPages={totalPages}
-            onChange={setPage}
-            summary={`Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length} open invoices`}
-          />
+          <div className="print:hidden">
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onChange={setPage}
+              summary={`Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length} open invoices`}
+            />
+          </div>
         </Card>
       )}
     </>
