@@ -110,5 +110,10 @@ export const posSaleInput = z.object({
   deliveryAddress: z.string().max(500).optional(),
   deliveryMobile: z.string().max(30).optional(),
   courierProvider: z.enum(["manual", "fardar", "koombiyo", "dhl"]).optional(),
+  /** Required when courierProvider is "dhl" — booked live against DHL's API instead of left as a manual shipment. See createPosSale. */
+  receiverName: z.string().max(200).optional(),
+  receiverCity: z.string().max(100).optional(),
+  receiverPostalCode: z.string().max(20).optional(),
+  receiverCountryCode: z.string().length(2).optional(),
 });
 export type PosSaleInput = z.infer<typeof posSaleInput>;

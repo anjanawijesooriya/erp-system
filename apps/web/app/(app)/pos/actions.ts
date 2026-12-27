@@ -1,7 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createPosSale, createSalesReturn, findSalesInvoiceByDocNumber, posSaleInput, salesReturnInput } from "@erp/core/sales";
+import {
+  createPosSale,
+  createSalesReturn,
+  findSalesInvoiceByDocNumber,
+  posSaleInput,
+  salesReturnInput,
+  DhlApiError,
+  DhlNotConfiguredError,
+} from "@erp/core/sales";
 import { createCustomer, partyInput } from "@erp/core/parties";
 import { closeRegister, discardHeldSale, holdPosSale, openRegister, resumeHeldSale } from "@erp/core/pos";
 import { createAdjustment } from "@erp/core/inventory";
@@ -44,6 +52,10 @@ export async function checkoutPosSaleAction(
     deliveryAddress: formData.get("deliveryAddress") || undefined,
     deliveryMobile: formData.get("deliveryMobile") || undefined,
     courierProvider: formData.get("courierProvider") || undefined,
+    receiverName: formData.get("receiverName") || undefined,
+    receiverCity: formData.get("receiverCity") || undefined,
+    receiverPostalCode: formData.get("receiverPostalCode") || undefined,
+    receiverCountryCode: formData.get("receiverCountryCode") || undefined,
   });
 
   if (!parsed.success) {
@@ -57,6 +69,8 @@ export async function checkoutPosSaleAction(
     revalidatePath("/sales/shipments");
     return { docNumber: invoice.docNumber, total: invoice.totalAmount };
   } catch (err) {
+    if (err instanceof DhlNotConfiguredError) return { error: err.message };
+    if (err instanceof DhlApiError) return { error: `DHL rejected the shipment: ${err.message}` };
     return { error: err instanceof Error ? err.message : "Checkout failed" };
   }
 }

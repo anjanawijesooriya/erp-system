@@ -7,7 +7,7 @@ import { getOpenRegisterSession, listHeldSales } from "@erp/core/pos";
 import { listCategories } from "@erp/core/catalog";
 import { getDocumentBranding } from "@erp/core/tenants";
 import { hasFeature } from "@erp/core/plans";
-import { listCourierIntegrations, COURIER_PROVIDER_LABELS } from "@erp/core/sales";
+import { listCourierIntegrations, COURIER_PROVIDER_LABELS, isDhlConfigured } from "@erp/core/sales";
 import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getPosCustomerOptions, getPosVariantOptions } from "@/lib/pos-options";
@@ -33,6 +33,7 @@ export default async function PosPage() {
   const enabledCourierProviders = courierIntegrations
     .filter((i) => i.enabled)
     .map((i) => ({ value: i.provider, label: COURIER_PROVIDER_LABELS[i.provider as keyof typeof COURIER_PROVIDER_LABELS] }));
+  const dhlConfigured = courierFeatureEnabled ? await isDhlConfigured(tenantId) : false;
 
   const branchId = branches[0]?.id;
   const openSession = branchId ? await getOpenRegisterSession(tenantId, branchId) : null;
@@ -59,6 +60,7 @@ export default async function PosPage() {
           customers={customers}
           variants={variants}
           enabledCourierProviders={enabledCourierProviders}
+          dhlConfigured={dhlConfigured}
           categories={categories.map((c) => ({ id: c.id, name: c.name }))}
           stock={stock.map((s) => ({ warehouseId: s.warehouseId, productVariantId: s.productVariantId, quantity: s.quantity }))}
           shopName={tenant?.name ?? ""}

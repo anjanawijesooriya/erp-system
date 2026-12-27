@@ -8,6 +8,7 @@ import { insertDelivery } from "./deliveries";
 import { insertSalesPayment } from "./sales-payments";
 import { getOpenRegisterSession, NoOpenRegisterError } from "../pos/cash-register";
 import { COURIER_PROVIDER_LABELS } from "./courier-integrations";
+import { createDhlShipment } from "./dhl";
 import type { PosSaleInput } from "./schemas";
 
 export class PosPaymentMismatchError extends Error {
@@ -47,6 +48,33 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
   if (input.payments.some((p) => p.method === "cod") && !input.deliveryAddress?.trim()) {
     throw new Error("Delivery address is required for a cash-on-delivery sale");
   }
+  const codAmount = input.payments.filter((p) => p.method === "cod").reduce((sum, p) => sum + p.amount, 0);
+
+  // Real DHL booking needs a network call to DHL's API — do it before opening the DB
+  // transaction below so we're not holding a connection/lock open while waiting on it.
+  let dhlTrackingNumber: string | undefined;
+  if (codAmount > 0 && input.courierProvider === "dhl") {
+    if (
+      !input.receiverName ||
+      !input.deliveryMobile ||
+      !input.receiverCity ||
+      !input.receiverPostalCode ||
+      !input.receiverCountryCode
+    ) {
+      throw new Error("Receiver name, mobile, city, postal code and country code are required to book with DHL");
+    }
+    const { trackingNumber } = await createDhlShipment(tenantId, {
+      receiverName: input.receiverName,
+      receiverPhone: input.deliveryMobile,
+      receiverAddressLine: input.deliveryAddress!,
+      receiverCity: input.receiverCity,
+      receiverPostalCode: input.receiverPostalCode,
+      receiverCountryCode: input.receiverCountryCode,
+      description: "POS sale items",
+    });
+    dhlTrackingNumber = trackingNumber;
+  }
+
   const today = new Date().toISOString().slice(0, 10);
 
   return db.transaction(async (tx) => {
@@ -79,7 +107,6 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
     // A "cod" entry isn't money in hand yet — the courier collects it on delivery — so it
     // posts no sales payment now; it's tracked on the shipment instead (see codAmount below)
     // and reconciled later via markSalesInvoicePaid once the courier returns the cash.
-    const codAmount = input.payments.filter((p) => p.method === "cod").reduce((sum, p) => sum + p.amount, 0);
     const collectedPayments = input.payments.filter((p) => p.method !== "cod");
 
     for (const payment of collectedPayments) {
@@ -111,6 +138,7 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
             ? COURIER_PROVIDER_LABELS[input.courierProvider]
             : "Manual / to be arranged",
         provider: input.courierProvider ?? "manual",
+        trackingNumber: dhlTrackingNumber,
         destinationAddress: input.deliveryAddress,
         customerMobile: input.deliveryMobile,
         codAmount: codAmount.toString(),

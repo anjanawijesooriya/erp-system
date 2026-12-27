@@ -113,6 +113,7 @@ export function PosTerminal({
   initialHeldSales,
   categories,
   enabledCourierProviders,
+  dhlConfigured,
 }: {
   branches: { id: string; name: string }[];
   warehouses: { id: string; name: string }[];
@@ -126,6 +127,7 @@ export function PosTerminal({
   initialHeldSales: HeldSale[];
   categories: { id: string; name: string }[];
   enabledCourierProviders: { value: string; label: string }[];
+  dhlConfigured: boolean;
 }) {
   const [branchId] = useState(branches[0]?.id ?? "");
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id ?? "");
@@ -328,6 +330,10 @@ export function PosTerminal({
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryMobile, setDeliveryMobile] = useState("");
   const [courierProvider, setCourierProvider] = useState("manual");
+  const [receiverName, setReceiverName] = useState("");
+  const [receiverCity, setReceiverCity] = useState("");
+  const [receiverPostalCode, setReceiverPostalCode] = useState("");
+  const [receiverCountryCode, setReceiverCountryCode] = useState("LK");
   const [overallDiscountPercent, setOverallDiscountPercent] = useState(0);
   const [extraChargeEnabled, setExtraChargeEnabled] = useState(false);
   const [extraChargeAmount, setExtraChargeAmount] = useState("");
@@ -431,8 +437,18 @@ export function PosTerminal({
   const splitRemaining = total - splitTotal;
   const splitMismatch = splitMode && Math.abs(splitRemaining) > 0.01;
 
+  useEffect(() => {
+    if (courierProvider === "dhl" && dhlConfigured && !receiverName) {
+      setReceiverName(customers.find((c) => c.id === customerId)?.label ?? "Walk-in Customer");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courierProvider, customerId]);
+
   const hasCodPayment = splitMode ? payments.some((p) => p.method === "cod") : method === "cod";
   const codMissingAddress = hasCodPayment && deliveryAddress.trim() === "";
+  const isLiveDhl = hasCodPayment && courierProvider === "dhl" && dhlConfigured;
+  const codMissingDhlFields =
+    isLiveDhl && (!receiverName.trim() || !deliveryMobile.trim() || !receiverCity.trim() || !receiverPostalCode.trim() || !receiverCountryCode.trim());
 
   function setPaymentLineMethod(index: number, m: PaymentMethod) {
     setPayments((prev) => prev.map((p, i) => (i === index ? { ...p, method: m } : p)));
@@ -607,6 +623,10 @@ export function PosTerminal({
       setError("Enter a delivery address for the cash-on-delivery portion.");
       return;
     }
+    if (codMissingDhlFields) {
+      setError("Receiver name, mobile, city, postal code and country code are required to book with DHL.");
+      return;
+    }
     if (splitMismatch) {
       setError(
         splitRemaining > 0
@@ -643,6 +663,12 @@ export function PosTerminal({
       formData.set("deliveryAddress", deliveryAddress);
       if (deliveryMobile) formData.set("deliveryMobile", deliveryMobile);
       formData.set("courierProvider", courierProvider);
+      if (isLiveDhl) {
+        formData.set("receiverName", receiverName || customerName || "");
+        formData.set("receiverCity", receiverCity);
+        formData.set("receiverPostalCode", receiverPostalCode);
+        formData.set("receiverCountryCode", receiverCountryCode);
+      }
     }
     formData.set(
       "lines",
@@ -1371,24 +1397,73 @@ export function PosTerminal({
                       {enabledCourierProviders.map((p) => (
                         <option key={p.value} value={p.value}>
                           {p.label}
+                          {p.value === "dhl" && dhlConfigured ? " (live booking)" : ""}
                         </option>
                       ))}
                     </Select>
                   </div>
                 </div>
-                <p className="text-[11px] text-amber-700">
-                  This creates a shipment on the{" "}
-                  <a href="/sales/shipments" className="underline" target="_blank" rel="noreferrer">
-                    Shipments
-                  </a>{" "}
-                  page — enter the waybill number there once it's booked with the courier.
-                </p>
+                {isLiveDhl ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label htmlFor="receiverName">Receiver name</Label>
+                        <input
+                          id="receiverName"
+                          value={receiverName}
+                          onChange={(e) => setReceiverName(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="receiverCity">City</Label>
+                        <input
+                          id="receiverCity"
+                          value={receiverCity}
+                          onChange={(e) => setReceiverCity(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="receiverPostalCode">Postal code</Label>
+                        <input
+                          id="receiverPostalCode"
+                          value={receiverPostalCode}
+                          onChange={(e) => setReceiverPostalCode(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="receiverCountryCode">Country code (ISO-2)</Label>
+                        <input
+                          id="receiverCountryCode"
+                          value={receiverCountryCode}
+                          onChange={(e) => setReceiverCountryCode(e.target.value.toUpperCase())}
+                          maxLength={2}
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-amber-700">
+                      This books a real DHL Express shipment via their API and gets back an actual AWB tracking
+                      number — no manual entry needed.
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-amber-700">
+                    This creates a shipment on the{" "}
+                    <a href="/sales/shipments" className="underline" target="_blank" rel="noreferrer">
+                      Shipments
+                    </a>{" "}
+                    page — enter the waybill number there once it&apos;s booked with the courier.
+                  </p>
+                )}
               </div>
             )}
             <Button
               type="button"
               onClick={checkout}
-              disabled={pending || cart.length === 0 || (splitMode ? splitMismatch : tenderedTooLow) || codMissingAddress}
+              disabled={pending || cart.length === 0 || (splitMode ? splitMismatch : tenderedTooLow) || codMissingAddress || codMissingDhlFields}
               size="lg"
               className="w-full"
             >
