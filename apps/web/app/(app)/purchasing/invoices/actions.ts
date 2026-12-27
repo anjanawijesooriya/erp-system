@@ -10,7 +10,7 @@ export async function createSupplierInvoiceAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SUPPLIER_INVOICE_CREATE);
+  await assertCan(userId, PERMISSIONS.SUPPLIER_INVOICE_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
 
   const linesRaw = formData.get("lines");
   let lines: unknown;
@@ -59,7 +59,7 @@ export async function paySupplierInvoiceAction(
   amountDue: number,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE);
+  await assertCan(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE, { branchId });
 
   if (amountDue <= 0) return { error: "This invoice is already fully paid" };
 

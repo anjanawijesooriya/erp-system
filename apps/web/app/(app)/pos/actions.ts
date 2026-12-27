@@ -21,7 +21,7 @@ export async function checkoutPosSaleAction(
   formData: FormData,
 ): Promise<{ error?: string; docNumber?: string; total?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.POS_SELL);
+  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: (formData.get("branchId") as string) || undefined });
 
   const linesRaw = formData.get("lines");
   let lines: unknown;
@@ -80,9 +80,9 @@ export async function holdSaleAction(
   formData: FormData,
 ): Promise<{ error?: string; id?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.POS_SELL);
-
   const branchId = String(formData.get("branchId") ?? "");
+  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: branchId || undefined });
+
   const customerId = formData.get("customerId");
   const method = String(formData.get("method") ?? "cash") as "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex";
   const tendered = formData.get("tendered");
@@ -322,9 +322,9 @@ export async function openRegisterAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.POS_SELL);
-
   const branchId = String(formData.get("branchId") ?? "");
+  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: branchId || undefined });
+
   const openingBalance = Number(formData.get("openingBalance"));
   const note = String(formData.get("note") ?? "") || undefined;
 
@@ -346,9 +346,9 @@ export async function closeRegisterAction(
   formData: FormData,
 ): Promise<{ error?: string; expected?: string; counted?: string; variance?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.POS_SELL);
-
   const branchId = String(formData.get("branchId") ?? "");
+  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: branchId || undefined });
+
   const countedBalance = Number(formData.get("countedBalance"));
   const note = String(formData.get("note") ?? "") || undefined;
 

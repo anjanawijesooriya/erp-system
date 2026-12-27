@@ -10,7 +10,7 @@ export async function recordExpenseAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.EXPENSE_RECORD);
+  await assertCan(userId, PERMISSIONS.EXPENSE_RECORD, { branchId: (formData.get("branchId") as string) || undefined });
 
   const parsed = expenseInput.safeParse({
     branchId: formData.get("branchId"),

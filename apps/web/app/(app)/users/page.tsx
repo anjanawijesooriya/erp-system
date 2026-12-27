@@ -45,6 +45,13 @@ export default async function UsersPage() {
       isPayrollEligible: !roleNames.includes("Owner"),
       roleNames,
       branchNames: Array.from(new Set(u.roles.map((r) => r.branch?.name).filter((n): n is string => !!n))),
+      roleAssignments: u.roles.map((r) => ({
+        id: r.id,
+        roleId: r.roleId,
+        roleName: r.role?.name ?? "—",
+        branchId: r.branchId,
+        branchName: r.branch?.name ?? null,
+      })),
     };
   });
 

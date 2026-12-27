@@ -19,7 +19,7 @@ export async function createEstimateAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "estimates");
-  await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE);
+  await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
 
   const parsed = estimateInput.safeParse({
     customerId: formData.get("customerId"),

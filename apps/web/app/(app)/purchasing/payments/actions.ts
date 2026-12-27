@@ -10,7 +10,7 @@ export async function createSupplierPaymentAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE);
+  await assertCan(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
 
   const allocationsRaw = formData.get("allocations");
   let allocations: unknown;

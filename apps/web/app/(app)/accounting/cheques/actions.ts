@@ -10,7 +10,7 @@ export async function recordChequeAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.CHEQUE_MANAGE);
+  await assertCan(userId, PERMISSIONS.CHEQUE_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
 
   const direction = formData.get("direction");
   const parsed = chequeInput.safeParse({

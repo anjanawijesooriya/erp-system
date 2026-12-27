@@ -10,7 +10,8 @@ export async function createSalesInvoiceAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE);
+  const branchId = (formData.get("branchId") as string) || undefined;
+  await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE, { branchId });
 
   const linesRaw = formData.get("lines");
   let lines: unknown;

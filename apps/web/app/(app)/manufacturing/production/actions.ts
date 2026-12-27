@@ -12,7 +12,6 @@ export async function createProductionOrderAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "manufacturing");
-  await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE);
 
   const branchId = String(formData.get("branchId") ?? "");
   const warehouseId = String(formData.get("warehouseId") ?? "");
@@ -22,6 +21,8 @@ export async function createProductionOrderAction(
   if (!branchId || !warehouseId || !bomId || !plannedBatches) {
     return { error: "All fields are required" };
   }
+
+  await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE, { branchId });
 
   try {
     await createProductionOrder(tenantId, branchId, warehouseId, bomId, userId, plannedBatches);

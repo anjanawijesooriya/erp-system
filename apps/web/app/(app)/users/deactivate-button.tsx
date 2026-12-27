@@ -16,6 +16,7 @@ export function UserRowMenu({
   isEmployee,
   linkedEmployeeId,
   onAddToPayroll,
+  onManageRoles,
 }: {
   userId: string;
   isActive: boolean;
@@ -25,6 +26,7 @@ export function UserRowMenu({
   isEmployee: boolean;
   linkedEmployeeId: string | null;
   onAddToPayroll: () => void;
+  onManageRoles?: () => void;
 }) {
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
@@ -52,6 +54,9 @@ export function UserRowMenu({
           else toast("Removed from payroll. The employee record is kept in HR.", "success");
         }),
     });
+  }
+  if (canManage && onManageRoles) {
+    items.push({ label: "Manage roles", onClick: onManageRoles });
   }
   if (canManage) {
     items.push({

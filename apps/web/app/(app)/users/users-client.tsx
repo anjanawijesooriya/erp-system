@@ -13,6 +13,7 @@ import { EmployeeForm } from "../hr/employees/employee-form";
 import { linkEmployeeToUserAction } from "../hr/employees/actions";
 import { InviteUserForm } from "./invite-form";
 import { UserRowMenu } from "./deactivate-button";
+import { ManageRolesSheetBody, type RoleAssignment } from "./manage-roles-sheet";
 
 export interface UserRow {
   id: string;
@@ -24,6 +25,7 @@ export interface UserRow {
   isPayrollEligible: boolean;
   roleNames: string[];
   branchNames: string[];
+  roleAssignments: RoleAssignment[];
 }
 
 interface UnlinkedEmployee {
@@ -148,6 +150,8 @@ export function UsersClient({
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [addEmployeeFor, setAddEmployeeFor] = useState<UserRow | null>(null);
+  const [manageRolesForId, setManageRolesForId] = useState<string | null>(null);
+  const manageRolesFor = manageRolesForId ? (users.find((u) => u.id === manageRolesForId) ?? null) : null;
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [page, setPage] = useState(1);
@@ -232,6 +236,7 @@ export function UsersClient({
           isEmployee={u.isEmployee}
           linkedEmployeeId={u.linkedEmployeeId}
           onAddToPayroll={() => setAddEmployeeFor(u)}
+          onManageRoles={() => setManageRolesForId(u.id)}
         />
       ),
     },
@@ -318,6 +323,24 @@ export function UsersClient({
             branches={branches}
             unlinkedEmployees={unlinkedEmployees}
             onDone={() => setAddEmployeeFor(null)}
+          />
+        )}
+      </Sheet>
+
+      <Sheet
+        open={!!manageRolesFor}
+        onClose={() => setManageRolesForId(null)}
+        title="Manage roles"
+        description={manageRolesFor ? `${manageRolesFor.name}'s role and branch assignments.` : undefined}
+        icon={<UsersIcon className="h-4 w-4" />}
+      >
+        {manageRolesFor && (
+          <ManageRolesSheetBody
+            userId={manageRolesFor.id}
+            userName={manageRolesFor.name}
+            assignments={manageRolesFor.roleAssignments}
+            roles={roles}
+            branches={branches}
           />
         )}
       </Sheet>

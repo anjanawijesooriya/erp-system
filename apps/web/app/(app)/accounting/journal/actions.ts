@@ -10,7 +10,7 @@ export async function postManualJournalAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.JOURNAL_POST);
+  await assertCan(userId, PERMISSIONS.JOURNAL_POST, { branchId: (formData.get("branchId") as string) || undefined });
 
   const linesRaw = formData.get("lines");
   let lines: unknown;
@@ -44,7 +44,7 @@ export async function postManualJournalAction(
 
 export async function voidJournalEntryAction(entryId: string, branchId: string) {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.JOURNAL_POST);
+  await assertCan(userId, PERMISSIONS.JOURNAL_POST, { branchId });
   await voidJournalEntry(tenantId, userId, branchId, entryId);
   revalidatePath("/accounting/journal");
   revalidatePath("/accounting/reports");

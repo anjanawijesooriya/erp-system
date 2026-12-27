@@ -10,7 +10,7 @@ export async function createSalesPaymentAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SALES_PAYMENT_CREATE);
+  await assertCan(userId, PERMISSIONS.SALES_PAYMENT_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
 
   const parsed = salesPaymentInput.safeParse({
     branchId: formData.get("branchId"),

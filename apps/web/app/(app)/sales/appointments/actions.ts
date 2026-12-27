@@ -12,7 +12,7 @@ export async function createAppointmentAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "appointments");
-  await assertCan(userId, PERMISSIONS.APPOINTMENT_MANAGE);
+  await assertCan(userId, PERMISSIONS.APPOINTMENT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
 
   const parsed = appointmentInput.safeParse({
     participantType: formData.get("participantType") || "customer",

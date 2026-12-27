@@ -41,6 +41,55 @@ export async function inviteUser(tenantId: string, input: InviteUserInput) {
   });
 }
 
+export const addUserRoleInput = z.object({
+  roleId: z.string().uuid(),
+  branchId: z.string().uuid().optional(), // omitted = role applies tenant-wide
+});
+export type AddUserRoleInput = z.infer<typeof addUserRoleInput>;
+
+export class DuplicateRoleAssignmentError extends Error {
+  constructor() {
+    super("This user already holds that role at that branch (or tenant-wide).");
+    this.name = "DuplicateRoleAssignmentError";
+  }
+}
+
+/** Adds one more (role, branch) assignment to a user, on top of whatever they already hold — the same person can be e.g. Cashier @ Puttalam and Technician @ Kurunegala at once. */
+export async function addUserRole(tenantId: string, userId: string, input: AddUserRoleInput) {
+  const user = await db.query.users.findFirst({ where: and(eq(users.id, userId), eq(users.tenantId, tenantId)) });
+  if (!user) throw new Error("User not found");
+
+  try {
+    const [row] = await db
+      .insert(userRoles)
+      .values({ userId, roleId: input.roleId, branchId: input.branchId })
+      .returning();
+    return row;
+  } catch (err) {
+    if (err && typeof err === "object" && "code" in err && err.code === "23505") {
+      throw new DuplicateRoleAssignmentError();
+    }
+    throw err;
+  }
+}
+
+/** Removes a single (role, branch) assignment. A user must keep at least one role, so this refuses to remove their last one. */
+export async function removeUserRole(tenantId: string, userId: string, userRoleId: string) {
+  const assignments = await db.query.userRoles.findMany({
+    where: eq(userRoles.userId, userId),
+  });
+  const user = await db.query.users.findFirst({ where: and(eq(users.id, userId), eq(users.tenantId, tenantId)) });
+  if (!user) throw new Error("User not found");
+  if (assignments.length <= 1) throw new Error("A user must have at least one role — add another before removing this one.");
+
+  const [row] = await db
+    .delete(userRoles)
+    .where(and(eq(userRoles.id, userRoleId), eq(userRoles.userId, userId)))
+    .returning();
+  if (!row) throw new Error("Role assignment not found");
+  return row;
+}
+
 export async function deactivateUser(tenantId: string, userId: string) {
   const [row] = await db
     .update(users)

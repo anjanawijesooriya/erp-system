@@ -10,7 +10,7 @@ export async function createPurchaseOrderAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PURCHASE_ORDER_CREATE);
+  await assertCan(userId, PERMISSIONS.PURCHASE_ORDER_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
 
   const linesRaw = formData.get("lines");
   let lines: unknown;

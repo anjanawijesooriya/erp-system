@@ -12,7 +12,7 @@ export async function createReturnableDepositAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "returnable_deposits");
-  await assertCan(userId, PERMISSIONS.DEPOSIT_MANAGE);
+  await assertCan(userId, PERMISSIONS.DEPOSIT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
 
   const parsed = returnableDepositInput.safeParse({
     customerId: formData.get("customerId"),
