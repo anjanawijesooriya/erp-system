@@ -6,6 +6,8 @@ import { listWarehouses, listStockOnHand } from "@erp/core/inventory";
 import { getOpenRegisterSession, listHeldSales } from "@erp/core/pos";
 import { listCategories } from "@erp/core/catalog";
 import { getDocumentBranding } from "@erp/core/tenants";
+import { hasFeature } from "@erp/core/plans";
+import { listCourierIntegrations, COURIER_PROVIDER_LABELS } from "@erp/core/sales";
 import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getPosCustomerOptions, getPosVariantOptions } from "@/lib/pos-options";
@@ -13,17 +15,24 @@ import { PosTerminal } from "./pos-terminal";
 
 export default async function PosPage() {
   const { tenantId, userId } = await requireSession();
-  const [canSell, branches, warehouses, customers, variants, stock, branding, tenant, categories] = await Promise.all([
-    can(userId, PERMISSIONS.POS_SELL),
-    getBranchOptions(tenantId),
-    listWarehouses(tenantId),
-    getPosCustomerOptions(tenantId),
-    getPosVariantOptions(tenantId),
-    listStockOnHand(tenantId),
-    getDocumentBranding(tenantId),
-    db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
-    listCategories(tenantId),
-  ]);
+  const [canSell, branches, warehouses, customers, variants, stock, branding, tenant, categories, courierFeatureEnabled] =
+    await Promise.all([
+      can(userId, PERMISSIONS.POS_SELL),
+      getBranchOptions(tenantId),
+      listWarehouses(tenantId),
+      getPosCustomerOptions(tenantId),
+      getPosVariantOptions(tenantId),
+      listStockOnHand(tenantId),
+      getDocumentBranding(tenantId),
+      db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
+      listCategories(tenantId),
+      hasFeature(tenantId, "courier_integrations"),
+    ]);
+
+  const courierIntegrations = courierFeatureEnabled ? await listCourierIntegrations(tenantId) : [];
+  const enabledCourierProviders = courierIntegrations
+    .filter((i) => i.enabled)
+    .map((i) => ({ value: i.provider, label: COURIER_PROVIDER_LABELS[i.provider as keyof typeof COURIER_PROVIDER_LABELS] }));
 
   const branchId = branches[0]?.id;
   const openSession = branchId ? await getOpenRegisterSession(tenantId, branchId) : null;
@@ -49,6 +58,7 @@ export default async function PosPage() {
           warehouses={warehouses}
           customers={customers}
           variants={variants}
+          enabledCourierProviders={enabledCourierProviders}
           categories={categories.map((c) => ({ id: c.id, name: c.name }))}
           stock={stock.map((s) => ({ warehouseId: s.warehouseId, productVariantId: s.productVariantId, quantity: s.quantity }))}
           shopName={tenant?.name ?? ""}

@@ -414,6 +414,13 @@
       "when": 1798351300000,
       "tag": "0058_enable_rls_bank_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798362316763,
+      "tag": "0059_worthless_morgan_stark",
+      "breakpoints": true
     }
   ]
 }

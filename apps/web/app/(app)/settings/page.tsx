@@ -16,6 +16,7 @@ import {
   WalletIcon,
   PackageIcon,
   LockIcon,
+  TruckIcon,
 } from "@/components/icons";
 
 export default async function SettingsPage() {
@@ -158,6 +159,14 @@ export default async function SettingsPage() {
                 title="Change password"
                 description="Update the password you sign in with."
                 href="/settings/password"
+              />
+              <SettingsCard
+                icon={<TruckIcon className="h-5 w-5" />}
+                iconBg="bg-amber-50"
+                iconText="text-amber-700"
+                title="Courier integrations"
+                description="Connect Fardar Express, Koombiyo, or DHL for cash-on-delivery shipments."
+                href="/settings/courier-integrations"
               />
             </div>
           </section>

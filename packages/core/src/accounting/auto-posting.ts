@@ -191,7 +191,7 @@ export async function postSalesPaymentJournal(
     paymentId: string;
     paymentDate: string;
     amount: number;
-    method: "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex";
+    method: "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex" | "cod";
   },
 ) {
   if (params.amount <= 0) return;

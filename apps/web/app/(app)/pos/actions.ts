@@ -41,6 +41,9 @@ export async function checkoutPosSaleAction(
     extraChargeAmount: formData.get("extraChargeAmount") || undefined,
     tradeInCreditAmount: formData.get("tradeInCreditAmount") || undefined,
     payments,
+    deliveryAddress: formData.get("deliveryAddress") || undefined,
+    deliveryMobile: formData.get("deliveryMobile") || undefined,
+    courierProvider: formData.get("courierProvider") || undefined,
   });
 
   if (!parsed.success) {
@@ -51,6 +54,7 @@ export async function checkoutPosSaleAction(
     const invoice = await createPosSale(tenantId, userId, parsed.data);
     revalidatePath("/inventory");
     revalidatePath("/sales/invoices");
+    revalidatePath("/sales/shipments");
     return { docNumber: invoice.docNumber, total: invoice.totalAmount };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Checkout failed" };

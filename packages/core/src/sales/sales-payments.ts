@@ -101,7 +101,7 @@ export async function markSalesInvoicePaid(
   tenantId: string,
   userId: string,
   invoiceId: string,
-  input: { paymentDate: string; method: "cash" | "bank" | "cheque" },
+  input: { paymentDate: string; method: "cash" | "bank" | "cheque" | "cod" },
 ) {
   return db.transaction(async (tx) => {
     const invoice = await tx.query.salesInvoices.findFirst({

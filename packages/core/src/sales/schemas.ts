@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PAYMENT_METHODS = ["cash", "bank", "cheque", "card", "online", "koko", "mintpay", "payzy", "amex"] as const;
+export const PAYMENT_METHODS = ["cash", "bank", "cheque", "card", "online", "koko", "mintpay", "payzy", "amex", "cod"] as const;
 const paymentMethodSchema = z.enum(PAYMENT_METHODS);
 
 const lineInput = z.object({
@@ -104,7 +104,11 @@ export const posSaleInput = z.object({
   extraChargeAmount: z.coerce.number().nonnegative().optional(),
   /** Credit from a trade-in item accepted against this sale — subtracted from the total. */
   tradeInCreditAmount: z.coerce.number().nonnegative().optional(),
-  /** One entry for a single-method sale, several for a split payment — amounts must sum to the sale total (checked in createPosSale). */
+  /** One entry for a single-method sale, several for a split payment — amounts must sum to the sale total (checked in createPosSale). A "cod" entry isn't collected now — see createPosSale. */
   payments: z.array(posPaymentInput).min(1),
+  /** Required when any payment entry uses "cod" — where the courier should deliver and collect payment. */
+  deliveryAddress: z.string().max(500).optional(),
+  deliveryMobile: z.string().max(30).optional(),
+  courierProvider: z.enum(["manual", "fardar", "koombiyo", "dhl"]).optional(),
 });
 export type PosSaleInput = z.infer<typeof posSaleInput>;

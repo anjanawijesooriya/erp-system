@@ -1,5 +1,5 @@
 import { db } from "@erp/db";
-import { salesInvoices } from "@erp/db/schema";
+import { salesInvoices, shipments } from "@erp/db/schema";
 import { eq } from "drizzle-orm";
 import { getOrCreateWalkInCustomer } from "../parties/customers";
 import { getVariantItemTypes } from "../catalog/products";
@@ -7,6 +7,7 @@ import { insertSalesInvoice } from "./sales-invoices";
 import { insertDelivery } from "./deliveries";
 import { insertSalesPayment } from "./sales-payments";
 import { getOpenRegisterSession, NoOpenRegisterError } from "../pos/cash-register";
+import { COURIER_PROVIDER_LABELS } from "./courier-integrations";
 import type { PosSaleInput } from "./schemas";
 
 export class PosPaymentMismatchError extends Error {
@@ -19,12 +20,15 @@ export class PosPaymentMismatchError extends Error {
 /**
  * A POS sale bundles what the B2B flow keeps as three separate documents
  * (invoice, delivery, payment) into one checkout: raise the invoice, ship
- * the goods, and collect full payment, all in one transaction, all marked
- * complete immediately. No customer selected = attributed to the tenant's
- * walk-in customer record (see getOrCreateWalkInCustomer). `payments` is
- * one or more {method, amount} entries — several entries is a split
- * payment (e.g. part cash, part card) — each posted as its own sales
- * payment record so every method is reflected separately in reports.
+ * the goods, and record payment, all in one transaction. No customer
+ * selected = attributed to the tenant's walk-in customer record (see
+ * getOrCreateWalkInCustomer). `payments` is one or more {method, amount}
+ * entries — several entries is a split payment (e.g. part cash, part card)
+ * — each posted as its own sales payment record so every method is
+ * reflected separately in reports. A "cod" entry is the exception: it still
+ * counts toward the sale total, but posts no payment (the courier hasn't
+ * collected it yet) and instead creates a shipment carrying that
+ * codAmount, to be reconciled later once the courier returns the cash.
  */
 export async function createPosSale(tenantId: string, userId: string, input: PosSaleInput) {
   const openSession = await getOpenRegisterSession(tenantId, input.branchId);
@@ -39,6 +43,9 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
   const paymentsTotal = input.payments.reduce((sum, p) => sum + p.amount, 0);
   if (Math.abs(paymentsTotal - totalAmount) > 0.01) {
     throw new PosPaymentMismatchError(totalAmount, paymentsTotal);
+  }
+  if (input.payments.some((p) => p.method === "cod") && !input.deliveryAddress?.trim()) {
+    throw new Error("Delivery address is required for a cash-on-delivery sale");
   }
   const today = new Date().toISOString().slice(0, 10);
 
@@ -69,7 +76,13 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
       });
     }
 
-    for (const payment of input.payments) {
+    // A "cod" entry isn't money in hand yet — the courier collects it on delivery — so it
+    // posts no sales payment now; it's tracked on the shipment instead (see codAmount below)
+    // and reconciled later via markSalesInvoicePaid once the courier returns the cash.
+    const codAmount = input.payments.filter((p) => p.method === "cod").reduce((sum, p) => sum + p.amount, 0);
+    const collectedPayments = input.payments.filter((p) => p.method !== "cod");
+
+    for (const payment of collectedPayments) {
       await insertSalesPayment(tx, tenantId, userId, {
         branchId: input.branchId,
         customerId,
@@ -79,12 +92,31 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
       });
     }
 
-    const [paidInvoice] = await tx
+    const collectedTotal = collectedPayments.reduce((sum, p) => sum + p.amount, 0);
+    const invoiceStatus = collectedTotal >= totalAmount - 0.01 ? "paid" : collectedTotal > 0 ? "partially_paid" : "unpaid";
+
+    const [updatedInvoice] = await tx
       .update(salesInvoices)
-      .set({ status: "paid" })
+      .set({ status: invoiceStatus })
       .where(eq(salesInvoices.id, invoice.id))
       .returning();
 
-    return paidInvoice ?? invoice;
+    if (codAmount > 0) {
+      await tx.insert(shipments).values({
+        tenantId,
+        customerId,
+        invoiceId: invoice.id,
+        courierName:
+          input.courierProvider && input.courierProvider !== "manual"
+            ? COURIER_PROVIDER_LABELS[input.courierProvider]
+            : "Manual / to be arranged",
+        provider: input.courierProvider ?? "manual",
+        destinationAddress: input.deliveryAddress,
+        customerMobile: input.deliveryMobile,
+        codAmount: codAmount.toString(),
+      });
+    }
+
+    return updatedInvoice ?? invoice;
   });
 }

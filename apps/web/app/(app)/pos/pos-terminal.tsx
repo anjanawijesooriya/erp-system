@@ -53,7 +53,7 @@ function colorFor(id: string) {
   return CARD_COLORS[hash % CARD_COLORS.length];
 }
 
-type PaymentMethod = "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex";
+type PaymentMethod = "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex" | "cod";
 
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Cash",
@@ -65,6 +65,7 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   mintpay: "Mintpay",
   payzy: "Payzy",
   amex: "Amex",
+  cod: "Cash on delivery",
 };
 
 /** BNPL/wallet providers — only usable against a named, registered customer, same as the real-world checkout these mirror. */
@@ -111,6 +112,7 @@ export function PosTerminal({
   openSession,
   initialHeldSales,
   categories,
+  enabledCourierProviders,
 }: {
   branches: { id: string; name: string }[];
   warehouses: { id: string; name: string }[];
@@ -123,6 +125,7 @@ export function PosTerminal({
   openSession: { id: string; openingBalance: string; openedAt: string; openedByName: string } | null;
   initialHeldSales: HeldSale[];
   categories: { id: string; name: string }[];
+  enabledCourierProviders: { value: string; label: string }[];
 }) {
   const [branchId] = useState(branches[0]?.id ?? "");
   const [warehouseId, setWarehouseId] = useState(warehouses[0]?.id ?? "");
@@ -322,6 +325,9 @@ export function PosTerminal({
     { method: "cash", amount: "" },
     { method: "card", amount: "" },
   ]);
+  const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [deliveryMobile, setDeliveryMobile] = useState("");
+  const [courierProvider, setCourierProvider] = useState("manual");
   const [overallDiscountPercent, setOverallDiscountPercent] = useState(0);
   const [extraChargeEnabled, setExtraChargeEnabled] = useState(false);
   const [extraChargeAmount, setExtraChargeAmount] = useState("");
@@ -424,6 +430,9 @@ export function PosTerminal({
   const splitTotal = useMemo(() => payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0), [payments]);
   const splitRemaining = total - splitTotal;
   const splitMismatch = splitMode && Math.abs(splitRemaining) > 0.01;
+
+  const hasCodPayment = splitMode ? payments.some((p) => p.method === "cod") : method === "cod";
+  const codMissingAddress = hasCodPayment && deliveryAddress.trim() === "";
 
   function setPaymentLineMethod(index: number, m: PaymentMethod) {
     setPayments((prev) => prev.map((p, i) => (i === index ? { ...p, method: m } : p)));
@@ -594,6 +603,10 @@ export function PosTerminal({
       setError("Amount tendered must be at least the total.");
       return;
     }
+    if (codMissingAddress) {
+      setError("Enter a delivery address for the cash-on-delivery portion.");
+      return;
+    }
     if (splitMismatch) {
       setError(
         splitRemaining > 0
@@ -626,6 +639,11 @@ export function PosTerminal({
     if (extraCharge > 0) formData.set("extraChargeAmount", String(extraCharge));
     if (tradeInCredit > 0) formData.set("tradeInCreditAmount", String(tradeInCredit));
     formData.set("payments", JSON.stringify(paymentsPayload));
+    if (hasCodPayment) {
+      formData.set("deliveryAddress", deliveryAddress);
+      if (deliveryMobile) formData.set("deliveryMobile", deliveryMobile);
+      formData.set("courierProvider", courierProvider);
+    }
     formData.set(
       "lines",
       JSON.stringify(
@@ -663,6 +681,9 @@ export function PosTerminal({
         { method: "cash", amount: "" },
         { method: "card", amount: "" },
       ]);
+      setDeliveryAddress("");
+      setDeliveryMobile("");
+      setCourierProvider("manual");
     });
   }
 
@@ -1319,10 +1340,55 @@ export function PosTerminal({
                 </div>
               </div>
             )}
+            {hasCodPayment && (
+              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <p className="text-xs font-semibold text-amber-800">Cash on delivery — courier will collect payment</p>
+                <div>
+                  <Label htmlFor="deliveryAddress">Delivery address</Label>
+                  <input
+                    id="deliveryAddress"
+                    value={deliveryAddress}
+                    onChange={(e) => setDeliveryAddress(e.target.value)}
+                    placeholder="Where the courier should deliver"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label htmlFor="deliveryMobile">Customer mobile</Label>
+                    <input
+                      id="deliveryMobile"
+                      value={deliveryMobile}
+                      onChange={(e) => setDeliveryMobile(e.target.value)}
+                      placeholder="07XXXXXXXX"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="courierProvider">Courier</Label>
+                    <Select id="courierProvider" value={courierProvider} onChange={(e) => setCourierProvider(e.target.value)}>
+                      <option value="manual">Not decided yet</option>
+                      {enabledCourierProviders.map((p) => (
+                        <option key={p.value} value={p.value}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+                <p className="text-[11px] text-amber-700">
+                  This creates a shipment on the{" "}
+                  <a href="/sales/shipments" className="underline" target="_blank" rel="noreferrer">
+                    Shipments
+                  </a>{" "}
+                  page — enter the waybill number there once it's booked with the courier.
+                </p>
+              </div>
+            )}
             <Button
               type="button"
               onClick={checkout}
-              disabled={pending || cart.length === 0 || (splitMode ? splitMismatch : tenderedTooLow)}
+              disabled={pending || cart.length === 0 || (splitMode ? splitMismatch : tenderedTooLow) || codMissingAddress}
               size="lg"
               className="w-full"
             >

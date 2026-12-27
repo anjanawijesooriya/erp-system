@@ -26,3 +26,4 @@ export * from "./verticals";
 export * from "./verticals2";
 export * from "./custom-fields";
 export * from "./dashboard";
+export * from "./courier";

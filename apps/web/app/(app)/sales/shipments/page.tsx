@@ -1,4 +1,4 @@
-import { listShipments } from "@erp/core/sales";
+import { listShipments, listSalesInvoices, listCourierIntegrations, COURIER_PROVIDER_LABELS } from "@erp/core/sales";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
@@ -12,7 +12,7 @@ export default async function ShipmentsPage() {
   const enabled = await hasFeature(tenantId, "courier_integrations");
 
   return (
-    <main className="mx-auto max-w-4xl p-8">
+    <main className="mx-auto max-w-5xl p-8">
       <PageHeader
         title="Shipments"
         description="Sync parcel pickup and tracking with third-party courier partners."
@@ -35,11 +35,33 @@ export default async function ShipmentsPage() {
 }
 
 async function ShipmentsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
-  const [shipments, customers, canManage] = await Promise.all([
+  const [shipments, customers, invoices, integrations, canManage] = await Promise.all([
     listShipments(tenantId),
     getCustomerOptions(tenantId),
+    listSalesInvoices(tenantId),
+    listCourierIntegrations(tenantId),
     can(userId, PERMISSIONS.SHIPMENT_MANAGE),
   ]);
 
-  return <ShipmentsClient shipments={shipments} customers={customers} canManage={canManage} />;
+  const invoiceOptions = invoices
+    .filter((inv) => inv.status !== "cancelled")
+    .map((inv) => {
+      const applied = inv.allocations.reduce((sum, a) => sum + Number(a.amountApplied), 0);
+      const balance = Number(inv.totalAmount) - applied;
+      return { id: inv.id, docNumber: inv.docNumber, customerId: inv.customerId, balance };
+    });
+
+  const enabledProviders = integrations
+    .filter((i) => i.enabled)
+    .map((i) => ({ value: i.provider, label: COURIER_PROVIDER_LABELS[i.provider as keyof typeof COURIER_PROVIDER_LABELS] }));
+
+  return (
+    <ShipmentsClient
+      shipments={shipments}
+      customers={customers}
+      invoices={invoiceOptions}
+      enabledProviders={enabledProviders}
+      canManage={canManage}
+    />
+  );
 }

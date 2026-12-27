@@ -1,10 +1,11 @@
 import { relations } from "drizzle-orm";
-import { jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { tenants } from "./tenants";
 import { users } from "./users";
 import { customers, suppliers } from "./parties";
 import { productVariants } from "./catalog";
 import { warehouses } from "./inventory";
+import { salesInvoices } from "./sales";
 
 /**
  * Remaining minimal modules behind the business-vertical feature flags
@@ -382,6 +383,9 @@ export const multiOptionQuoteOptionsRelations = relations(multiOptionQuoteOption
 
 export const shipmentStatusEnum = pgEnum("shipment_status", ["booked", "in_transit", "delivered", "failed"]);
 
+/** "manual" covers any courier typed into courierName with no configured integration. */
+export const courierProviderEnum = pgEnum("courier_provider", ["manual", "fardar", "koombiyo", "dhl"]);
+
 export const shipments = pgTable("shipments", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id")
@@ -390,8 +394,15 @@ export const shipments = pgTable("shipments", {
   customerId: uuid("customer_id")
     .notNull()
     .references(() => customers.id, { onDelete: "restrict" }),
+  invoiceId: uuid("invoice_id").references(() => salesInvoices.id, { onDelete: "set null" }),
   courierName: text("courier_name").notNull(),
+  provider: courierProviderEnum("provider").notNull().default("manual"),
   trackingNumber: text("tracking_number"),
+  destinationAddress: text("destination_address"),
+  customerMobile: text("customer_mobile"),
+  // Amount the courier is to collect from the customer on delivery; null = not a COD shipment.
+  codAmount: numeric("cod_amount", { precision: 14, scale: 2 }),
+  codCollected: boolean("cod_collected").notNull().default(false),
   status: shipmentStatusEnum("status").notNull().default("booked"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -399,4 +410,5 @@ export const shipments = pgTable("shipments", {
 
 export const shipmentsRelations = relations(shipments, ({ one }) => ({
   customer: one(customers, { fields: [shipments.customerId], references: [customers.id] }),
+  invoice: one(salesInvoices, { fields: [shipments.invoiceId], references: [salesInvoices.id] }),
 }));

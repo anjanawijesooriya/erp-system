@@ -11,4 +11,5 @@ export const paymentMethodEnum = pgEnum("payment_method", [
   "mintpay",
   "payzy",
   "amex",
+  "cod",
 ]);
