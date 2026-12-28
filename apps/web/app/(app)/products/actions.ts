@@ -175,10 +175,19 @@ export async function addProductVariantAction(
   return {};
 }
 
-/** Adds one or more variants at once — the edit form's version of the create form's attribute-generator ("Size: Small, Medium, Large" -> 3 rows). */
+/** Adds one or more variants at once — the edit form's version of the create form's attribute-generator ("Size: Small, Medium, Large" -> 3 rows). Stocks each row immediately when a warehouse + quantity is given, same as creating a product with variants does. */
 export async function addProductVariantsAction(
   productId: string,
-  variants: { name: string; sku: string; attributes?: Record<string, string>; barcode?: string; costPrice: number; sellingPrice: number }[],
+  variants: {
+    name: string;
+    sku: string;
+    attributes?: Record<string, string>;
+    barcode?: string;
+    costPrice: number;
+    sellingPrice: number;
+    openingQuantity?: number;
+  }[],
+  openingWarehouseId?: string,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
@@ -187,16 +196,35 @@ export async function addProductVariantsAction(
     return { error: "Define at least one attribute with values first." };
   }
 
+  const hasAnyOpeningStock = !!openingWarehouseId && variants.some((v) => (v.openingQuantity ?? 0) > 0);
+  if (hasAnyOpeningStock) {
+    await assertCan(userId, PERMISSIONS.STOCK_ADJUST);
+  }
+
+  const stockLines: { productVariantId: string; quantityDelta: number; unitCost: number }[] = [];
+
   for (const variant of variants) {
     const parsed = productVariantInput.safeParse(variant);
     if (!parsed.success) {
       return { error: parsed.error.issues.map((i) => i.message).join("; ") };
     }
     try {
-      await addProductVariant(tenantId, productId, parsed.data);
+      const created = await addProductVariant(tenantId, productId, parsed.data);
+      if (hasAnyOpeningStock && parsed.data.openingQuantity > 0) {
+        stockLines.push({ productVariantId: created.id, quantityDelta: parsed.data.openingQuantity, unitCost: parsed.data.costPrice });
+      }
     } catch (err) {
       return { error: err instanceof Error ? err.message : "Failed to add variant" };
     }
+  }
+
+  if (stockLines.length > 0) {
+    await createAdjustment(tenantId, userId, {
+      warehouseId: openingWarehouseId as string,
+      reason: "correction",
+      note: "Opening stock",
+      lines: stockLines,
+    });
   }
 
   revalidatePath("/products");
@@ -240,10 +268,12 @@ export async function deleteProductVariantAction(productId: string, variantId: s
   const { tenantId, userId } = await requireSession();
   await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
 
+  const KNOWN_ERRORS = ["Product not found", "Variant not found", "The Default variant can't be deleted — deactivate or delete the product instead.", "A product needs at least one variant."];
   try {
     await deleteProductVariant(tenantId, productId, variantId);
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Failed to delete variant — it may still be referenced elsewhere (invoices, stock, etc.)." };
+    const message = err instanceof Error ? err.message : "";
+    return { error: KNOWN_ERRORS.includes(message) ? message : "Can't delete — it's still referenced elsewhere (stock, past sales, etc.)." };
   }
 
   revalidatePath("/products");

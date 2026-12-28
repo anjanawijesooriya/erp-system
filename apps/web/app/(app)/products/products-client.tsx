@@ -7,6 +7,7 @@ import { Button } from "@erp/ui/button";
 import { ConfirmDialog } from "@erp/ui/dialog";
 import { Pagination } from "@erp/ui/pagination";
 import { Sheet } from "@erp/ui/sheet";
+import { FormFooter } from "@erp/ui/form";
 import { useToast } from "@erp/ui/toast";
 import { PlusIcon, PackageIcon, PrinterIcon, SearchIcon } from "@/components/icons";
 import { ImportForm } from "@/components/import-form";
@@ -41,6 +42,7 @@ export interface ProductRow {
   categoryName: string | null;
   itemType: "stock" | "service";
   variants: ProductVariantRow[];
+  defaultVariantStock: number;
 }
 
 const PAGE_SIZE = 8;
@@ -87,6 +89,7 @@ export function ProductsClient({
   categories: { id: string; name: string }[];
 }) {
   const [createOpen, setCreateOpen] = useState(false);
+  const [editPending, setEditPending] = useState(false);
   // Hold only the id, not a snapshot of the row — a server action (adding a
   // variant, toggling it, editing its price) revalidates the page and hands
   // this component a fresh `products` array, and re-deriving from it here
@@ -326,6 +329,7 @@ export function ProductsClient({
         title="New product"
         description="Define a product or service once — used across invoices, POS and purchase orders."
         icon={<PackageIcon className="h-4 w-4" />}
+        width="xl"
       >
         <ProductForm mode="create" warehouses={warehouses} unitCodes={unitCodes} categories={categories} onDone={() => setCreateOpen(false)} />
       </Sheet>
@@ -336,12 +340,30 @@ export function ProductsClient({
         title={editing?.name ?? ""}
         description="Edit product details and pricing."
         icon={<PackageIcon className="h-4 w-4" />}
+        width="xl"
       >
         {editing && (
-          <>
-            <ProductForm key={editing.id} mode="edit" product={editing} categories={categories} onDone={() => setEditingId(null)} />
-            {editing.itemType === "stock" && <ProductVariantsSection product={editing} canManage={canManage} canSeeCost={canSeeCost} />}
-          </>
+          <div className="flex h-full flex-col">
+            <div className="flex-1 overflow-y-auto">
+              <ProductForm
+                key={editing.id}
+                mode="edit"
+                product={editing}
+                categories={categories}
+                onDone={() => setEditingId(null)}
+                onPendingChange={setEditPending}
+              />
+              {editing.itemType === "stock" && (
+                <ProductVariantsSection product={editing} canManage={canManage} canSeeCost={canSeeCost} warehouses={warehouses} />
+              )}
+            </div>
+            <FormFooter>
+              <Button type="submit" form="edit-product-form" disabled={editPending} className="gap-1.5">
+                <PlusIcon className="h-4 w-4" />
+                {editPending ? "Saving..." : "Save product"}
+              </Button>
+            </FormFooter>
+          </div>
         )}
       </Sheet>
 

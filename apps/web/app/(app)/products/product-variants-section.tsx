@@ -23,6 +23,12 @@ function slugify(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+function generateNumericBarcode() {
+  let code = "";
+  for (let i = 0; i < 12; i++) code += Math.floor(Math.random() * 10);
+  return code;
+}
+
 interface AttributeDef {
   name: string;
   values: string;
@@ -34,16 +40,19 @@ interface GeneratedVariant {
   barcode: string;
   costPrice: string;
   sellingPrice: string;
+  openingQuantity: string;
 }
 
 export function ProductVariantsSection({
   product,
   canManage,
   canSeeCost,
+  warehouses,
 }: {
   product: ProductRow;
   canManage: boolean;
   canSeeCost: boolean;
+  warehouses: { id: string; label: string }[];
 }) {
   const toast = useToast();
   const [pending, startTransition] = useTransition();
@@ -53,6 +62,8 @@ export function ProductVariantsSection({
 
   const [attributeDefs, setAttributeDefs] = useState<AttributeDef[]>([{ name: "", values: "" }]);
   const [generatedVariants, setGeneratedVariants] = useState<GeneratedVariant[]>([]);
+  const [openingWarehouseId, setOpeningWarehouseId] = useState("");
+  const [expanded, setExpanded] = useState(false);
 
   function updateAttributeDef(index: number, patch: Partial<AttributeDef>) {
     setAttributeDefs((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -82,9 +93,10 @@ export function ProductVariantsSection({
           attributes: combo,
           name: values.join(" / "),
           sku: `${product.sku}-${values.map((v) => slugify(v)).join("-")}`,
-          barcode: "",
+          barcode: generateNumericBarcode(),
           costPrice: "0",
           sellingPrice: "0",
+          openingQuantity: "",
         };
       }),
     );
@@ -97,6 +109,11 @@ export function ProductVariantsSection({
   }
 
   function addVariants() {
+    const anyQty = generatedVariants.some((v) => Number(v.openingQuantity) > 0);
+    if (anyQty && !openingWarehouseId) {
+      toast("Select a warehouse to receive the opening stock, or clear the quantity.", "error");
+      return;
+    }
     startTransition(async () => {
       const result = await addProductVariantsAction(
         product.id,
@@ -107,12 +124,15 @@ export function ProductVariantsSection({
           barcode: v.barcode || undefined,
           costPrice: Number(v.costPrice) || 0,
           sellingPrice: Number(v.sellingPrice) || 0,
+          openingQuantity: Number(v.openingQuantity) || 0,
         })),
+        openingWarehouseId || undefined,
       );
       toast(result.error ?? (generatedVariants.length > 1 ? "Variants added." : "Variant added."), result.error ? "error" : "success");
       if (!result.error) {
         setGeneratedVariants([]);
         setAttributeDefs([{ name: "", values: "" }]);
+        setOpeningWarehouseId("");
       }
     });
   }
@@ -152,7 +172,25 @@ export function ProductVariantsSection({
 
   return (
     <div className="px-6 pb-6">
-      <FormSectionLabel>Variants</FormSectionLabel>
+      <FormSectionLabel>
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="flex w-full items-center justify-between py-0.5 text-left"
+        >
+          <span>Variants ({product.variants.length})</span>
+          <span className="normal-case text-brand-700">{expanded ? "Hide" : "Show"}</span>
+        </button>
+      </FormSectionLabel>
+
+      {!expanded && (
+        <p className="-mt-1 text-xs text-slate-400">
+          {product.variants.length} variant{product.variants.length === 1 ? "" : "s"} — click "Show" to manage them.
+        </p>
+      )}
+
+      {expanded && (
+      <>
       <p className="mb-3 -mt-1 text-xs text-slate-400">
         Each variant is its own SKU with its own price, cost and barcode — e.g. a size or colour of this product.
       </p>
@@ -264,6 +302,15 @@ export function ProductVariantsSection({
             Define attributes like Size or Color, generate every combination, then fill in SKU/cost/price per row.
           </p>
 
+          {product.defaultVariantStock > 0 && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              The Default variant currently has {product.defaultVariantStock} unit{product.defaultVariantStock === 1 ? "" : "s"} in stock.
+              Adding variants won't move that stock for you — it stays under the Default SKU, which becomes unsellable once real
+              variants exist. To avoid double-counting, adjust the Default variant's stock down (e.g. via a stock adjustment) once
+              it's been split across the new variants' opening quantities.
+            </p>
+          )}
+
           <div className="space-y-2">
             {attributeDefs.map((row, i) => (
               <div key={i} className="flex gap-2">
@@ -298,16 +345,17 @@ export function ProductVariantsSection({
 
           {generatedVariants.length > 0 && (
             <>
-              <div className="overflow-hidden rounded-lg border border-slate-200">
-                <table className="w-full text-left text-sm">
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[870px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                     <tr>
-                      <th className="px-3 py-2">Variant</th>
-                      <th className="px-3 py-2">SKU</th>
-                      <th className="px-3 py-2">Barcode</th>
-                      <th className="px-3 py-2 text-right">Cost</th>
-                      <th className="px-3 py-2 text-right">Price</th>
-                      <th className="px-3 py-2" />
+                      <th className="w-28 px-3 py-2">Variant</th>
+                      <th className="w-40 px-3 py-2">SKU</th>
+                      <th className="w-36 px-3 py-2">Barcode</th>
+                      <th className="w-32 px-3 py-2 text-right">Cost</th>
+                      <th className="w-32 px-3 py-2 text-right">Price</th>
+                      <th className="w-32 px-3 py-2 text-right">Opening qty</th>
+                      <th className="w-16 px-3 py-2" />
                     </tr>
                   </thead>
                   <tbody>
@@ -318,7 +366,7 @@ export function ProductVariantsSection({
                           <input
                             value={row.sku}
                             onChange={(e) => updateGeneratedVariant(i, { sku: e.target.value })}
-                            className={`${inputClass} py-1.5`}
+                            className={`${inputClass} min-w-[140px] py-1.5`}
                           />
                         </td>
                         <td className="px-3 py-1.5">
@@ -326,7 +374,7 @@ export function ProductVariantsSection({
                             value={row.barcode}
                             onChange={(e) => updateGeneratedVariant(i, { barcode: e.target.value })}
                             placeholder="Optional"
-                            className={`${inputClass} py-1.5`}
+                            className={`${inputClass} min-w-[130px] py-1.5`}
                           />
                         </td>
                         <td className="px-3 py-1.5">
@@ -336,7 +384,7 @@ export function ProductVariantsSection({
                             type="number"
                             step="0.01"
                             min="0"
-                            className={`${inputClass} py-1.5 text-right`}
+                            className={`${inputClass} w-32 py-1.5 text-right`}
                           />
                         </td>
                         <td className="px-3 py-1.5">
@@ -346,7 +394,18 @@ export function ProductVariantsSection({
                             type="number"
                             step="0.01"
                             min="0"
-                            className={`${inputClass} py-1.5 text-right`}
+                            className={`${inputClass} w-32 py-1.5 text-right`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.openingQuantity}
+                            onChange={(e) => updateGeneratedVariant(i, { openingQuantity: e.target.value })}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            placeholder="0"
+                            className={`${inputClass} w-32 py-1.5 text-right`}
                           />
                         </td>
                         <td className="px-3 py-1.5 text-right">
@@ -363,12 +422,35 @@ export function ProductVariantsSection({
                   </tbody>
                 </table>
               </div>
+
+              {warehouses.length > 0 && (
+                <div className="max-w-xs">
+                  <label className="mb-1 block text-xs font-medium text-slate-500">
+                    Warehouse for opening quantity (optional)
+                  </label>
+                  <select
+                    value={openingWarehouseId}
+                    onChange={(e) => setOpeningWarehouseId(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">— No opening stock —</option>
+                    {warehouses.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <Button type="button" disabled={pending} onClick={addVariants} className="w-fit">
                 {pending ? "Adding..." : generatedVariants.length > 1 ? "Add variants" : "Add variant"}
               </Button>
             </>
           )}
         </div>
+      )}
+      </>
       )}
 
       <ConfirmDialog

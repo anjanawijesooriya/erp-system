@@ -19,6 +19,7 @@ export function ProductForm({
   unitCodes = [],
   categories = [],
   onDone,
+  onPendingChange,
 }: {
   mode: "create" | "edit";
   product?: ProductRow;
@@ -26,6 +27,7 @@ export function ProductForm({
   unitCodes?: string[];
   categories?: { id: string; name: string }[];
   onDone: () => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const action = mode === "edit" ? updateProductAction : createProductAction;
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -121,6 +123,7 @@ export function ProductForm({
     attributes: Record<string, string>;
     name: string;
     sku: string;
+    barcode: string;
     costPrice: string;
     sellingPrice: string;
     openingQuantity: string;
@@ -157,6 +160,7 @@ export function ProductForm({
           attributes: combo,
           name: values.join(" / "),
           sku: `${baseSku}-${values.map((v) => slugify(v)).join("-")}`,
+          barcode: generateNumericBarcode(),
           costPrice,
           sellingPrice,
           openingQuantity: "",
@@ -176,6 +180,7 @@ export function ProductForm({
       name: v.name,
       sku: v.sku,
       attributes: v.attributes,
+      barcode: v.barcode || undefined,
       costPrice: v.costPrice,
       sellingPrice: v.sellingPrice,
       openingQuantity: v.openingQuantity || 0,
@@ -203,8 +208,29 @@ export function ProductForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending]);
 
+  useEffect(() => {
+    onPendingChange?.(pending);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending]);
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    const fd = new FormData(e.currentTarget);
+    const warehouseId = fd.get("openingWarehouseId");
+    const baseQty = Number(fd.get("openingQuantity") || 0);
+    const anyVariantQty = generatedVariants.some((v) => Number(v.openingQuantity) > 0);
+    if (!warehouseId && (baseQty > 0 || anyVariantQty)) {
+      e.preventDefault();
+      toast("Select a warehouse to receive the opening stock, or clear the quantity.", "error");
+    }
+  }
+
   return (
-    <form action={formAction} className={`flex flex-col ${mode === "create" ? "h-full" : ""}`}>
+    <form
+      id={mode === "edit" ? "edit-product-form" : undefined}
+      action={formAction}
+      onSubmit={handleSubmit}
+      className={`flex flex-col ${mode === "create" ? "h-full" : ""}`}
+    >
       {mode === "edit" && product && <input type="hidden" name="productId" value={product.id} />}
       {mode === "create" && <input type="hidden" name="additionalVariants" value={additionalVariantsPayload} />}
       <FormBody>
@@ -436,16 +462,17 @@ export function ProductForm({
             </div>
 
             {generatedVariants.length > 0 && (
-              <div className="overflow-hidden rounded-lg border border-slate-200">
-                <table className="w-full text-left text-sm">
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[910px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                     <tr>
-                      <th className="px-3 py-2">Variant</th>
-                      <th className="px-3 py-2">SKU</th>
-                      <th className="px-3 py-2 text-right">Cost</th>
-                      <th className="px-3 py-2 text-right">Price</th>
-                      <th className="px-3 py-2 text-right">Opening qty</th>
-                      <th className="px-3 py-2" />
+                      <th className="w-28 px-3 py-2">Variant</th>
+                      <th className="w-40 px-3 py-2">SKU</th>
+                      <th className="w-36 px-3 py-2">Barcode</th>
+                      <th className="w-32 px-3 py-2 text-right">Cost</th>
+                      <th className="w-32 px-3 py-2 text-right">Price</th>
+                      <th className="w-32 px-3 py-2 text-right">Opening qty</th>
+                      <th className="w-16 px-3 py-2" />
                     </tr>
                   </thead>
                   <tbody>
@@ -456,7 +483,14 @@ export function ProductForm({
                           <input
                             value={row.sku}
                             onChange={(e) => updateGeneratedVariant(i, { sku: e.target.value })}
-                            className={`${inputClass} py-1.5`}
+                            className={`${inputClass} min-w-[140px] py-1.5`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.barcode}
+                            onChange={(e) => updateGeneratedVariant(i, { barcode: e.target.value })}
+                            className={`${inputClass} min-w-[130px] py-1.5`}
                           />
                         </td>
                         <td className="px-3 py-1.5">
@@ -466,7 +500,7 @@ export function ProductForm({
                             type="number"
                             step="0.01"
                             min="0"
-                            className={`${inputClass} py-1.5 text-right`}
+                            className={`${inputClass} w-32 py-1.5 text-right`}
                           />
                         </td>
                         <td className="px-3 py-1.5">
@@ -476,7 +510,7 @@ export function ProductForm({
                             type="number"
                             step="0.01"
                             min="0"
-                            className={`${inputClass} py-1.5 text-right`}
+                            className={`${inputClass} w-32 py-1.5 text-right`}
                           />
                         </td>
                         <td className="px-3 py-1.5">
@@ -487,7 +521,7 @@ export function ProductForm({
                             step="0.01"
                             min="0"
                             placeholder="0"
-                            className={`${inputClass} py-1.5 text-right`}
+                            className={`${inputClass} w-32 py-1.5 text-right`}
                           />
                         </td>
                         <td className="px-3 py-1.5 text-right">
@@ -574,12 +608,14 @@ export function ProductForm({
         />
       </div>
       </FormBody>
-      <FormFooter>
-        <Button type="submit" disabled={pending} className="gap-1.5">
-          <PlusIcon className="h-4 w-4" />
-          {pending ? "Saving..." : mode === "edit" ? "Save product" : "Add product"}
-        </Button>
-      </FormFooter>
+      {mode === "create" && (
+        <FormFooter>
+          <Button type="submit" disabled={pending} className="gap-1.5">
+            <PlusIcon className="h-4 w-4" />
+            {pending ? "Saving..." : "Add product"}
+          </Button>
+        </FormFooter>
+      )}
     </form>
   );
 }

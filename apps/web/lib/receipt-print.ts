@@ -30,6 +30,11 @@ export interface ReceiptPrintData {
   createdAt: string | Date;
   items: ReceiptPrintItem[];
   refCode: string;
+  subtotal?: number;
+  discountPercent?: number;
+  discountAmount?: number;
+  extraCharge?: number;
+  tradeInCredit?: number;
 }
 
 const PAY_LABEL: Record<string, string> = {
@@ -121,6 +126,14 @@ export function buildReceiptHtml(data: ReceiptPrintData): string {
 
     <table class="totals-table">
       <tbody>
+        ${data.subtotal != null && (data.discountAmount || data.extraCharge || data.tradeInCredit) ? `
+        <tr><td style="color:#555">Subtotal</td><td style="text-align:right;font-family:monospace;color:#555">${fmt(data.subtotal)}</td></tr>` : ""}
+        ${data.discountAmount ? `
+        <tr><td style="color:#555">Discount${data.discountPercent ? ` (${data.discountPercent}%)` : ""}</td><td style="text-align:right;font-family:monospace;color:#555">-${fmt(data.discountAmount)}</td></tr>` : ""}
+        ${data.extraCharge ? `
+        <tr><td style="color:#555">Extra charge</td><td style="text-align:right;font-family:monospace;color:#555">${fmt(data.extraCharge)}</td></tr>` : ""}
+        ${data.tradeInCredit ? `
+        <tr><td style="color:#555">Trade-in credit</td><td style="text-align:right;font-family:monospace;color:#555">-${fmt(data.tradeInCredit)}</td></tr>` : ""}
         <tr class="total-row"><td>Total</td><td style="text-align:right;font-family:monospace">${fmt(data.total)}</td></tr>
         <tr><td style="color:#555">Payment</td><td style="text-align:right;color:#555">${escHtml(PAY_LABEL[data.paymentMethod] ?? data.paymentMethod)}</td></tr>
         ${data.paymentMethod === "cash" && data.amountTendered != null ? `

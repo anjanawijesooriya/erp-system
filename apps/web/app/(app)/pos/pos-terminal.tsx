@@ -98,6 +98,11 @@ interface CompletedSale {
   customerName: string | null;
   items: ReceiptPrintItem[];
   completedAt: string;
+  subtotal: number;
+  discountPercent: number;
+  discountAmount: number;
+  extraCharge: number;
+  tradeInCredit: number;
 }
 
 export function PosTerminal({
@@ -401,7 +406,8 @@ export function PosTerminal({
       else byProduct.set(v.productId, [v]);
     }
     return Array.from(byProduct.values()).map((group) => {
-      const sorted = [...group].sort((a, b) => {
+      const sellable = group.length > 1 ? group.filter((v) => v.variantName !== "Default") : group;
+      const sorted = [...sellable].sort((a, b) => {
         if (a.variantName === "Default") return -1;
         if (b.variantName === "Default") return 1;
         return (stockMap.get(b.id) ?? 0) - (stockMap.get(a.id) ?? 0);
@@ -698,6 +704,11 @@ export function PosTerminal({
         customerName,
         items: soldItems,
         completedAt: new Date().toISOString(),
+        subtotal: subtotalAfterLineDiscounts,
+        discountPercent: overallDiscountPercent,
+        discountAmount: subtotalAfterLineDiscounts * (overallDiscountPercent / 100),
+        extraCharge,
+        tradeInCredit,
       });
       setCart([]);
       setTendered("");
@@ -744,6 +755,11 @@ export function PosTerminal({
       createdAt: completedSale.completedAt,
       items: completedSale.items,
       refCode: completedSale.docNumber,
+      subtotal: completedSale.subtotal,
+      discountPercent: completedSale.discountPercent,
+      discountAmount: completedSale.discountAmount,
+      extraCharge: completedSale.extraCharge,
+      tradeInCredit: completedSale.tradeInCredit,
     });
     if (!printReceiptHtml(html)) {
       setError("Allow pop-ups to print the receipt.");

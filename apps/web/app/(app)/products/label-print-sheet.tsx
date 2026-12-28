@@ -20,18 +20,36 @@ export function LabelPrintSheet({
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
 
-  const totalLabels = useMemo(
-    () => products.reduce((sum, p) => sum + (quantities[p.id] ?? 1), 0),
-    [products, quantities],
+  // A product's variants each have their own SKU/barcode/price, so the
+  // Default variant's label can't stand in for the others — one row (and
+  // one set of labels) per *variant*, not per product. Once a product has
+  // real variants (Small/Medium/Large, etc.), the Default row itself isn't
+  // a sellable item anymore and is dropped — only when Default is the
+  // product's only variant does it get a label.
+  const rows = useMemo(
+    () =>
+      products.flatMap((p) => {
+        const active = p.variants.filter((v) => v.isActive);
+        const sellable = active.length > 1 ? active.filter((v) => v.sku !== p.sku) : active;
+        return sellable.map((v) => ({
+          id: v.id,
+          name: v.sku === p.sku ? p.name : `${p.name} — ${v.name}`,
+          price: Number(v.sellingPrice),
+          barcodeValue: v.barcode || v.sku,
+        }));
+      }),
+    [products],
   );
+
+  const totalLabels = useMemo(() => rows.reduce((sum, r) => sum + (quantities[r.id] ?? 1), 0), [rows, quantities]);
 
   function print() {
     setError(null);
-    const items = products.map((p) => ({
-      name: p.name,
-      price: Number(p.sellingPrice),
-      barcodeValue: p.barcode || p.sku,
-      quantity: quantities[p.id] ?? 1,
+    const items = rows.map((r) => ({
+      name: r.name,
+      price: r.price,
+      barcodeValue: r.barcodeValue,
+      quantity: quantities[r.id] ?? 1,
     }));
     const html = buildLabelSheetHtml(items, format);
     if (!printLabelSheetHtml(html)) {
@@ -83,26 +101,26 @@ export function LabelPrintSheet({
               </tr>
             </thead>
             <tbody>
-              {products.map((p) => (
-                <tr key={p.id} className="border-t border-slate-100">
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t border-slate-100">
                   <td className="px-3 py-2">
-                    <div className="font-medium text-slate-900">{p.name}</div>
-                    <div className="text-xs text-slate-400">{p.barcode || p.sku}</div>
+                    <div className="font-medium text-slate-900">{r.name}</div>
+                    <div className="text-xs text-slate-400">{r.barcodeValue}</div>
                   </td>
                   <td className="px-3 py-1.5">
                     <input
                       type="number"
                       min={1}
-                      value={quantities[p.id] ?? 1}
+                      value={quantities[r.id] ?? 1}
                       onChange={(e) =>
-                        setQuantities((prev) => ({ ...prev, [p.id]: Math.max(1, Number(e.target.value) || 1) }))
+                        setQuantities((prev) => ({ ...prev, [r.id]: Math.max(1, Number(e.target.value) || 1) }))
                       }
                       className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-right text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
                     />
                   </td>
                 </tr>
               ))}
-              {products.length === 0 && (
+              {rows.length === 0 && (
                 <tr>
                   <td colSpan={2} className="px-3 py-8 text-center text-sm text-slate-400">
                     No products selected.
@@ -115,7 +133,7 @@ export function LabelPrintSheet({
 
         {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-        <Button type="button" onClick={print} disabled={products.length === 0} className="w-full">
+        <Button type="button" onClick={print} disabled={rows.length === 0} className="w-full">
           Print {totalLabels} label{totalLabels === 1 ? "" : "s"}
         </Button>
       </div>
