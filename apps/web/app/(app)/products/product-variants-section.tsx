@@ -1,16 +1,40 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@erp/ui/button";
 import { Badge } from "@erp/ui/badge";
+import { ConfirmDialog } from "@erp/ui/dialog";
 import { useToast } from "@erp/ui/toast";
 import { FormSectionLabel } from "@erp/ui/form";
-import { useActionToast } from "@/lib/use-action-toast";
-import { addProductVariantAction, setProductVariantActiveAction, updateProductVariantPricingAction } from "./actions";
+import { addProductVariantsAction, deleteProductVariantAction, setProductVariantActiveAction, updateProductVariantPricingAction } from "./actions";
 import type { ProductRow } from "./products-client";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30";
+
+// Same attribute-based generator as the create form ("define Size/Color,
+// generate every combination"), kept in sync so adding variants works the
+// same way whether the product is brand new or already exists.
+function slugify(value: string) {
+  return value
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+interface AttributeDef {
+  name: string;
+  values: string;
+}
+interface GeneratedVariant {
+  attributes: Record<string, string>;
+  name: string;
+  sku: string;
+  barcode: string;
+  costPrice: string;
+  sellingPrice: string;
+}
 
 export function ProductVariantsSection({
   product,
@@ -21,17 +45,92 @@ export function ProductVariantsSection({
   canManage: boolean;
   canSeeCost: boolean;
 }) {
-  const [state, formAction, pending] = useActionState(addProductVariantAction, undefined);
-  useActionToast(state, pending, "Variant added.");
   const toast = useToast();
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
   const [edits, setEdits] = useState<Record<string, { costPrice: string; sellingPrice: string }>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [deletingVariant, setDeletingVariant] = useState<ProductRow["variants"][number] | null>(null);
+
+  const [attributeDefs, setAttributeDefs] = useState<AttributeDef[]>([{ name: "", values: "" }]);
+  const [generatedVariants, setGeneratedVariants] = useState<GeneratedVariant[]>([]);
+
+  function updateAttributeDef(index: number, patch: Partial<AttributeDef>) {
+    setAttributeDefs((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+  function addAttributeDef() {
+    setAttributeDefs((prev) => [...prev, { name: "", values: "" }]);
+  }
+  function removeAttributeDef(index: number) {
+    setAttributeDefs((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function generateIterations() {
+    const defs = attributeDefs
+      .map((d) => ({ name: d.name.trim(), values: Array.from(new Set(d.values.split(",").map((v) => v.trim()).filter(Boolean))) }))
+      .filter((d) => d.name && d.values.length > 0);
+    if (defs.length === 0) return;
+
+    let combos: Record<string, string>[] = [{}];
+    for (const def of defs) {
+      combos = combos.flatMap((combo) => def.values.map((value) => ({ ...combo, [def.name]: value })));
+    }
+
+    setGeneratedVariants(
+      combos.map((combo) => {
+        const values = Object.values(combo);
+        return {
+          attributes: combo,
+          name: values.join(" / "),
+          sku: `${product.sku}-${values.map((v) => slugify(v)).join("-")}`,
+          barcode: "",
+          costPrice: "0",
+          sellingPrice: "0",
+        };
+      }),
+    );
+  }
+  function updateGeneratedVariant(index: number, patch: Partial<GeneratedVariant>) {
+    setGeneratedVariants((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  }
+  function removeGeneratedVariant(index: number) {
+    setGeneratedVariants((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function addVariants() {
+    startTransition(async () => {
+      const result = await addProductVariantsAction(
+        product.id,
+        generatedVariants.map((v) => ({
+          name: v.name,
+          sku: v.sku,
+          attributes: v.attributes,
+          barcode: v.barcode || undefined,
+          costPrice: Number(v.costPrice) || 0,
+          sellingPrice: Number(v.sellingPrice) || 0,
+        })),
+      );
+      toast(result.error ?? (generatedVariants.length > 1 ? "Variants added." : "Variant added."), result.error ? "error" : "success");
+      if (!result.error) {
+        setGeneratedVariants([]);
+        setAttributeDefs([{ name: "", values: "" }]);
+      }
+    });
+  }
 
   function handleToggleActive(variantId: string, isActive: boolean) {
     startTransition(async () => {
       const result = await setProductVariantActiveAction(variantId, isActive);
       toast(result.error ?? "Variant updated.", result.error ? "error" : "success");
+    });
+  }
+
+  function handleDeleteVariant() {
+    if (!deletingVariant) return;
+    const variantId = deletingVariant.id;
+    startTransition(async () => {
+      const result = await deleteProductVariantAction(product.id, variantId);
+      setDeletingVariant(null);
+      toast(result.error ?? "Variant deleted.", result.error ? "error" : "success");
     });
   }
 
@@ -141,6 +240,15 @@ export function ProductVariantsSection({
                         {v.isActive ? "Deactivate" : "Activate"}
                       </button>
                     )}
+                    {canManage && v.sku !== product.sku && (
+                      <button
+                        type="button"
+                        onClick={() => setDeletingVariant(v)}
+                        className="text-xs font-medium text-danger-600 hover:underline"
+                      >
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>
@@ -151,30 +259,128 @@ export function ProductVariantsSection({
       </div>
 
       {canManage && (
-        <form action={formAction} className="grid grid-cols-2 gap-2">
-          <input type="hidden" name="productId" value={product.id} />
-          <div className="col-span-2">
-            <input name="name" required placeholder="Variant name, e.g. Red / Large" className={inputClass} />
+        <div className="space-y-3">
+          <p className="-mt-1 text-xs text-slate-400">
+            Define attributes like Size or Color, generate every combination, then fill in SKU/cost/price per row.
+          </p>
+
+          <div className="space-y-2">
+            {attributeDefs.map((row, i) => (
+              <div key={i} className="flex gap-2">
+                <input
+                  value={row.name}
+                  onChange={(e) => updateAttributeDef(i, { name: e.target.value })}
+                  placeholder="Attribute name, e.g. Color"
+                  className={inputClass}
+                />
+                <input
+                  value={row.values}
+                  onChange={(e) => updateAttributeDef(i, { values: e.target.value })}
+                  placeholder="Values, comma-separated, e.g. Red, Blue, Green"
+                  className={inputClass}
+                />
+                {attributeDefs.length > 1 && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => removeAttributeDef(i)}>
+                    ✕
+                  </Button>
+                )}
+              </div>
+            ))}
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={addAttributeDef}>
+                + Add another attribute
+              </Button>
+              <Button type="button" size="sm" onClick={generateIterations}>
+                Generate iterations
+              </Button>
+            </div>
           </div>
-          <input name="sku" required placeholder="SKU" className={inputClass} />
-          <input name="barcode" placeholder="Barcode (optional)" className={inputClass} />
-          <input name="attributeName" placeholder="Attribute name, e.g. Color (optional)" className={inputClass} />
-          <input name="attributeValue" placeholder="Attribute value, e.g. Red (optional)" className={inputClass} />
-          <input name="costPrice" type="number" step="0.01" min="0" defaultValue={0} placeholder="Cost price" className={inputClass} />
-          <input
-            name="sellingPrice"
-            type="number"
-            step="0.01"
-            min="0"
-            defaultValue={0}
-            placeholder="Selling price"
-            className={inputClass}
-          />
-          <Button type="submit" disabled={pending} variant="outline" className="col-span-2 w-fit">
-            {pending ? "Adding..." : "Add variant"}
-          </Button>
-        </form>
+
+          {generatedVariants.length > 0 && (
+            <>
+              <div className="overflow-hidden rounded-lg border border-slate-200">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-3 py-2">Variant</th>
+                      <th className="px-3 py-2">SKU</th>
+                      <th className="px-3 py-2">Barcode</th>
+                      <th className="px-3 py-2 text-right">Cost</th>
+                      <th className="px-3 py-2 text-right">Price</th>
+                      <th className="px-3 py-2" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {generatedVariants.map((row, i) => (
+                      <tr key={i} className="border-t border-slate-100">
+                        <td className="px-3 py-1.5 font-medium text-slate-700">{row.name}</td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.sku}
+                            onChange={(e) => updateGeneratedVariant(i, { sku: e.target.value })}
+                            className={`${inputClass} py-1.5`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.barcode}
+                            onChange={(e) => updateGeneratedVariant(i, { barcode: e.target.value })}
+                            placeholder="Optional"
+                            className={`${inputClass} py-1.5`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.costPrice}
+                            onChange={(e) => updateGeneratedVariant(i, { costPrice: e.target.value })}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className={`${inputClass} py-1.5 text-right`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <input
+                            value={row.sellingPrice}
+                            onChange={(e) => updateGeneratedVariant(i, { sellingPrice: e.target.value })}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className={`${inputClass} py-1.5 text-right`}
+                          />
+                        </td>
+                        <td className="px-3 py-1.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => removeGeneratedVariant(i)}
+                            className="text-xs font-medium text-danger-600 hover:underline"
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Button type="button" disabled={pending} onClick={addVariants} className="w-fit">
+                {pending ? "Adding..." : generatedVariants.length > 1 ? "Add variants" : "Add variant"}
+              </Button>
+            </>
+          )}
+        </div>
       )}
+
+      <ConfirmDialog
+        open={deletingVariant !== null}
+        title={`Delete "${deletingVariant?.name ?? ""}"?`}
+        description="This can't be undone. If it's still referenced elsewhere (invoices, stock, etc.) it can't be deleted."
+        confirmLabel="Delete"
+        variant="destructive"
+        pending={pending}
+        onConfirm={handleDeleteVariant}
+        onCancel={() => setDeletingVariant(null)}
+      />
     </div>
   );
 }

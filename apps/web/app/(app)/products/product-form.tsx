@@ -75,6 +75,19 @@ export function ProductForm({
     for (let i = 0; i < 12; i++) code += Math.floor(Math.random() * 10);
     return code;
   }
+  const [imagePreview, setImagePreview] = useState<string | null>(product?.image ?? null);
+  const [removeImage, setRemoveImage] = useState(false);
+  function handleImageChange(file: File | undefined) {
+    setRemoveImage(false);
+    if (!file) {
+      setImagePreview(product?.image ?? null);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setImagePreview(reader.result as string);
+    reader.readAsDataURL(file);
+  }
+
   const [name, setName] = useState(product?.name ?? "");
   const [sku, setSku] = useState(product?.sku ?? "");
   const [skuTouched, setSkuTouched] = useState(mode === "edit");
@@ -195,6 +208,41 @@ export function ProductForm({
       {mode === "edit" && product && <input type="hidden" name="productId" value={product.id} />}
       {mode === "create" && <input type="hidden" name="additionalVariants" value={additionalVariantsPayload} />}
       <FormBody>
+      <div className="col-span-3 flex items-start gap-4">
+        {imagePreview ? (
+          // eslint-disable-next-line @next/next/no-img-element -- data URI, not a static/remote asset Next's image optimizer can handle
+          <img src={imagePreview} alt="" className="h-20 w-20 flex-shrink-0 rounded-lg border border-slate-200 object-cover" />
+        ) : (
+          <span className="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-400">
+            No image
+          </span>
+        )}
+        <div className="flex-1">
+          <Label>Product image (optional)</Label>
+          <input
+            type="file"
+            name="image"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            onChange={(e) => handleImageChange(e.target.files?.[0])}
+            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+          />
+          <p className="mt-1 text-xs text-slate-400">JPG, PNG, WEBP or GIF, up to 2MB.</p>
+          {mode === "edit" && product?.image && imagePreview && !removeImage && (
+            <button
+              type="button"
+              onClick={() => {
+                setImagePreview(null);
+                setRemoveImage(true);
+              }}
+              className="mt-1.5 text-xs font-medium text-danger-600 hover:underline"
+            >
+              Remove image
+            </button>
+          )}
+          {mode === "edit" && <input type="hidden" name="removeImage" value={removeImage ? "true" : "false"} />}
+        </div>
+      </div>
+
       <div className="col-span-2">
         <Label>Product name</Label>
         <input name="name" required value={name} onChange={(e) => handleNameChange(e.target.value)} className={inputClass} />

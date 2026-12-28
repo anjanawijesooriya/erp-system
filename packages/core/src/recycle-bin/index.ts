@@ -82,12 +82,13 @@ export async function restoreRecord(tenantId: string, entityType: RecycleBinEnti
 }
 
 /**
- * Hard-deletes one soft-deleted record — only reachable from "Empty Recycle
- * Bin". A record still referenced elsewhere (invoices, stock movements, etc.)
- * has its FK constraints set to RESTRICT, so this throws for those rather
- * than silently cascading; the caller (emptyRecycleBin) reports per-item.
+ * Permanently deletes one soft-deleted record — used by the recycle bin's
+ * per-row "Delete permanently" and by "Empty Recycle Bin" (which just calls
+ * this for every item). A record still referenced elsewhere (invoices, stock
+ * movements, etc.) has its FK constraints set to RESTRICT, so this throws
+ * for those rather than silently cascading.
  */
-async function hardDeleteRecord(tenantId: string, entityType: RecycleBinEntityType, id: string) {
+export async function hardDeleteRecord(tenantId: string, entityType: RecycleBinEntityType, id: string) {
   if (entityType === "customer") {
     await db.delete(customers).where(and(eq(customers.id, id), eq(customers.tenantId, tenantId), eq(customers.isActive, false)));
   } else if (entityType === "supplier") {

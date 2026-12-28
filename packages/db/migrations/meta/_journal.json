@@ -484,6 +484,13 @@
       "when": 1798428493982,
       "tag": "0068_polite_joshua_kane",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798432985930,
+      "tag": "0069_steep_blade",
+      "breakpoints": true
     }
   ]
 }

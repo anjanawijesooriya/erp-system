@@ -904,9 +904,14 @@ export function PosTerminal({
                 }`}
               >
                 <div className="flex w-full items-start justify-between">
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold ${colorFor(tile.productId)}`}>
-                    {tile.productName.charAt(0).toUpperCase()}
-                  </div>
+                  {v.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- data URI, not a static/remote asset Next's image optimizer can handle
+                    <img src={v.image} alt="" className="h-10 w-10 rounded-lg object-cover" />
+                  ) : (
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold ${colorFor(tile.productId)}`}>
+                      {tile.productName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <Badge tone={isService ? "accent" : anyInStock ? "accent" : "slate"} className="px-2 py-0.5 text-[10px]">
                     {isService ? "Service" : hasVariants ? `${tile.variants.length} variants` : anyInStock ? `Stock ${qty % 1 === 0 ? qty : qty.toFixed(1)}` : "Out of stock"}
                   </Badge>
@@ -940,9 +945,14 @@ export function PosTerminal({
                     outOfStock ? "cursor-not-allowed opacity-50" : "hover:bg-slate-50"
                   }`}
                 >
-                  <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${colorFor(tile.productId)}`}>
-                    {tile.productName.charAt(0).toUpperCase()}
-                  </div>
+                  {v.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- data URI, not a static/remote asset Next's image optimizer can handle
+                    <img src={v.image} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+                  ) : (
+                    <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${colorFor(tile.productId)}`}>
+                      {tile.productName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-slate-900">{tile.productName}</p>
                     <p className="text-xs text-slate-400">{hasVariants ? `${tile.variants.length} variants` : v.sku}</p>

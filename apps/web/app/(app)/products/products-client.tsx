@@ -1,16 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { Card, EmptyState } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { Button } from "@erp/ui/button";
+import { ConfirmDialog } from "@erp/ui/dialog";
 import { Pagination } from "@erp/ui/pagination";
 import { Sheet } from "@erp/ui/sheet";
+import { useToast } from "@erp/ui/toast";
 import { PlusIcon, PackageIcon, PrinterIcon, SearchIcon } from "@/components/icons";
 import { ImportForm } from "@/components/import-form";
 import { ProductForm } from "./product-form";
 import { ProductVariantsSection } from "./product-variants-section";
-import { importProductsAction } from "./actions";
+import { deleteProductAction, importProductsAction } from "./actions";
 import { LabelPrintSheet } from "./label-print-sheet";
 
 export interface ProductVariantRow {
@@ -29,6 +31,7 @@ export interface ProductRow {
   sku: string;
   name: string;
   description: string | null;
+  image: string | null;
   tracksBatches: boolean;
   isActive: boolean;
   costPrice: string | null;
@@ -95,6 +98,19 @@ export function ProductsClient({
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [labelSheetOpen, setLabelSheetOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const toast = useToast();
+
+  function deleteProduct() {
+    if (!deletingId) return;
+    const id = deletingId;
+    startTransition(async () => {
+      const result = await deleteProductAction(id);
+      setDeletingId(null);
+      toast(result.error ?? "Product deleted — it's in the recycle bin for 30 days.", result.error ? "error" : "success");
+    });
+  }
 
   function toggleSelect(id: string) {
     setSelected((prev) => {
@@ -231,23 +247,32 @@ export function ProductsClient({
                 <th className="px-4 py-2.5 text-right">Price</th>
                 {canSeeCost && <th className="px-4 py-2.5 text-right">Margin</th>}
                 <th className="px-4 py-2.5">Status</th>
+                {canManage && <th className="px-4 py-2.5" />}
               </tr>
             </thead>
             <tbody>
-              {pageRows.map((p) => {
+              {filtered.map((p, i) => {
                 const margin = marginFor(p);
+                const onCurrentPage = i >= (pageSafe - 1) * PAGE_SIZE && i < pageSafe * PAGE_SIZE;
                 return (
                   <tr
                     key={p.id}
                     onClick={() => canManage && setEditingId(p.id)}
-                    className={`border-t border-slate-100 transition-colors hover:bg-slate-50/70 ${canManage ? "cursor-pointer" : ""}`}
+                    className={`border-t border-slate-100 transition-colors hover:bg-slate-50/70 ${canManage ? "cursor-pointer" : ""} ${onCurrentPage ? "" : "hidden print:table-row"}`}
                   >
                     <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
                       <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleSelect(p.id)} />
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
-                        <span className="h-9 w-9 flex-shrink-0 rounded-lg bg-slate-100" />
+                        {p.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- data URI, not a static/remote asset Next's image optimizer can handle
+                          <img src={p.image} alt="" className="h-9 w-9 flex-shrink-0 rounded-lg object-cover" />
+                        ) : (
+                          <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100">
+                            <PackageIcon className="h-4 w-4 text-slate-300" />
+                          </span>
+                        )}
                         <div>
                           <div className="font-semibold text-slate-900">{p.name}</div>
                           <div className="text-xs text-slate-400">{p.sku}</div>
@@ -266,6 +291,19 @@ export function ProductsClient({
                     <td className="px-4 py-2.5">
                       <Badge tone={p.isActive ? "accent" : "slate"}>{p.isActive ? "Active" : "Inactive"}</Badge>
                     </td>
+                    {canManage && (
+                      <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                        {p.isActive && (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingId(p.id)}
+                            className="text-xs font-semibold text-danger-600 hover:underline"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -301,7 +339,7 @@ export function ProductsClient({
       >
         {editing && (
           <>
-            <ProductForm mode="edit" product={editing} categories={categories} onDone={() => setEditingId(null)} />
+            <ProductForm key={editing.id} mode="edit" product={editing} categories={categories} onDone={() => setEditingId(null)} />
             {editing.itemType === "stock" && <ProductVariantsSection product={editing} canManage={canManage} canSeeCost={canSeeCost} />}
           </>
         )}
@@ -311,6 +349,17 @@ export function ProductsClient({
         open={labelSheetOpen}
         onClose={() => setLabelSheetOpen(false)}
         products={products.filter((p) => selected.has(p.id))}
+      />
+
+      <ConfirmDialog
+        open={deletingId !== null}
+        title="Delete this product?"
+        description="It moves to the recycle bin for 30 days — restore it from Settings, or it's purged automatically after that."
+        confirmLabel="Delete"
+        variant="destructive"
+        pending={pending}
+        onConfirm={deleteProduct}
+        onCancel={() => setDeletingId(null)}
       />
     </>
   );

@@ -21,15 +21,15 @@ export interface PlanPricing {
 export const PLAN_PRICING: Record<PlanTier, PlanPricing> = {
   pos: {
     monthlyPrice: 2500,
-    oneTimePrice: 35000,
+    oneTimePrice: 20000,
     annualMaintenanceFee: 7000,
     currency: "LKR",
     highlights: ["1 branch", "Up to 3 staff logins", "Up to 200 products", "POS billing & daily sales reports"],
   },
   business: {
-    monthlyPrice: 6500,
-    oneTimePrice: 95000,
-    annualMaintenanceFee: 19000,
+    monthlyPrice: 5000,
+    oneTimePrice: 50000,
+    annualMaintenanceFee: 20000,
     currency: "LKR",
     highlights: [
       "Everything in POS",
@@ -39,9 +39,9 @@ export const PLAN_PRICING: Record<PlanTier, PlanPricing> = {
     ],
   },
   erp: {
-    monthlyPrice: 12500,
-    oneTimePrice: 185000,
-    annualMaintenanceFee: 37000,
+    monthlyPrice: 7500,
+    oneTimePrice: 75000,
+    annualMaintenanceFee: 35000,
     currency: "LKR",
     highlights: [
       "Everything in Business",

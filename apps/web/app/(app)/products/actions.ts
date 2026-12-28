@@ -5,17 +5,29 @@ import {
   addProductVariant,
   createCategory,
   createProduct,
+  deleteProductVariant,
+  encodeProductImage,
   productInput,
   productVariantInput,
+  setProductActive,
   setProductVariantActive,
   updateProduct,
   updateProductInput,
   updateProductVariantPricing,
 } from "@erp/core/catalog";
+import { RecycleBinDisabledError } from "@erp/core/recycle-bin";
 import { createAdjustment } from "@erp/core/inventory";
 import { importProductsFromExcel } from "@erp/core/import";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
+
+/** Reads the optional "image" file field, encoding it as a data URI — throws InvalidProductImageError on a bad file. Returns undefined when no file was chosen. */
+async function readProductImage(formData: FormData): Promise<string | undefined> {
+  const file = formData.get("image");
+  if (!(file instanceof File) || file.size === 0) return undefined;
+  const buffer = Buffer.from(await file.arrayBuffer());
+  return encodeProductImage({ mimeType: file.type, buffer });
+}
 
 export async function createProductAction(
   _prevState: { error?: string } | undefined,
@@ -54,7 +66,8 @@ export async function createProductAction(
   }
 
   try {
-    const { variants } = await createProduct(tenantId, parsed.data);
+    const image = await readProductImage(formData);
+    const { variants } = await createProduct(tenantId, parsed.data, image);
 
     if (hasAnyOpeningStock) {
       const [defaultVariant, ...additionalVariants] = variants;
@@ -114,7 +127,9 @@ export async function updateProductAction(
   }
 
   try {
-    await updateProduct(tenantId, productId, parsed.data);
+    const uploaded = await readProductImage(formData);
+    const image = uploaded !== undefined ? uploaded : formData.get("removeImage") === "true" ? null : undefined;
+    await updateProduct(tenantId, productId, parsed.data, image);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to update product" };
   }
@@ -160,6 +175,53 @@ export async function addProductVariantAction(
   return {};
 }
 
+/** Adds one or more variants at once — the edit form's version of the create form's attribute-generator ("Size: Small, Medium, Large" -> 3 rows). */
+export async function addProductVariantsAction(
+  productId: string,
+  variants: { name: string; sku: string; attributes?: Record<string, string>; barcode?: string; costPrice: number; sellingPrice: number }[],
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+
+  if (variants.length === 0) {
+    return { error: "Define at least one attribute with values first." };
+  }
+
+  for (const variant of variants) {
+    const parsed = productVariantInput.safeParse(variant);
+    if (!parsed.success) {
+      return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+    }
+    try {
+      await addProductVariant(tenantId, productId, parsed.data);
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Failed to add variant" };
+    }
+  }
+
+  revalidatePath("/products");
+  return {};
+}
+
+/** Deletes a product from the Products list — soft-deletes it into the recycle bin (see @erp/core/recycle-bin), it never hard-deletes directly so stock/sales history stays intact. */
+export async function deleteProductAction(productId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+
+  try {
+    await setProductActive(tenantId, productId, false, userId);
+  } catch (err) {
+    if (err instanceof RecycleBinDisabledError) {
+      return { error: "Recycle bin is turned off — turn it on in Settings to delete products." };
+    }
+    return { error: err instanceof Error ? err.message : "Failed to delete product" };
+  }
+
+  revalidatePath("/products");
+  revalidatePath("/settings/recycle-bin");
+  return {};
+}
+
 export async function setProductVariantActiveAction(variantId: string, isActive: boolean): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
@@ -168,6 +230,20 @@ export async function setProductVariantActiveAction(variantId: string, isActive:
     await setProductVariantActive(tenantId, variantId, isActive);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to update variant" };
+  }
+
+  revalidatePath("/products");
+  return {};
+}
+
+export async function deleteProductVariantAction(productId: string, variantId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+
+  try {
+    await deleteProductVariant(tenantId, productId, variantId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to delete variant — it may still be referenced elsewhere (invoices, stock, etc.)." };
   }
 
   revalidatePath("/products");

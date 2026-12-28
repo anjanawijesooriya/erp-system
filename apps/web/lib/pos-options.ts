@@ -13,6 +13,7 @@ export interface PosVariantOption {
   categoryId: string | null;
   categoryName: string | null;
   itemType: "stock" | "service";
+  image: string | null;
 }
 
 export async function getPosVariantOptions(tenantId: string): Promise<PosVariantOption[]> {
@@ -34,6 +35,7 @@ export async function getPosVariantOptions(tenantId: string): Promise<PosVariant
           categoryId: p.categoryId,
           categoryName: p.category?.name ?? null,
           itemType: p.itemType,
+          image: p.image,
         })),
     );
 }

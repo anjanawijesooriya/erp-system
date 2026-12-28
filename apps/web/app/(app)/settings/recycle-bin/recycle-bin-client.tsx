@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@erp/ui/dialog";
 import { useToast } from "@erp/ui/toast";
 import { PackageIcon } from "@/components/icons";
 import { RECYCLE_BIN_ENTITY_LABELS } from "@erp/core/recycle-bin/constants";
-import { restoreRecordAction, emptyRecycleBinAction, setRecycleBinEnabledAction } from "./actions";
+import { restoreRecordAction, deleteRecordAction, emptyRecycleBinAction, setRecycleBinEnabledAction } from "./actions";
 
 interface Item {
   entityType: "customer" | "supplier" | "product";
@@ -22,12 +22,23 @@ export function RecycleBinClient({ items, recycleBinEnabled }: { items: Item[]; 
   const [pending, startTransition] = useTransition();
   const [enabled, setEnabled] = useState(recycleBinEnabled);
   const [confirmingEmpty, setConfirmingEmpty] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState<Item | null>(null);
   const toast = useToast();
 
   function restore(entityType: string, id: string) {
     startTransition(async () => {
       const result = await restoreRecordAction(entityType, id);
       toast(result.error ?? "Restored.", result.error ? "error" : "success");
+    });
+  }
+
+  function deleteOne() {
+    if (!confirmingDelete) return;
+    const item = confirmingDelete;
+    startTransition(async () => {
+      const result = await deleteRecordAction(item.entityType, item.id);
+      setConfirmingDelete(null);
+      toast(result.error ?? "Permanently deleted.", result.error ? "error" : "success");
     });
   }
 
@@ -117,14 +128,24 @@ export function RecycleBinClient({ items, recycleBinEnabled }: { items: Item[]; 
                   <td className="px-4 py-2.5 text-slate-500">{item.deletedByName ?? "—"}</td>
                   <td className="px-4 py-2.5 text-slate-500">{daysLeft(item.expiresAt)}</td>
                   <td className="px-4 py-2.5 text-right">
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => restore(item.entityType, item.id)}
-                      className="text-xs font-semibold text-brand-700 hover:underline disabled:opacity-50"
-                    >
-                      Restore
-                    </button>
+                    <div className="flex items-center justify-end gap-3">
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => restore(item.entityType, item.id)}
+                        className="text-xs font-semibold text-brand-700 hover:underline disabled:opacity-50"
+                      >
+                        Restore
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => setConfirmingDelete(item)}
+                        className="text-xs font-semibold text-danger-600 hover:underline disabled:opacity-50"
+                      >
+                        Delete permanently
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -132,6 +153,17 @@ export function RecycleBinClient({ items, recycleBinEnabled }: { items: Item[]; 
           </table>
         </Card>
       )}
+
+      <ConfirmDialog
+        open={confirmingDelete !== null}
+        title={`Permanently delete "${confirmingDelete?.name ?? ""}"?`}
+        description="This can't be undone. If it's still referenced elsewhere (invoices, stock, etc.) it can't be deleted."
+        confirmLabel="Delete permanently"
+        variant="destructive"
+        pending={pending}
+        onConfirm={deleteOne}
+        onCancel={() => setConfirmingDelete(null)}
+      />
 
       <ConfirmDialog
         open={confirmingEmpty}

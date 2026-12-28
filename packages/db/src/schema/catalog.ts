@@ -50,6 +50,8 @@ export const products = pgTable(
     sku: text("sku").notNull(),
     name: text("name").notNull(),
     description: text("description"),
+    /** Showcase image, stored inline as a data URI (no external image host configured) — see MAX_PRODUCT_IMAGE_BYTES. */
+    image: text("image"),
     categoryId: uuid("category_id").references(() => productCategories.id, { onDelete: "set null" }),
     itemType: productItemTypeEnum("item_type").notNull().default("stock"),
     baseUomId: uuid("base_uom_id")

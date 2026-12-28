@@ -33,6 +33,7 @@ export default async function ProductsPage() {
       sku: p.sku,
       name: p.name,
       description: p.description,
+      image: p.image,
       tracksBatches: p.tracksBatches,
       isActive: p.isActive,
       // Only ever sent to the browser when the role can see it — hiding the
