@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@erp/db";
-import { subscriptions } from "@erp/db/schema";
+import { paymentRecords, subscriptions } from "@erp/db/schema";
 import type { PlanTier } from "./plan-tiers";
 import { TRIAL_DAYS } from "./plan-pricing";
 import type { DbTx } from "../tenant-context";
@@ -53,17 +53,28 @@ export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled"
  * (dashboards, plan gating) so a missed renewal shows up automatically
  * instead of staying "active" forever until someone notices.
  *
- * - "expired": a monthly subscription whose paid period has passed, or a
- *   trial whose 14-day `trialEndsAt` has passed with no payment recorded yet
- *   — `getPlanTier` drops these back to the free "pos" tier right away.
+ * Every plan tier costs money (see PLAN_PRICING) — there's no free tier to
+ * quietly fall back to — so any status below where payment has actually
+ * lapsed is a hard lock (see isAccessLocked), not just a downgrade:
+ *
+ * - "trial_expired": the 14-day free trial ran out with no payment recorded.
+ * - "expired": a monthly subscription's paid period has passed with no
+ *   renewal recorded.
  * - "maintenance_due": a lifetime purchase whose free year (or last paid
  *   maintenance year) has just passed — a reminder only, inside the grace
  *   period in `LIFETIME_MAINTENANCE_GRACE_DAYS`, access is unaffected.
- * - "maintenance_overdue": the same, past the grace period — `getPlanTier`
- *   drops these back to "pos" too, same as an expired monthly plan, until
- *   the maintenance fee is recorded as paid.
+ * - "maintenance_overdue": the same, past the grace period.
+ *
+ * All three locked cases resolve the moment a platform admin records a
+ * payment (status becomes "active" again) — getEffectiveStatus is computed
+ * fresh on every check, nothing needs to be manually "unlocked".
  */
-export type EffectiveStatus = SubscriptionStatus | "expired" | "maintenance_due" | "maintenance_overdue";
+export type EffectiveStatus = SubscriptionStatus | "trial_expired" | "expired" | "maintenance_due" | "maintenance_overdue";
+
+/** Statuses where the tenant should be blocked from the app entirely — every plan tier is paid, so there's no free tier to fall back to. */
+export function isAccessLocked(status: EffectiveStatus): boolean {
+  return status === "trial_expired" || status === "expired" || status === "maintenance_overdue";
+}
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -81,6 +92,16 @@ export function defaultLifetimeSupportEnd(createdAt: Date): Date {
   return new Date(createdAt.getTime() + ONE_YEAR_MS);
 }
 
+/**
+ * The trial's real end date — falls back to `createdAt + TRIAL_DAYS` for
+ * subscription rows created before `trialEndsAt` was tracked, so a legacy
+ * trial still expires (and still has a date to show in the admin UI)
+ * instead of running forever.
+ */
+export function effectiveTrialEndsAt(sub: Pick<Subscription, "createdAt" | "trialEndsAt">): Date {
+  return sub.trialEndsAt ?? new Date(sub.createdAt.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+}
+
 export function getEffectiveStatus(
   sub:
     | Pick<Subscription, "status" | "billingCycle" | "currentPeriodEnd" | "createdAt" | "trialEndsAt">
@@ -90,7 +111,7 @@ export function getEffectiveStatus(
   if (!sub) return "trialing";
   if (sub.status === "canceled") return sub.status;
   if (sub.status === "trialing") {
-    if (sub.trialEndsAt && sub.trialEndsAt < new Date()) return "expired";
+    if (effectiveTrialEndsAt(sub) < new Date()) return "trial_expired";
     return sub.status;
   }
 
@@ -119,6 +140,8 @@ export interface BillingUpdateInput {
   currency: string;
   /** ISO date (yyyy-mm-dd) the paid period runs through — empty/undefined clears it. */
   currentPeriodEnd?: string;
+  /** Platform admin's email, for the payment-history audit trail — only used when `amount` is given. */
+  recordedBy?: string;
 }
 
 /**
@@ -127,9 +150,13 @@ export interface BillingUpdateInput {
  * SaaS platform notes"), so a platform admin enters what was actually paid
  * (outside the app) here: tier, status, billing cycle, amount, currency, and
  * how far the paid period runs. This is the one place besides onboarding
- * that writes to `subscriptions`.
+ * that writes to `subscriptions`. Whenever an amount is given, it's also
+ * appended to `payment_records` — `subscriptions` only holds the latest
+ * state, so that table is the only history of what was actually paid when.
  */
 export async function updateBilling(tenantId: string, input: BillingUpdateInput) {
+  const periodEnd = input.currentPeriodEnd ? new Date(input.currentPeriodEnd) : null;
+
   const [row] = await db
     .update(subscriptions)
     .set({
@@ -138,12 +165,36 @@ export async function updateBilling(tenantId: string, input: BillingUpdateInput)
       billingCycle: input.billingCycle,
       amount: input.amount ? input.amount : null,
       currency: input.currency,
-      currentPeriodEnd: input.currentPeriodEnd ? new Date(input.currentPeriodEnd) : null,
+      currentPeriodEnd: periodEnd,
       updatedAt: new Date(),
     })
     .where(eq(subscriptions.tenantId, tenantId))
     .returning();
+
+  if (input.amount) {
+    await db.insert(paymentRecords).values({
+      tenantId,
+      plan: input.plan,
+      billingCycle: input.billingCycle,
+      amount: input.amount,
+      currency: input.currency,
+      periodEnd,
+      recordedBy: input.recordedBy ?? null,
+    });
+  }
+
   return row;
+}
+
+export type PaymentRecord = typeof paymentRecords.$inferSelect;
+
+/** Every payment recorded across all tenants, newest first — the platform admin's payment-history view. */
+export async function listPaymentHistory(): Promise<(PaymentRecord & { tenantName: string; tenantSlug: string })[]> {
+  const rows = await db.query.paymentRecords.findMany({
+    orderBy: desc(paymentRecords.createdAt),
+    with: { tenant: { columns: { name: true, slug: true } } },
+  });
+  return rows.map(({ tenant, ...rest }) => ({ ...rest, tenantName: tenant.name, tenantSlug: tenant.slug }));
 }
 
 /**
@@ -158,6 +209,6 @@ export async function getPlanTier(tenantId: string): Promise<PlanTier> {
   const sub = await getSubscription(tenantId);
   if (!sub) return "pos";
   const effective = getEffectiveStatus(sub);
-  if (effective === "expired" || effective === "maintenance_overdue") return "pos";
+  if (effective === "expired" || effective === "maintenance_overdue" || effective === "trial_expired") return "pos";
   return (sub.plan as PlanTier) ?? "pos";
 }

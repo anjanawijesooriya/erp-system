@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { auditLogs, branches, products, subscriptions, tenants, users } from "@erp/db/schema";
-import { getEffectiveStatus, type EffectiveStatus } from "../plans";
+import { defaultLifetimeSupportEnd, effectiveTrialEndsAt, getEffectiveStatus, type EffectiveStatus } from "../plans";
 
 export interface TenantOverviewRow {
   id: string;
@@ -16,6 +16,16 @@ export interface TenantOverviewRow {
   amount: string | null;
   currency: string | null;
   currentPeriodEnd: Date | null;
+  /** When the 14-day trial ends — only set while `effectiveStatus` is "trialing". */
+  trialEndsAt: Date | null;
+  /**
+   * The next date that matters for this tenant's billing: the renewal date
+   * for a monthly plan, or the maintenance-fee due date for a lifetime plan
+   * (falling back to one year after signup if no payment's been recorded
+   * yet — see defaultLifetimeSupportEnd). Null while still trialing, where
+   * `trialEndsAt` is the relevant date instead.
+   */
+  nextBillingDate: Date | null;
   branchCount: number;
   userCount: number;
   productCount: number;
@@ -48,18 +58,26 @@ export async function listTenantsWithUsage(): Promise<TenantOverviewRow[]> {
     .leftJoin(subscriptions, eq(subscriptions.tenantId, tenants.id))
     .orderBy(tenants.name);
 
-  return rows.map(({ subscriptionCreatedAt, trialEndsAt, ...row }) => ({
-    ...row,
-    effectiveStatus: row.subscriptionStatus
+  return rows.map(({ subscriptionCreatedAt, ...row }) => {
+    const createdAt = subscriptionCreatedAt ?? row.signedUpAt;
+    const effectiveStatus = row.subscriptionStatus
       ? getEffectiveStatus({
           status: row.subscriptionStatus as never,
           billingCycle: (row.billingCycle ?? "monthly") as never,
           currentPeriodEnd: row.currentPeriodEnd,
-          trialEndsAt,
-          createdAt: subscriptionCreatedAt ?? row.signedUpAt,
+          trialEndsAt: row.trialEndsAt,
+          createdAt,
         })
-      : "trialing",
-  }));
+      : "trialing";
+
+    const isTrial = effectiveStatus === "trialing" || effectiveStatus === "trial_expired";
+    const nextBillingDate = isTrial
+      ? null
+      : (row.currentPeriodEnd ?? (row.billingCycle === "lifetime" ? defaultLifetimeSupportEnd(createdAt) : null));
+    const trialEndsAt = isTrial ? effectiveTrialEndsAt({ createdAt, trialEndsAt: row.trialEndsAt }) : null;
+
+    return { ...row, effectiveStatus, nextBillingDate, trialEndsAt };
+  });
 }
 
 /** A lightweight "I looked this tenant up" log — not a session, just an audit trail entry. */

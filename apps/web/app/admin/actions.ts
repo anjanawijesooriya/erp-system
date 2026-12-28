@@ -30,7 +30,7 @@ export async function updateBillingAction(
   _prevState: { error?: string } | undefined,
   formData: FormData,
 ): Promise<{ error?: string }> {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const parsed = billingInput.safeParse({
     tenantId: formData.get("tenantId"),
@@ -52,8 +52,10 @@ export async function updateBillingAction(
     amount: parsed.data.amount,
     currency: parsed.data.currency,
     currentPeriodEnd: parsed.data.currentPeriodEnd,
+    recordedBy: admin.email,
   });
   revalidatePath("/admin");
+  revalidatePath("/admin/payments");
   return {};
 }
 

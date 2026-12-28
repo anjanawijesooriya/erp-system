@@ -1,3 +1,4 @@
+import { relations } from "drizzle-orm";
 import { integer, numeric, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { tenants } from "./tenants";
 
@@ -41,6 +42,33 @@ export const subscriptions = pgTable("subscriptions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * One row per payment a platform admin records against a tenant via
+ * updateBilling() — `subscriptions` only ever holds the *current* billing
+ * state, so this is the append-only ledger behind the admin's "payment
+ * history" view. Written automatically whenever a payment amount is given,
+ * never edited or deleted afterward.
+ */
+export const paymentRecords = pgTable("payment_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  plan: planTierEnum("plan").notNull(),
+  billingCycle: billingCycleEnum("billing_cycle").notNull(),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  currency: text("currency").notNull().default("LKR"),
+  /** The subscription's currentPeriodEnd as of this payment — what the amount was meant to cover through. */
+  periodEnd: timestamp("period_end", { withTimezone: true }),
+  /** Platform admin's email, for an audit trail of who recorded it. */
+  recordedBy: text("recorded_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const paymentRecordsRelations = relations(paymentRecords, ({ one }) => ({
+  tenant: one(tenants, { fields: [paymentRecords.tenantId], references: [tenants.id] }),
+}));
 
 /**
  * A pending self-service signup, created at "enter your details" and

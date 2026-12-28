@@ -22,6 +22,8 @@ interface TenantRow {
   amount: string | null;
   currency: string | null;
   currentPeriodEnd: string | null;
+  trialEndsAt: string | null;
+  nextBillingDate: string | null;
   branchCount: number;
   userCount: number;
   productCount: number;
@@ -51,6 +53,7 @@ const STATUS_TONE: Record<string, BadgeTone> = {
   past_due: "rose",
   canceled: "slate",
   expired: "rose",
+  trial_expired: "rose",
   maintenance_due: "amber",
   maintenance_overdue: "rose",
 };
@@ -61,6 +64,7 @@ const STATUS_LABEL: Record<string, string> = {
   past_due: "Past due",
   canceled: "Canceled",
   expired: "Expired",
+  trial_expired: "Trial ended — locked",
   maintenance_due: "Maintenance due",
   maintenance_overdue: "Maintenance overdue",
 };
@@ -76,7 +80,7 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
   const activeCount = tenants.filter((t) => t.effectiveStatus === "active").length;
   const trialingCount = tenants.filter((t) => t.effectiveStatus === "trialing").length;
   const needsAttentionCount = tenants.filter((t) =>
-    ["expired", "past_due", "maintenance_due", "maintenance_overdue"].includes(t.effectiveStatus),
+    ["expired", "trial_expired", "past_due", "maintenance_due", "maintenance_overdue"].includes(t.effectiveStatus),
   ).length;
   const openIssueCount = issues.filter((i) => i.status === "open" || i.status === "in_progress").length;
 
@@ -134,8 +138,18 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
           {t.amount && (
             <div className="mt-1 text-xs text-slate-500">
               {t.currency ?? "LKR"} {Number(t.amount).toLocaleString()}
-              {t.currentPeriodEnd &&
-                ` · ${t.billingCycle === "lifetime" ? "maintenance due" : "thru"} ${new Date(t.currentPeriodEnd).toLocaleDateString()}`}
+            </div>
+          )}
+          {(t.effectiveStatus === "trialing" || t.effectiveStatus === "trial_expired") && t.trialEndsAt && (
+            <div className="mt-1 text-xs text-slate-500">
+              {t.effectiveStatus === "trial_expired" ? "Trial ended " : "Trial ends "}
+              {new Date(t.trialEndsAt).toLocaleDateString()}
+            </div>
+          )}
+          {t.nextBillingDate && (
+            <div className="mt-1 text-xs text-slate-500">
+              {t.billingCycle === "lifetime" ? "Maintenance due " : "Renews "}
+              {new Date(t.nextBillingDate).toLocaleDateString()}
             </div>
           )}
         </>
@@ -227,8 +241,15 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
 
   return (
     <main className="mx-auto max-w-6xl p-8">
-      <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Tenants</h1>
-      <p className="mt-1 text-sm text-slate-500">Every shop running on Nexora ERP, and their plan/usage.</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Tenants</h1>
+          <p className="mt-1 text-sm text-slate-500">Every shop running on Nexora ERP, and their plan/usage.</p>
+        </div>
+        <a href="/admin/payments" className="text-sm font-medium text-brand-700 hover:underline">
+          Payment history →
+        </a>
+      </div>
 
       <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
         <StatTile label="Total tenants" value={String(tenants.length)} />
@@ -268,6 +289,7 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
           <option value="trialing">Trialing</option>
           <option value="past_due">Past due</option>
           <option value="expired">Expired</option>
+          <option value="trial_expired">Trial ended — locked</option>
           <option value="maintenance_due">Maintenance due</option>
           <option value="maintenance_overdue">Maintenance overdue</option>
           <option value="canceled">Canceled</option>

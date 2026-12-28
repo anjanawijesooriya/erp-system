@@ -42,9 +42,17 @@ function parseDateInput(value: string): Date {
 const MONTHLY_CYCLE_DAYS = 30;
 const LIFETIME_MAINTENANCE_CYCLE_YEARS = 1;
 
-/** The subscription is valid through this date once the given date's payment is recorded — a fixed cycle, not a calendar month, so it's always exactly 30 days (or 1 year for lifetime maintenance). */
-function computeValidThrough(paymentDate: string, cycle: string): Date {
-  const base = parseDateInput(paymentDate);
+/**
+ * The subscription is valid through this date once the given date's payment
+ * is recorded — a fixed cycle, not a calendar month, so it's always exactly
+ * 30 days (or 1 year for lifetime maintenance). Renewing early (before
+ * `currentPeriodEnd`) extends from the existing due date rather than from
+ * today, so the tenant doesn't lose the time they already paid for.
+ */
+function computeValidThrough(paymentDate: string, cycle: string, currentPeriodEnd: string | null): Date {
+  const paid = parseDateInput(paymentDate);
+  const existing = currentPeriodEnd ? new Date(currentPeriodEnd) : null;
+  const base = existing && existing > paid ? existing : paid;
   return cycle === "lifetime" ? addYears(base, LIFETIME_MAINTENANCE_CYCLE_YEARS) : addDays(base, MONTHLY_CYCLE_DAYS);
 }
 
@@ -53,7 +61,7 @@ export function BillingEditor(props: BillingEditorProps) {
   const [open, setOpen] = useState(false);
   const [cycle, setCycle] = useState(props.billingCycle ?? "monthly");
   const [paymentDate, setPaymentDate] = useState(formatDateInput(new Date()));
-  const validThrough = paymentDate ? computeValidThrough(paymentDate, cycle) : null;
+  const validThrough = paymentDate ? computeValidThrough(paymentDate, cycle, cycle === props.billingCycle ? props.currentPeriodEnd : null) : null;
   const [state, formAction, pending] = useActionState(updateBillingAction, undefined);
   const wasPending = useRef(false);
 
@@ -90,7 +98,7 @@ export function BillingEditor(props: BillingEditorProps) {
 
       {open && (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4 print:hidden"
+          className="fixed inset-0 z-[90] flex items-center justify-center whitespace-normal bg-slate-900/40 p-4 print:hidden"
           onClick={() => !pending && setOpen(false)}
         >
           <div
@@ -155,8 +163,8 @@ export function BillingEditor(props: BillingEditorProps) {
 
               <p className="rounded-md bg-slate-50 px-2.5 py-2 text-xs text-slate-500 dark:bg-slate-700/50">
                 {cycle === "lifetime"
-                  ? "Lifetime plans never expire. Support is free for the first year, then a maintenance fee is billed yearly — recording a payment below covers the next 12 months. Missing it only restricts access after a 30-day grace period."
-                  : "Monthly plans drop back to the free POS tier automatically 30 days after the recorded payment date, until renewed."}
+                  ? "Lifetime plans never expire. Support is free for the first year, then a maintenance fee is billed yearly — recording a payment below covers the next 12 months. Missing it locks the tenant out of the app after a 30-day grace period, until it's recorded as paid."
+                  : "The tenant is locked out of the app automatically once the period below ends, until a renewal payment is recorded — every plan is paid, so there's no free tier to fall back to."}
               </p>
 
               <div className="flex gap-2">
@@ -198,7 +206,11 @@ export function BillingEditor(props: BillingEditorProps) {
                     <span className="font-semibold text-slate-900 dark:text-white">
                       {validThrough.toLocaleDateString()}
                     </span>{" "}
-                    — {cycle === "lifetime" ? "1 year" : `${MONTHLY_CYCLE_DAYS} days`} from the payment date above.
+                    —{" "}
+                    {cycle === props.billingCycle && props.currentPeriodEnd && new Date(props.currentPeriodEnd) > parseDateInput(paymentDate)
+                      ? `${cycle === "lifetime" ? "1 year" : `${MONTHLY_CYCLE_DAYS} days`} from the current due date (paying early doesn't lose the remaining time)`
+                      : `${cycle === "lifetime" ? "1 year" : `${MONTHLY_CYCLE_DAYS} days`} from the payment date above`}
+                    .
                   </>
                 ) : (
                   "Pick a payment date to see the covered period."

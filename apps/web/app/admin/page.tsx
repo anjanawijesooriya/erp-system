@@ -20,6 +20,8 @@ export default async function AdminPage() {
     amount: t.amount,
     currency: t.currency,
     currentPeriodEnd: t.currentPeriodEnd instanceof Date ? t.currentPeriodEnd.toISOString() : t.currentPeriodEnd,
+    trialEndsAt: t.trialEndsAt instanceof Date ? t.trialEndsAt.toISOString() : t.trialEndsAt,
+    nextBillingDate: t.nextBillingDate instanceof Date ? t.nextBillingDate.toISOString() : t.nextBillingDate,
     branchCount: t.branchCount,
     userCount: t.userCount,
     productCount: t.productCount,
