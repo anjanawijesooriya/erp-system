@@ -48,7 +48,7 @@ export function ConfirmDialog({
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
-        className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl"
+        className="w-full max-w-sm whitespace-normal rounded-2xl bg-white p-5 shadow-xl"
         style={{ animation: "dialog-in 0.18s ease-out" }}
         onClick={(e) => e.stopPropagation()}
       >
