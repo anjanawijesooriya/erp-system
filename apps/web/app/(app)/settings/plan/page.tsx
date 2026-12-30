@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  effectiveTrialEndsAt,
   getEffectiveStatus,
   getPlanTier,
   getSubscription,
@@ -116,7 +117,28 @@ export default async function PlanPage() {
                   Status: {STATUS_LABEL[effectiveStatus] ?? effectiveStatus} · {currentDef.modules.length} of{" "}
                   {ALL_MODULES.length} modules included
                 </p>
-                {subscription && (
+                {subscription && (effectiveStatus === "trialing" || effectiveStatus === "trial_expired") ? (
+                  <p className="mt-1 text-sm text-slate-600">
+                    {effectiveStatus === "trial_expired" ? (
+                      <>
+                        Trial ended{" "}
+                        <span className="font-medium text-slate-900">
+                          {effectiveTrialEndsAt(subscription).toLocaleDateString()}
+                        </span>
+                        . Contact your platform admin to activate a paid plan.
+                      </>
+                    ) : (
+                      <>
+                        Free trial — ends{" "}
+                        <span className="font-medium text-slate-900">
+                          {effectiveTrialEndsAt(subscription).toLocaleDateString()}
+                        </span>
+                        . Contact your platform admin before then to keep access.
+                      </>
+                    )}
+                  </p>
+                ) : (
+                  subscription && (
                   <p className="mt-1 text-sm text-slate-600">
                     {subscription.billingCycle === "lifetime"
                       ? "Purchased once, yours for good — "
@@ -136,6 +158,7 @@ export default async function PlanPage() {
                       "no renewal date set yet"
                     )}
                   </p>
+                  )
                 )}
               </div>
               <Link

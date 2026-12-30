@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  effectiveTrialEndsAt,
   getEffectiveStatus,
   getPlanTier,
   getSubscription,
@@ -22,6 +23,33 @@ export async function BillingBanner({ showPlanLink = true }: { showPlanLink?: bo
   const effectiveStatus = getEffectiveStatus(subscription);
   const purchasedTier = (subscription?.plan as PlanTier) ?? "pos";
   const isDowngraded = purchasedTier !== currentTier;
+
+  if (effectiveStatus === "trialing" && subscription) {
+    const trialEndsAt = effectiveTrialEndsAt(subscription);
+    const daysLeft = Math.ceil((trialEndsAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+    if (daysLeft > 3) return null;
+    return (
+      <Card className="mb-6 border-l-4 border-l-warning-500 bg-warning-50 p-4 text-sm text-warning-700 dark:bg-slate-800 dark:text-warning-500">
+        <p className="font-semibold">
+          {daysLeft <= 0
+            ? "Your free trial ends today."
+            : `Your free trial ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}.`}
+        </p>
+        <p className="mt-1">
+          Contact your platform admin to activate a paid plan before then to keep access
+          {showPlanLink && (
+            <>
+              , or{" "}
+              <Link href="/settings/plan" className="font-semibold underline">
+                view plan details
+              </Link>
+            </>
+          )}
+          .
+        </p>
+      </Card>
+    );
+  }
 
   if (effectiveStatus === "active" || effectiveStatus === "trialing" || effectiveStatus === "canceled") {
     return null;

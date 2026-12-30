@@ -1,56 +1,72 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "@erp/db";
-import { customers, productVariants, products, salesInvoiceLines, salesInvoices, salesPayments } from "@erp/db/schema";
+import { customers, productVariants, products, salesInvoiceLines, salesInvoices, salesPaymentAllocations, salesPayments } from "@erp/db/schema";
 
 export interface DateRange {
   from: string;
   to: string;
 }
 
-/** Sales totals per calendar day, from invoiced amounts (not delivered — matches "sales" as billed). Pass branchId to scope to one branch, e.g. the header's "working as" branch switcher. */
-export async function getSalesByDay(tenantId: string, range: DateRange, branchId?: string) {
+/**
+ * Invoices fully collected (status "paid"), one row per invoice with the
+ * date its last payment landed — the date the sale actually completed.
+ * Used as the basis for every revenue report below, so a credit or COD sale
+ * counts on the day it's paid off, not the day it was billed, and an
+ * unpaid/partially-paid/cancelled invoice never counts at all.
+ */
+function completedInvoices(tenantId: string, branchId?: string) {
   return db
     .select({
-      day: salesInvoices.invoiceDate,
-      invoiceCount: sql<number>`count(distinct ${salesInvoices.id})`,
-      totalSales: sql<string>`coalesce(sum(${salesInvoiceLines.lineTotal}), 0)`,
+      invoiceId: salesPaymentAllocations.invoiceId,
+      completedDate: sql<string>`max(${salesPayments.paymentDate})`.as("completed_date"),
     })
-    .from(salesInvoices)
-    .innerJoin(salesInvoiceLines, eq(salesInvoiceLines.invoiceId, salesInvoices.id))
+    .from(salesPaymentAllocations)
+    .innerJoin(salesPayments, eq(salesPayments.id, salesPaymentAllocations.paymentId))
+    .innerJoin(salesInvoices, eq(salesInvoices.id, salesPaymentAllocations.invoiceId))
     .where(
       and(
         eq(salesInvoices.tenantId, tenantId),
-        gte(salesInvoices.invoiceDate, range.from),
-        lte(salesInvoices.invoiceDate, range.to),
+        eq(salesInvoices.status, "paid"),
         branchId ? eq(salesInvoices.branchId, branchId) : undefined,
       ),
     )
-    .groupBy(salesInvoices.invoiceDate)
-    .orderBy(salesInvoices.invoiceDate);
+    .groupBy(salesPaymentAllocations.invoiceId)
+    .as("completed");
 }
 
-/** Monthly sales totals for the trailing `months` calendar months (this month inclusive), zero-filled for months with no invoices. */
+/** Sales totals per calendar day, from fully-collected invoices, dated by when they were paid off (not billed). Pass branchId to scope to one branch, e.g. the header's "working as" branch switcher. */
+export async function getSalesByDay(tenantId: string, range: DateRange, branchId?: string) {
+  const completed = completedInvoices(tenantId, branchId);
+  return db
+    .select({
+      day: completed.completedDate,
+      invoiceCount: sql<number>`count(distinct ${salesInvoiceLines.invoiceId})`,
+      totalSales: sql<string>`coalesce(sum(${salesInvoiceLines.lineTotal}), 0)`,
+    })
+    .from(completed)
+    .innerJoin(salesInvoiceLines, eq(salesInvoiceLines.invoiceId, completed.invoiceId))
+    .where(and(gte(completed.completedDate, range.from), lte(completed.completedDate, range.to)))
+    .groupBy(completed.completedDate)
+    .orderBy(completed.completedDate);
+}
+
+/** Monthly sales totals for the trailing `months` calendar months (this month inclusive), zero-filled for months with no collected sales. */
 export async function getMonthlySales(tenantId: string, months = 12, branchId?: string) {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
   const from = start.toISOString().slice(0, 10);
 
+  const completed = completedInvoices(tenantId, branchId);
   const rows = await db
     .select({
-      month: sql<string>`to_char(${salesInvoices.invoiceDate}::date, 'YYYY-MM')`,
-      invoiceCount: sql<number>`count(distinct ${salesInvoices.id})`,
+      month: sql<string>`to_char(${completed.completedDate}::date, 'YYYY-MM')`,
+      invoiceCount: sql<number>`count(distinct ${salesInvoiceLines.invoiceId})`,
       totalSales: sql<string>`coalesce(sum(${salesInvoiceLines.lineTotal}), 0)`,
     })
-    .from(salesInvoices)
-    .innerJoin(salesInvoiceLines, eq(salesInvoiceLines.invoiceId, salesInvoices.id))
-    .where(
-      and(
-        eq(salesInvoices.tenantId, tenantId),
-        gte(salesInvoices.invoiceDate, from),
-        branchId ? eq(salesInvoices.branchId, branchId) : undefined,
-      ),
-    )
-    .groupBy(sql`to_char(${salesInvoices.invoiceDate}::date, 'YYYY-MM')`);
+    .from(completed)
+    .innerJoin(salesInvoiceLines, eq(salesInvoiceLines.invoiceId, completed.invoiceId))
+    .where(gte(completed.completedDate, from))
+    .groupBy(sql`to_char(${completed.completedDate}::date, 'YYYY-MM')`);
 
   const byMonth = new Map(rows.map((r) => [r.month, r]));
   return Array.from({ length: months }, (_, i) => {
@@ -94,6 +110,7 @@ export async function getDailyCollectionByMethod(tenantId: string, range: DateRa
 }
 
 export async function getTopProducts(tenantId: string, range: DateRange, limit = 10, branchId?: string) {
+  const completed = completedInvoices(tenantId, branchId);
   return db
     .select({
       productVariantId: productVariants.id,
@@ -103,38 +120,32 @@ export async function getTopProducts(tenantId: string, range: DateRange, limit =
       totalRevenue: sql<string>`coalesce(sum(${salesInvoiceLines.lineTotal}), 0)`,
     })
     .from(salesInvoiceLines)
-    .innerJoin(salesInvoices, eq(salesInvoices.id, salesInvoiceLines.invoiceId))
+    .innerJoin(completed, eq(completed.invoiceId, salesInvoiceLines.invoiceId))
     .innerJoin(productVariants, eq(productVariants.id, salesInvoiceLines.productVariantId))
     .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(
-      and(
-        eq(salesInvoices.tenantId, tenantId),
-        gte(salesInvoices.invoiceDate, range.from),
-        lte(salesInvoices.invoiceDate, range.to),
-        branchId ? eq(salesInvoices.branchId, branchId) : undefined,
-      ),
-    )
+    .where(and(gte(completed.completedDate, range.from), lte(completed.completedDate, range.to)))
     .groupBy(productVariants.id, productVariants.sku, products.name)
     .orderBy(sql`sum(${salesInvoiceLines.lineTotal}) desc`)
     .limit(limit);
 }
 
-/** Every product sold on one calendar day — qty, average rate and revenue, plus how many invoices it appeared on. Unlike getTopProducts, no limit: a single day's item list is short enough to show in full. */
+/** Every product sold on one calendar day — qty, average rate and revenue, plus how many invoices it appeared on. Unlike getTopProducts, no limit: a single day's item list is short enough to show in full. "Sold" here means collected: an invoice counts on the day it was paid off, not billed. */
 export async function getItemSalesForDay(tenantId: string, date: string) {
+  const completed = completedInvoices(tenantId);
   const rows = await db
     .select({
       productVariantId: productVariants.id,
       sku: productVariants.sku,
       productName: products.name,
-      invoiceCount: sql<number>`count(distinct ${salesInvoices.id})`,
+      invoiceCount: sql<number>`count(distinct ${salesInvoiceLines.invoiceId})`,
       qtySold: sql<string>`coalesce(sum(${salesInvoiceLines.qty}), 0)`,
       totalRevenue: sql<string>`coalesce(sum(${salesInvoiceLines.lineTotal}), 0)`,
     })
     .from(salesInvoiceLines)
-    .innerJoin(salesInvoices, eq(salesInvoices.id, salesInvoiceLines.invoiceId))
+    .innerJoin(completed, eq(completed.invoiceId, salesInvoiceLines.invoiceId))
     .innerJoin(productVariants, eq(productVariants.id, salesInvoiceLines.productVariantId))
     .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(and(eq(salesInvoices.tenantId, tenantId), eq(salesInvoices.invoiceDate, date)))
+    .where(eq(completed.completedDate, date))
     .groupBy(productVariants.id, productVariants.sku, products.name)
     .orderBy(sql`sum(${salesInvoiceLines.lineTotal}) desc`);
 
@@ -145,23 +156,19 @@ export async function getItemSalesForDay(tenantId: string, date: string) {
 }
 
 export async function getTopCustomers(tenantId: string, range: DateRange, limit = 10) {
+  const completed = completedInvoices(tenantId);
   return db
     .select({
       customerId: customers.id,
       customerName: customers.name,
-      invoiceCount: sql<number>`count(distinct ${salesInvoices.id})`,
+      invoiceCount: sql<number>`count(distinct ${salesInvoiceLines.invoiceId})`,
       totalRevenue: sql<string>`coalesce(sum(${salesInvoiceLines.lineTotal}), 0)`,
     })
     .from(salesInvoiceLines)
+    .innerJoin(completed, eq(completed.invoiceId, salesInvoiceLines.invoiceId))
     .innerJoin(salesInvoices, eq(salesInvoices.id, salesInvoiceLines.invoiceId))
     .innerJoin(customers, eq(customers.id, salesInvoices.customerId))
-    .where(
-      and(
-        eq(salesInvoices.tenantId, tenantId),
-        gte(salesInvoices.invoiceDate, range.from),
-        lte(salesInvoices.invoiceDate, range.to),
-      ),
-    )
+    .where(and(gte(completed.completedDate, range.from), lte(completed.completedDate, range.to)))
     .groupBy(customers.id, customers.name)
     .orderBy(sql`sum(${salesInvoiceLines.lineTotal}) desc`)
     .limit(limit);
