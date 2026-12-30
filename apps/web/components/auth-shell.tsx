@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { LogoMark } from "./logo";
 
 const TENANT_FEATURES = [
@@ -87,10 +88,17 @@ export function AuthShell({
         className={`relative grid w-full ${wide ? "max-w-5xl" : "max-w-4xl"} grid-cols-1 overflow-hidden rounded-3xl bg-white shadow-2xl shadow-slate-300/40 ring-1 ring-slate-900/5 lg:grid-cols-5`}
       >
         <div className="px-6 py-10 sm:px-12 sm:py-14 lg:col-span-3">
-          <div className="mb-8 flex items-center gap-2.5">
-            <LogoMark className="h-9 w-9 shadow-sm shadow-brand-700/30" />
-            <span className="text-lg font-semibold tracking-tight text-slate-900">Nexora ERP</span>
-          </div>
+          {tone === "brand" ? (
+            <Link href="/" className="mb-8 flex w-fit items-center gap-2.5">
+              <LogoMark className="h-9 w-9 shadow-sm shadow-brand-700/30" />
+              <span className="text-lg font-semibold tracking-tight text-slate-900">Nexora ERP</span>
+            </Link>
+          ) : (
+            <div className="mb-8 flex items-center gap-2.5">
+              <LogoMark className="h-9 w-9 shadow-sm shadow-brand-700/30" />
+              <span className="text-lg font-semibold tracking-tight text-slate-900">Nexora ERP</span>
+            </div>
+          )}
 
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
           <p className="mb-8 mt-2 text-sm text-slate-500">{subtitle}</p>

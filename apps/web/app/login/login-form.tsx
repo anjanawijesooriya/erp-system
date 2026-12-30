@@ -12,15 +12,18 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="callbackUrl" value={callbackUrl} />
       <div>
-        <Label htmlFor="shopSlug">Shop</Label>
+        <Label htmlFor="shopSlug">Shop slug</Label>
         <Input
           id="shopSlug"
           name="shopSlug"
           type="text"
           required
-          placeholder="demo-hardware"
+          placeholder="e.g. hardware-world"
           autoComplete="organization"
         />
+        <p className="mt-1 text-xs text-slate-500">
+          The short code in your shop&apos;s link, not its display name — ask your admin if you&apos;re not sure.
+        </p>
       </div>
       <div>
         <Label htmlFor="email">Email</Label>

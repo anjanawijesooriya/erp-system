@@ -64,9 +64,12 @@ export function UserMenu({
             <p className="text-sm font-medium text-slate-900">{tenantName}</p>
             <p className="text-xs text-slate-500">{email}</p>
           </div>
-          <div className="p-0.5" onClick={() => setOpen(false)}>
-            {children}
-          </div>
+          {/* No onClick-to-close here: a submit button's click already closes
+              this via navigation when the action completes, but closing it
+              synchronously on the same click (as onClick-bubble would) can
+              unmount the sign-out <form> before the browser finishes
+              submitting it, aborting the request. Click-away still closes it. */}
+          <div className="p-0.5">{children}</div>
         </div>
       )}
     </div>

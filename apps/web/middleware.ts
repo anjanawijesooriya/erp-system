@@ -17,7 +17,7 @@ const { auth } = NextAuth(authConfig);
 const PUBLIC_PATHS = ["/login", "/signup", "/api/auth", "/admin", "/accountant", "/api/ecommerce"];
 
 export default auth((req) => {
-  const isPublic = PUBLIC_PATHS.some((path) => req.nextUrl.pathname.startsWith(path));
+  const isPublic = req.nextUrl.pathname === "/" || PUBLIC_PATHS.some((path) => req.nextUrl.pathname.startsWith(path));
   if (!req.auth && !isPublic) {
     const loginUrl = new URL("/login", req.nextUrl.origin);
     loginUrl.searchParams.set("callbackUrl", req.nextUrl.pathname);

@@ -22,10 +22,6 @@ export default async function LoginPage({
         </>
       }
     >
-      <div className="mb-5 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-xs text-brand-800">
-        <span className="font-semibold">Demo login:</span> shop <code className="font-mono">demo-hardware</code>,{" "}
-        owner@demo.shop / ChangeMe123!
-      </div>
       <LoginForm callbackUrl={callbackUrl ?? "/dashboard"} />
     </AuthShell>
   );
