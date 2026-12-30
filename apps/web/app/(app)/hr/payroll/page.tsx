@@ -1,5 +1,5 @@
 import { listPayrollRuns } from "@erp/core/hr";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
@@ -10,11 +10,12 @@ import { PayrollClient } from "./payroll-client";
 
 export default async function PayrollPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   if (!(await can(userId, PERMISSIONS.PAYROLL_VIEW))) return <AccessRestricted />;
 
   const [runs, branches, canProcess] = await Promise.all([
     listPayrollRuns(tenantId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.PAYROLL_PROCESS),
   ]);
 

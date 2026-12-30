@@ -1,5 +1,5 @@
 import { listReturnableDeposits } from "@erp/core/sales";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -41,11 +41,12 @@ export default async function ReturnableDepositsPage() {
 }
 
 async function DepositsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [deposits, customers, branches, canManage] = await Promise.all([
     listReturnableDeposits(tenantId, branchId),
     getCustomerOptions(tenantId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.DEPOSIT_MANAGE),
   ]);
 

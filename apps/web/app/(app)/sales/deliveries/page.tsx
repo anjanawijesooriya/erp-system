@@ -1,6 +1,6 @@
 import { listDeliveries, listSalesInvoices } from "@erp/core/sales";
 import { listWarehouses, listStockOnHand } from "@erp/core/inventory";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getActiveBranchFilter } from "@/lib/active-branch";
@@ -12,10 +12,11 @@ import { DeliveriesClient } from "./delivery-client";
 
 export default async function DeliveriesPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [deliveries, branches, warehouses, customers, variants, invoices, stock, canCreate] = await Promise.all([
     listDeliveries(tenantId, branchId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     listWarehouses(tenantId),
     getCustomerOptions(tenantId),
     getVariantOptions(tenantId),

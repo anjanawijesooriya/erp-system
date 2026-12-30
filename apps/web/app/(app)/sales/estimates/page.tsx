@@ -1,5 +1,5 @@
 import { listEstimates } from "@erp/core/sales";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -37,11 +37,12 @@ export default async function EstimatesPage() {
 }
 
 async function EstimatesBody({ tenantId, userId }: { tenantId: string; userId: string }) {
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [estimates, customers, branches, canManage] = await Promise.all([
     listEstimates(tenantId, branchId),
     getCustomerOptions(tenantId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.ESTIMATE_MANAGE),
   ]);
 

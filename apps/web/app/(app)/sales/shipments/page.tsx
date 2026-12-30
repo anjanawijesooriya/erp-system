@@ -1,5 +1,5 @@
 import { listShipments, listSalesInvoices, listCourierIntegrations, COURIER_PROVIDER_LABELS, isDhlConfigured } from "@erp/core/sales";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -37,11 +37,12 @@ export default async function ShipmentsPage() {
 }
 
 async function ShipmentsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [shipments, customers, branches, invoices, integrations, canManage, dhlConfigured] = await Promise.all([
     listShipments(tenantId, branchId),
     getCustomerOptions(tenantId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     listSalesInvoices(tenantId),
     listCourierIntegrations(tenantId),
     can(userId, PERMISSIONS.SHIPMENT_MANAGE),

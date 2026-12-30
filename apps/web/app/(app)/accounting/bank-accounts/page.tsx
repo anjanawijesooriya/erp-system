@@ -1,5 +1,5 @@
 import { listBankAccounts } from "@erp/core/accounting";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
@@ -10,11 +10,12 @@ import { BankAccountsClient } from "./bank-accounts-client";
 
 export default async function BankAccountsPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   if (!(await can(userId, PERMISSIONS.ACCOUNT_MANAGE))) return <AccessRestricted />;
 
   const [accounts, branches, canManage] = await Promise.all([
     listBankAccounts(tenantId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.ACCOUNT_MANAGE),
   ]);
 

@@ -1,6 +1,6 @@
 import { listPurchaseReturns, listGrns } from "@erp/core/purchasing";
 import { listWarehouses } from "@erp/core/inventory";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getActiveBranchFilter } from "@/lib/active-branch";
@@ -13,10 +13,11 @@ import { PurchaseReturnsClient } from "./return-client";
 
 export default async function PurchaseReturnsPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [returns, branches, warehouses, suppliers, variants, grns, canCreate] = await Promise.all([
     listPurchaseReturns(tenantId, branchId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     listWarehouses(tenantId),
     getSupplierOptions(tenantId),
     getVariantOptions(tenantId),

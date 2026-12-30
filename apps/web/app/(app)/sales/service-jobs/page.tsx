@@ -1,5 +1,5 @@
 import { listServiceJobs } from "@erp/core/sales";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { listCustomFieldDefinitions } from "@erp/core/custom-fields";
 import { listTenantUsers } from "@erp/core/tenants";
@@ -44,11 +44,12 @@ export default async function ServiceJobsPage() {
 }
 
 async function ServiceJobsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [jobs, customers, branches, canManage, customFields, variants, staff] = await Promise.all([
     listServiceJobs(tenantId, branchId),
     getCustomerOptions(tenantId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.SERVICE_JOB_MANAGE),
     listCustomFieldDefinitions(tenantId, "service_job"),
     getVariantOptions(tenantId),

@@ -1,5 +1,5 @@
 import { listSupplierInvoices, listUninvoicedGrns, listPayablesAging } from "@erp/core/purchasing";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getActiveBranchFilter } from "@/lib/active-branch";
@@ -12,10 +12,11 @@ import { SupplierInvoicesClient } from "./invoice-client";
 
 export default async function SupplierInvoicesPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [invoices, branches, suppliers, variants, grns, aging, canCreate, canCancel, canPay] = await Promise.all([
     listSupplierInvoices(tenantId, branchId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     getSupplierOptions(tenantId),
     getVariantOptions(tenantId),
     listUninvoicedGrns(tenantId, branchId),

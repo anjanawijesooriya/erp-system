@@ -1,6 +1,6 @@
 import { listSalesInvoices } from "@erp/core/sales";
 import { listWarehouses } from "@erp/core/inventory";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getActiveBranchFilter } from "@/lib/active-branch";
@@ -14,10 +14,11 @@ import { SalesInvoicesClient } from "./invoice-client";
 
 export default async function SalesInvoicesPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [invoices, branches, customers, variants, warehouses, canCreate] = await Promise.all([
     listSalesInvoices(tenantId, branchId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     getCustomerOptions(tenantId),
     getVariantOptions(tenantId),
     listWarehouses(tenantId),

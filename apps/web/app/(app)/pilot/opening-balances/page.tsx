@@ -1,4 +1,4 @@
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getBranchOptions } from "@/lib/branch-options";
@@ -12,8 +12,9 @@ import {
 
 export default async function OpeningBalancesPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const [branches, canImport] = await Promise.all([
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.OPENING_BALANCE_IMPORT),
   ]);
 

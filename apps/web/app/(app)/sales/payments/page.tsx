@@ -1,5 +1,5 @@
 import { listSalesPayments } from "@erp/core/sales";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getActiveBranchFilter } from "@/lib/active-branch";
@@ -10,10 +10,11 @@ import { ReceiptsClient } from "./receipt-client";
 
 export default async function SalesPaymentsPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [payments, branches, customers, canCreate] = await Promise.all([
     listSalesPayments(tenantId, branchId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     getCustomerOptions(tenantId),
     can(userId, PERMISSIONS.SALES_PAYMENT_CREATE),
   ]);

@@ -1,4 +1,4 @@
-import { can, listRoles, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds, listRoles } from "@erp/core/rbac";
 import { listTenantUsers } from "@erp/core/tenants";
 import { listEmployees } from "@erp/core/hr";
 import { hasModule } from "@erp/core/plans";
@@ -11,12 +11,13 @@ import { UsersClient } from "./users-client";
 
 export default async function UsersPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   if (!(await can(userId, PERMISSIONS.USER_MANAGE))) return <AccessRestricted />;
 
   const [users, roles, branches, canManage, canAddEmployee, payrollEnabled, employees] = await Promise.all([
     listTenantUsers(tenantId),
     listRoles(tenantId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.USER_MANAGE),
     can(userId, PERMISSIONS.EMPLOYEE_MANAGE),
     hasModule(tenantId, "payroll"),

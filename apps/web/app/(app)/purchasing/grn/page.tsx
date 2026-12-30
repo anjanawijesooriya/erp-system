@@ -1,6 +1,6 @@
 import { listGrns, listOutstandingPurchaseOrders } from "@erp/core/purchasing";
 import { listWarehouses } from "@erp/core/inventory";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getActiveBranchFilter } from "@/lib/active-branch";
@@ -15,10 +15,11 @@ import { GrnClient } from "./grn-client";
 
 export default async function GrnPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [grns, branches, warehouses, suppliers, variants, purchaseOrders, canCreate] = await Promise.all([
     listGrns(tenantId, branchId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     listWarehouses(tenantId),
     getSupplierOptions(tenantId),
     getVariantOptions(tenantId),

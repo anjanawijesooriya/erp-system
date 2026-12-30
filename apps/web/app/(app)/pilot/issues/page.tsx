@@ -1,5 +1,5 @@
 import { listIssues } from "@erp/core/pilot";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { Badge, type BadgeTone } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
@@ -25,10 +25,11 @@ const STATUS_TONE: Record<string, BadgeTone> = {
 
 export default async function IssuesPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
   const [issues, branches, canReport, canManage] = await Promise.all([
     listIssues(tenantId, branchId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.ISSUE_REPORT),
     can(userId, PERMISSIONS.ISSUE_MANAGE),
   ]);

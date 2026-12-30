@@ -1,5 +1,5 @@
 import { listEmployees } from "@erp/core/hr";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
@@ -10,11 +10,12 @@ import { EmployeesClient } from "./employees-client";
 
 export default async function EmployeesPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   if (!(await can(userId, PERMISSIONS.EMPLOYEE_MANAGE))) return <AccessRestricted />;
 
   const [employees, branches, canManage] = await Promise.all([
     listEmployees(tenantId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.EMPLOYEE_MANAGE),
   ]);
 

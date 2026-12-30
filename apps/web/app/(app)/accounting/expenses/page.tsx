@@ -1,5 +1,5 @@
 import { listExpenseAccounts, listExpenses } from "@erp/core/accounting";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
@@ -11,12 +11,13 @@ import { ExpenseForm } from "./expense-form";
 
 export default async function ExpensesPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   if (!(await can(userId, PERMISSIONS.EXPENSE_RECORD))) return <AccessRestricted />;
   const branchId = await getActiveBranchFilter(tenantId);
 
   const [expenses, branches, accounts, canRecord] = await Promise.all([
     listExpenses(tenantId, branchId),
-    getBranchOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     listExpenseAccounts(tenantId),
     can(userId, PERMISSIONS.EXPENSE_RECORD),
   ]);
