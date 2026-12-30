@@ -277,9 +277,14 @@ export function AdminDashboardClient({
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Tenants</h1>
           <p className="mt-1 text-sm text-slate-500">Every shop running on Nexora ERP, and their plan/usage.</p>
         </div>
-        <a href="/admin/payments" className="text-sm font-medium text-brand-700 hover:underline">
-          Payment history →
-        </a>
+        <div className="flex items-center gap-4">
+          <a href="/admin/audit-log" className="text-sm font-medium text-brand-700 hover:underline">
+            Audit log →
+          </a>
+          <a href="/admin/payments" className="text-sm font-medium text-brand-700 hover:underline">
+            Payment history →
+          </a>
+        </div>
       </div>
 
       <PlatformMaintenancePanel
