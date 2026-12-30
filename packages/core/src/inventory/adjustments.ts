@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { stockAdjustments, stockAdjustmentLines } from "@erp/db/schema";
 import { postMovement } from "./movements";
+import { getAccessibleWarehouseIds } from "./warehouses";
 import type { AdjustmentInput } from "./schemas";
 
 export async function createAdjustment(tenantId: string, userId: string, input: AdjustmentInput) {
@@ -56,5 +57,6 @@ export async function listAdjustments(tenantId: string, branchIds?: string[] | n
   });
 
   if (!branchIds) return rows;
-  return rows.filter((a) => branchIds.includes(a.warehouse.branchId));
+  const accessibleWarehouseIds = new Set(await getAccessibleWarehouseIds(tenantId, branchIds));
+  return rows.filter((a) => accessibleWarehouseIds.has(a.warehouseId));
 }

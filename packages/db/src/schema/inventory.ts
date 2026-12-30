@@ -32,6 +32,36 @@ export const warehouses = pgTable(
   (table) => [uniqueIndex("warehouses_tenant_code_idx").on(table.tenantId, table.code)],
 );
 
+/**
+ * Which branches may use a warehouse. `warehouses.branchId` stays the
+ * warehouse's "home branch" (who created/manages it); this table is what
+ * stock visibility, POS warehouse choice and branch-scoping filters key
+ * off. A warehouse always has an access row for its own home branch
+ * (inserted alongside the warehouse itself) — this table is what makes a
+ * warehouse additionally shared with other branches, giving them a real
+ * live shared pool (stock is keyed by warehouseId only) instead of a
+ * separate warehouse kept in sync.
+ */
+export const warehouseBranchAccess = pgTable(
+  "warehouse_branch_access",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    warehouseId: uuid("warehouse_id")
+      .notNull()
+      .references(() => warehouses.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("warehouse_branch_access_unique_idx").on(table.warehouseId, table.branchId),
+  ],
+);
+
 export const stockMovementTypeEnum = pgEnum("stock_movement_type", [
   "grn",
   "sales",
@@ -262,6 +292,12 @@ export const stockCountLines = pgTable("stock_count_lines", {
 export const warehousesRelations = relations(warehouses, ({ many, one }) => ({
   stockBalances: many(stockBalances),
   branch: one(branches, { fields: [warehouses.branchId], references: [branches.id] }),
+  branchAccess: many(warehouseBranchAccess),
+}));
+
+export const warehouseBranchAccessRelations = relations(warehouseBranchAccess, ({ one }) => ({
+  warehouse: one(warehouses, { fields: [warehouseBranchAccess.warehouseId], references: [warehouses.id] }),
+  branch: one(branches, { fields: [warehouseBranchAccess.branchId], references: [branches.id] }),
 }));
 
 export const stockTransfersRelations = relations(stockTransfers, ({ many, one }) => ({

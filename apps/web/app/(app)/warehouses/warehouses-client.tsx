@@ -10,7 +10,8 @@ import { useToast } from "@erp/ui/toast";
 import { PlusIcon, BuildingIcon, SwapIcon } from "@/components/icons";
 import { WarehouseForm } from "./warehouse-form";
 import { BranchForm } from "./branch-form";
-import { setBranchSyncModeAction, syncBranchNowAction, syncAllBranchesAction } from "./actions";
+import { ShareWarehouseForm } from "./share-warehouse-form";
+import { setBranchSyncModeAction, syncBranchNowAction, syncAllBranchesAction, revokeWarehouseAccessAction } from "./actions";
 
 interface BranchSync {
   id: string;
@@ -30,9 +31,11 @@ interface WarehouseStat {
   name: string;
   code: string;
   branchName: string;
+  homeBranchId: string;
   isDefault: boolean;
   skuCount: number;
   stockValue: number;
+  sharedWithBranches: { branchId: string; branchName: string }[];
 }
 
 interface RecentTransfer {
@@ -48,6 +51,7 @@ export function WarehousesClient({
   warehouseStats,
   recentTransfers,
   branches,
+  allWarehouses,
   branchSync,
   hasHeadOffice,
   canManage,
@@ -55,15 +59,25 @@ export function WarehousesClient({
   warehouseStats: WarehouseStat[];
   recentTransfers: RecentTransfer[];
   branches: { id: string; name: string }[];
+  allWarehouses: { id: string; name: string }[];
   branchSync: BranchSync[];
   hasHeadOffice: boolean;
   canManage: boolean;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [createBranchOpen, setCreateBranchOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const show = useToast();
+
+  function revokeAccess(warehouseId: string, branchId: string) {
+    startTransition(async () => {
+      const result = await revokeWarehouseAccessAction(warehouseId, branchId);
+      if (result.error) show(result.error, "error");
+      else show("Branch access removed.", "success");
+    });
+  }
 
   function changeSyncMode(branchId: string, mode: BranchSync["stockSyncMode"]) {
     startTransition(async () => {
@@ -101,6 +115,10 @@ export function WarehousesClient({
             <PlusIcon className="h-4 w-4" />
             Add branch
           </Button>
+          <Button variant="outline" onClick={() => setShareOpen(true)} className="gap-1.5">
+            <SwapIcon className="h-4 w-4" />
+            Share warehouse
+          </Button>
           <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
             <PlusIcon className="h-4 w-4" />
             Add warehouse
@@ -136,6 +154,30 @@ export function WarehousesClient({
                 <span>Stock value</span>
                 <span className="font-semibold text-slate-900">{w.stockValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
               </div>
+              {w.sharedWithBranches.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
+                  <span className="text-xs text-slate-400">Also used by:</span>
+                  {w.sharedWithBranches.map((b) => (
+                    <span
+                      key={b.branchId}
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+                    >
+                      {b.branchName}
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={() => revokeAccess(w.id, b.branchId)}
+                          disabled={pending}
+                          className="text-slate-400 hover:text-slate-700"
+                          aria-label={`Remove ${b.branchName}'s access`}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              )}
               <Link href="/inventory" className="text-sm font-semibold text-brand-700 hover:text-brand-800">
                 View stock →
               </Link>
@@ -256,6 +298,16 @@ export function WarehousesClient({
         icon={<BuildingIcon className="h-4 w-4" />}
       >
         <BranchForm />
+      </Sheet>
+
+      <Sheet
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title="Share a warehouse"
+        description="Give another branch access to an existing warehouse, so they both pull from and sell out of the same live stock — no separate warehouse, no sync job."
+        icon={<SwapIcon className="h-4 w-4" />}
+      >
+        <ShareWarehouseForm warehouses={allWarehouses} branches={branches} onDone={() => setShareOpen(false)} />
       </Sheet>
     </>
   );

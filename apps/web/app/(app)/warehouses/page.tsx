@@ -32,9 +32,13 @@ export default async function WarehousesPage() {
       name: w.name,
       code: w.code,
       branchName: w.branch?.name ?? "—",
+      homeBranchId: w.branchId,
       isDefault: i === 0,
       skuCount: rows.length,
       stockValue: rows.reduce((sum, r) => sum + Number(r.quantity) * Number(r.averageCost), 0),
+      sharedWithBranches: w.branchAccess
+        .filter((a) => a.branchId !== w.branchId)
+        .map((a) => ({ branchId: a.branchId, branchName: a.branch?.name ?? "—" })),
     };
   });
 
@@ -62,6 +66,7 @@ export default async function WarehousesPage() {
         warehouseStats={warehouseStats}
         recentTransfers={recentTransfers}
         branches={tenantBranches}
+        allWarehouses={sortedWarehouses.map((w) => ({ id: w.id, name: w.name }))}
         branchSync={tenantBranches
           .filter((b) => !b.isHeadOffice)
           .map((b) => ({

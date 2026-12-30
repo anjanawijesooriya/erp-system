@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { stockTransfers, stockTransferLines } from "@erp/db/schema";
 import { postMovement } from "./movements";
+import { getAccessibleWarehouseIds } from "./warehouses";
 import type { TransferInput } from "./schemas";
 
 /**
@@ -85,7 +86,8 @@ export async function listTransfers(tenantId: string, branchIds?: string[] | nul
   });
 
   if (!branchIds) return rows;
+  const accessibleWarehouseIds = new Set(await getAccessibleWarehouseIds(tenantId, branchIds));
   return rows.filter(
-    (t) => branchIds.includes(t.fromWarehouse.branchId) || branchIds.includes(t.toWarehouse.branchId),
+    (t) => accessibleWarehouseIds.has(t.fromWarehouseId) || accessibleWarehouseIds.has(t.toWarehouseId),
   );
 }

@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { productReorderLevels, productVariants, products, stockBalances, stockMovements, warehouses } from "@erp/db/schema";
+import { getAccessibleWarehouseIds } from "./warehouses";
 
 /**
  * Stock on hand per (warehouse, variant), summed across batches.
@@ -8,6 +9,7 @@ import { productReorderLevels, productVariants, products, stockBalances, stockMo
  * `getUserAccessibleBranchIds`); `null`/omitted means unrestricted.
  */
 export async function listStockOnHand(tenantId: string, warehouseId?: string, branchIds?: string[] | null) {
+  const accessibleWarehouseIds = branchIds ? await getAccessibleWarehouseIds(tenantId, branchIds) : null;
   return db
     .select({
       warehouseId: stockBalances.warehouseId,
@@ -30,7 +32,7 @@ export async function listStockOnHand(tenantId: string, warehouseId?: string, br
       and(
         eq(stockBalances.tenantId, tenantId),
         warehouseId ? eq(stockBalances.warehouseId, warehouseId) : undefined,
-        branchIds ? inArray(warehouses.branchId, branchIds) : undefined,
+        accessibleWarehouseIds ? inArray(stockBalances.warehouseId, accessibleWarehouseIds) : undefined,
       ),
     )
     .groupBy(
@@ -111,6 +113,7 @@ export async function listBatchesForVariant(tenantId: string, productVariantId: 
  * `branchIds`: the caller's accessible branches; `null`/omitted means unrestricted.
  */
 export async function listLowStock(tenantId: string, branchIds?: string[] | null) {
+  const accessibleWarehouseIds = branchIds ? await getAccessibleWarehouseIds(tenantId, branchIds) : null;
   const rows = await db
     .select({
       warehouseId: productReorderLevels.warehouseId,
@@ -133,7 +136,7 @@ export async function listLowStock(tenantId: string, branchIds?: string[] | null
     .where(
       and(
         eq(productReorderLevels.tenantId, tenantId),
-        branchIds ? inArray(warehouses.branchId, branchIds) : undefined,
+        accessibleWarehouseIds ? inArray(productReorderLevels.warehouseId, accessibleWarehouseIds) : undefined,
       ),
     );
 

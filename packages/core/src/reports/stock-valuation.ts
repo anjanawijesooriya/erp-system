@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { productVariants, products, stockBalances, stockMovements, tenants, warehouses } from "@erp/db/schema";
+import { getAccessibleWarehouseIds } from "../inventory/warehouses";
 
 /**
  * "weighted_average" costs each row at stockBalances.averageCost (the
@@ -13,6 +14,7 @@ import { productVariants, products, stockBalances, stockMovements, tenants, ware
 export async function getStockValuation(tenantId: string, branchId?: string) {
   const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) });
   const method = tenant?.inventoryValuationMethod ?? "weighted_average";
+  const accessibleWarehouseIds = branchId ? await getAccessibleWarehouseIds(tenantId, [branchId]) : null;
 
   const rows = await db
     .select({
@@ -31,7 +33,7 @@ export async function getStockValuation(tenantId: string, branchId?: string) {
     .where(
       and(
         eq(stockBalances.tenantId, tenantId),
-        branchId ? eq(warehouses.branchId, branchId) : undefined,
+        accessibleWarehouseIds ? inArray(warehouses.id, accessibleWarehouseIds) : undefined,
       ),
     )
     .groupBy(

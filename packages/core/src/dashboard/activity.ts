@@ -1,6 +1,7 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@erp/db";
 import { customers, salesInvoices, stockMovements, productVariants, products, warehouses } from "@erp/db/schema";
+import { getAccessibleWarehouseIds } from "../inventory/warehouses";
 
 export interface ActivityEvent {
   at: string;
@@ -16,6 +17,7 @@ export interface ActivityEvent {
  */
 /** Customers are tenant-wide master data (no branchId on the table), so "new customer added" events always show regardless of branchId. */
 export async function listRecentActivity(tenantId: string, limit = 12, branchId?: string): Promise<ActivityEvent[]> {
+  const accessibleWarehouseIds = branchId ? await getAccessibleWarehouseIds(tenantId, [branchId]) : null;
   const [invoices, newCustomers, movements] = await Promise.all([
     db.query.salesInvoices.findMany({
       where: branchId
@@ -45,7 +47,7 @@ export async function listRecentActivity(tenantId: string, limit = 12, branchId?
       .where(
         and(
           eq(stockMovements.tenantId, tenantId),
-          branchId ? eq(warehouses.branchId, branchId) : undefined,
+          accessibleWarehouseIds ? inArray(warehouses.id, accessibleWarehouseIds) : undefined,
         ),
       )
       .orderBy(desc(stockMovements.createdAt))

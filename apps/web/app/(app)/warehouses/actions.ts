@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createWarehouse, warehouseInput } from "@erp/core/inventory";
+import { createWarehouse, warehouseInput, grantWarehouseBranchAccess, revokeWarehouseBranchAccess } from "@erp/core/inventory";
 import { createBranch, branchInput, setBranchStockSyncMode, syncBranchStock, syncAllBranches, BRANCH_STOCK_SYNC_MODES } from "@erp/core/tenants";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
@@ -32,6 +32,49 @@ export async function createWarehouseAction(
     await createWarehouse(tenantId, parsed.data);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to create warehouse" };
+  }
+
+  revalidatePath("/warehouses");
+  return {};
+}
+
+export async function grantWarehouseAccessAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  const warehouseId = String(formData.get("warehouseId") ?? "");
+  const branchId = String(formData.get("branchId") ?? "");
+  if (!warehouseId || !branchId) return { error: "Choose a warehouse and a branch." };
+
+  try {
+    await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE, { branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
+
+  try {
+    await grantWarehouseBranchAccess(tenantId, warehouseId, branchId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to share warehouse" };
+  }
+
+  revalidatePath("/warehouses");
+  return {};
+}
+
+export async function revokeWarehouseAccessAction(warehouseId: string, branchId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  try {
+    await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE, { branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
+
+  try {
+    await revokeWarehouseBranchAccess(tenantId, warehouseId, branchId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to remove access" };
   }
 
   revalidatePath("/warehouses");

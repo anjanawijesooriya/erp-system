@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { stockBalances, stockCounts, stockCountLines } from "@erp/db/schema";
 import { postMovement } from "./movements";
+import { getAccessibleWarehouseIds } from "./warehouses";
 import type { StartStockCountInput } from "./schemas";
 
 /**
@@ -87,5 +88,6 @@ export async function listStockCounts(tenantId: string, branchIds?: string[] | n
   });
 
   if (!branchIds) return rows;
-  return rows.filter((c) => branchIds.includes(c.warehouse.branchId));
+  const accessibleWarehouseIds = new Set(await getAccessibleWarehouseIds(tenantId, branchIds));
+  return rows.filter((c) => accessibleWarehouseIds.has(c.warehouseId));
 }

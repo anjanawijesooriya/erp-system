@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@erp/db";
 import { supplierMaterialIssues, supplierMaterialIssueLines } from "@erp/db/schema";
 import { postMovement } from "./movements";
+import { getAccessibleWarehouseIds } from "./warehouses";
 
 export const supplierMaterialIssueInput = z.object({
   supplierId: z.string().uuid(),
@@ -27,7 +28,8 @@ export async function listSupplierMaterialIssues(tenantId: string, branchIds?: s
   });
 
   if (!branchIds) return rows;
-  return rows.filter((i) => branchIds.includes(i.warehouse.branchId));
+  const accessibleWarehouseIds = new Set(await getAccessibleWarehouseIds(tenantId, branchIds));
+  return rows.filter((i) => accessibleWarehouseIds.has(i.warehouseId));
 }
 
 export async function createSupplierMaterialIssue(tenantId: string, userId: string, input: SupplierMaterialIssueInput) {

@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@erp/db";
 import { channelOrders, channelProductLinks, customers, salesChannels, warehouses } from "@erp/db/schema";
 import { z } from "zod";
 import { createSalesOrder, closeSalesOrder } from "../sales/sales-orders";
 import { createDelivery } from "../sales/deliveries";
 import { createSalesInvoice } from "../sales/sales-invoices";
+import { getAccessibleWarehouseIds } from "../inventory/warehouses";
 
 const inboundOrderSchema = z.object({
   externalOrderId: z.string().min(1),
@@ -192,10 +193,20 @@ async function autoFulfillChannelOrder(
   },
 ): Promise<{ deliveryId: string; invoiceId: string } | { error: string }> {
   try {
-    const warehouse = await db.query.warehouses.findFirst({
-      where: and(eq(warehouses.tenantId, tenantId), eq(warehouses.branchId, input.branchId), eq(warehouses.isActive, true)),
-      orderBy: (w, { asc }) => [asc(w.name)],
-    });
+    const accessibleWarehouseIds = await getAccessibleWarehouseIds(tenantId, [input.branchId]);
+    const candidateWarehouses = accessibleWarehouseIds.length
+      ? await db.query.warehouses.findMany({
+          where: and(
+            eq(warehouses.tenantId, tenantId),
+            inArray(warehouses.id, accessibleWarehouseIds),
+            eq(warehouses.isActive, true),
+          ),
+          orderBy: (w, { asc }) => [asc(w.name)],
+        })
+      : [];
+    // Prefer the branch's own home warehouse over one it only has shared access to.
+    const warehouse =
+      candidateWarehouses.find((w) => w.branchId === input.branchId) ?? candidateWarehouses[0];
     if (!warehouse) {
       return { error: "No active warehouse set up for this branch — create the delivery and invoice manually." };
     }

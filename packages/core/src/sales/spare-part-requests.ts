@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@erp/db";
 import { sparePartRequests, serviceJobLines } from "@erp/db/schema";
 import { postMovement } from "../inventory/movements";
+import { getAccessibleWarehouseIds } from "../inventory/warehouses";
 
 export const sparePartRequestInput = z.object({
   serviceJobId: z.string().uuid(),
@@ -23,7 +24,8 @@ export async function listSparePartRequests(tenantId: string, branchIds?: string
   });
 
   if (!branchIds) return rows;
-  return rows.filter((r) => branchIds.includes(r.warehouse.branchId));
+  const accessibleWarehouseIds = new Set(await getAccessibleWarehouseIds(tenantId, branchIds));
+  return rows.filter((r) => accessibleWarehouseIds.has(r.warehouseId));
 }
 
 export async function createSparePartRequest(tenantId: string, userId: string, input: SparePartRequestInput) {

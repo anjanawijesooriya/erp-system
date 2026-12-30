@@ -519,6 +519,20 @@
       "when": 1798646910599,
       "tag": "0073_marvelous_riptide",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798656228249,
+      "tag": "0074_wild_shadowcat",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798656228250,
+      "tag": "0075_enable_rls_warehouse_branch_access",
+      "breakpoints": true
     }
   ]
 }
