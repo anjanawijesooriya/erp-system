@@ -229,6 +229,7 @@ export function UsersClient({
       render: (u) => (
         <UserRowMenu
           userId={u.id}
+          userName={u.name}
           isActive={u.isActive}
           canManage={canManage}
           canAddEmployee={canAddEmployee}

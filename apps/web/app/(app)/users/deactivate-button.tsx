@@ -9,6 +9,7 @@ import { unlinkEmployeeFromUserAction } from "../hr/employees/actions";
 
 export function UserRowMenu({
   userId,
+  userName,
   isActive,
   canManage,
   canAddEmployee,
@@ -19,6 +20,7 @@ export function UserRowMenu({
   onManageRoles,
 }: {
   userId: string;
+  userName: string;
   isActive: boolean;
   canManage: boolean;
   canAddEmployee: boolean;
@@ -71,7 +73,7 @@ export function UserRowMenu({
       <RowMenu items={items} />
       <ConfirmDialog
         open={confirming}
-        title="Delete this staff member?"
+        title={`Delete ${userName}?`}
         description="This permanently removes their account and sign-in access. This can't be undone."
         confirmLabel="Delete permanently"
         variant="destructive"
