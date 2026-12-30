@@ -3,6 +3,7 @@ import { db } from "@erp/db";
 import { tenants, users } from "@erp/db/schema";
 import { getEffectiveStatus, getEnabledFeatures, getSubscription, isAccessLocked } from "@erp/core/plans";
 import { listBranches } from "@erp/core/tenants";
+import { getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { getPlatformSettings } from "@erp/core/platform-admin";
 import { requireSession } from "@/lib/session";
 import { getActiveBranch } from "@/lib/active-branch";
@@ -22,15 +23,23 @@ import { AccessLockedScreen } from "@/components/access-locked-screen";
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { tenantId, userId, email, impersonatedByAdminId } = await requireSession();
-  const [tenant, enabledFeatures, branches, activeBranch, user, subscription, platformSettings] = await Promise.all([
+  const [tenant, enabledFeatures, allBranches, accessibleBranchIds, activeBranch, user, subscription, platformSettings] = await Promise.all([
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
     getEnabledFeatures(tenantId),
     listBranches(tenantId),
+    getUserAccessibleBranchIds(userId),
     getActiveBranch(tenantId),
     db.query.users.findFirst({ where: eq(users.id, userId), columns: { image: true } }),
     getSubscription(tenantId),
     getPlatformSettings(),
   ]);
+
+  // A platform admin "viewing as" the tenant is signed in with no userRoles
+  // rows at all, which would read as "restricted to zero branches" — give
+  // that session the unfiltered list instead of an empty switcher.
+  const branches = impersonatedByAdminId || accessibleBranchIds === null
+    ? allBranches
+    : allBranches.filter((b) => accessibleBranchIds.includes(b.id));
 
   // A platform admin "viewing as" the tenant still needs to see the real app
   // to help them — every lock/maintenance screen below only applies to the

@@ -1,4 +1,5 @@
 import { listStockOnHand, listLowStock, listWarehouses } from "@erp/core/inventory";
+import { getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader, Card } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
@@ -7,11 +8,12 @@ import { InventoryTabs } from "@/components/inventory-tabs";
 import { InventoryClient } from "./inventory-client";
 
 export default async function InventoryPage() {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const [stock, lowStock, warehouses] = await Promise.all([
-    listStockOnHand(tenantId),
-    listLowStock(tenantId),
-    listWarehouses(tenantId),
+    listStockOnHand(tenantId, undefined, branchIds),
+    listLowStock(tenantId, branchIds),
+    listWarehouses(tenantId, branchIds),
   ]);
 
   const lowStockKeys = new Set(lowStock.map((item) => `${item.warehouseId}:${item.productVariantId}`));

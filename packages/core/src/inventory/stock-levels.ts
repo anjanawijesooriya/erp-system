@@ -1,9 +1,13 @@
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { productReorderLevels, productVariants, products, stockBalances, stockMovements, warehouses } from "@erp/db/schema";
 
-/** Stock on hand per (warehouse, variant), summed across batches. */
-export async function listStockOnHand(tenantId: string, warehouseId?: string) {
+/**
+ * Stock on hand per (warehouse, variant), summed across batches.
+ * `branchIds`: the caller's accessible branches (from
+ * `getUserAccessibleBranchIds`); `null`/omitted means unrestricted.
+ */
+export async function listStockOnHand(tenantId: string, warehouseId?: string, branchIds?: string[] | null) {
   return db
     .select({
       warehouseId: stockBalances.warehouseId,
@@ -26,6 +30,7 @@ export async function listStockOnHand(tenantId: string, warehouseId?: string) {
       and(
         eq(stockBalances.tenantId, tenantId),
         warehouseId ? eq(stockBalances.warehouseId, warehouseId) : undefined,
+        branchIds ? inArray(warehouses.branchId, branchIds) : undefined,
       ),
     )
     .groupBy(
@@ -101,8 +106,11 @@ export async function listBatchesForVariant(tenantId: string, productVariantId: 
   }));
 }
 
-/** Items at or below their reorder level for the warehouse they're configured in. */
-export async function listLowStock(tenantId: string) {
+/**
+ * Items at or below their reorder level for the warehouse they're configured in.
+ * `branchIds`: the caller's accessible branches; `null`/omitted means unrestricted.
+ */
+export async function listLowStock(tenantId: string, branchIds?: string[] | null) {
   const rows = await db
     .select({
       warehouseId: productReorderLevels.warehouseId,
@@ -122,7 +130,12 @@ export async function listLowStock(tenantId: string) {
     .innerJoin(warehouses, eq(warehouses.id, productReorderLevels.warehouseId))
     .innerJoin(productVariants, eq(productVariants.id, productReorderLevels.productVariantId))
     .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(eq(productReorderLevels.tenantId, tenantId));
+    .where(
+      and(
+        eq(productReorderLevels.tenantId, tenantId),
+        branchIds ? inArray(warehouses.branchId, branchIds) : undefined,
+      ),
+    );
 
   return rows.filter((r) => Number(r.onHand) <= Number(r.reorderLevel));
 }

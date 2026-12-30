@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { branches } from "@erp/db/schema";
 import { listWarehouses, listStockOnHand, listTransfers } from "@erp/core/inventory";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { can, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
@@ -11,13 +11,15 @@ import { WarehousesClient } from "./warehouses-client";
 
 export default async function WarehousesPage() {
   const { tenantId, userId } = await requireSession();
-  const [warehouses, tenantBranches, stock, transfers, canManage] = await Promise.all([
-    listWarehouses(tenantId),
+  const branchIds = await getUserAccessibleBranchIds(userId);
+  const [warehouses, allTenantBranches, stock, transfers, canManage] = await Promise.all([
+    listWarehouses(tenantId, branchIds),
     db.query.branches.findMany({ where: eq(branches.tenantId, tenantId) }),
-    listStockOnHand(tenantId),
+    listStockOnHand(tenantId, undefined, branchIds),
     listTransfers(tenantId),
     can(userId, PERMISSIONS.WAREHOUSE_MANAGE),
   ]);
+  const tenantBranches = branchIds ? allTenantBranches.filter((b) => branchIds.includes(b.id)) : allTenantBranches;
 
   const sortedWarehouses = [...warehouses].sort(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),

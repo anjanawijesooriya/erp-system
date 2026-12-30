@@ -11,7 +11,6 @@ export async function createWarehouseAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE);
 
   const parsed = warehouseInput.safeParse({
     branchId: formData.get("branchId"),
@@ -21,6 +20,12 @@ export async function createWarehouseAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE, { branchId: parsed.data.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
   }
 
   try {
@@ -63,7 +68,7 @@ export async function createBranchAction(
 
 export async function setBranchSyncModeAction(branchId: string, mode: string) {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE);
+  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE, { branchId });
   if (!BRANCH_STOCK_SYNC_MODES.includes(mode as (typeof BRANCH_STOCK_SYNC_MODES)[number])) {
     throw new Error("Invalid sync mode");
   }
@@ -73,7 +78,11 @@ export async function setBranchSyncModeAction(branchId: string, mode: string) {
 
 export async function syncBranchNowAction(branchId: string): Promise<{ error?: string; syncedVariantCount?: number }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE);
+  try {
+    await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE, { branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
   try {
     const result = await syncBranchStock(tenantId, branchId, userId);
     revalidatePath("/warehouses");
