@@ -3,6 +3,7 @@ import { db } from "@erp/db";
 import { tenants, users } from "@erp/db/schema";
 import { getEffectiveStatus, getEnabledFeatures, getSubscription, isAccessLocked } from "@erp/core/plans";
 import { listBranches } from "@erp/core/tenants";
+import { getPlatformSettings } from "@erp/core/platform-admin";
 import { requireSession } from "@/lib/session";
 import { getActiveBranch } from "@/lib/active-branch";
 import { Sidebar } from "@/components/sidebar";
@@ -10,6 +11,7 @@ import { Topbar } from "@/components/topbar";
 import { MobileNavProvider } from "@/components/mobile-nav";
 import { ImpersonationBanner } from "@/components/impersonation-banner";
 import { TrialLockedScreen } from "@/components/trial-locked-screen";
+import { AccessLockedScreen } from "@/components/access-locked-screen";
 
 /**
  * Shared chrome for every authenticated, tenant-scoped page — sidebar +
@@ -20,17 +22,45 @@ import { TrialLockedScreen } from "@/components/trial-locked-screen";
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { tenantId, userId, email, impersonatedByAdminId } = await requireSession();
-  const [tenant, enabledFeatures, branches, activeBranch, user, subscription] = await Promise.all([
+  const [tenant, enabledFeatures, branches, activeBranch, user, subscription, platformSettings] = await Promise.all([
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
     getEnabledFeatures(tenantId),
     listBranches(tenantId),
     getActiveBranch(tenantId),
     db.query.users.findFirst({ where: eq(users.id, userId), columns: { image: true } }),
     getSubscription(tenantId),
+    getPlatformSettings(),
   ]);
 
   // A platform admin "viewing as" the tenant still needs to see the real app
-  // to help them — the lock only applies to the tenant's own users.
+  // to help them — every lock/maintenance screen below only applies to the
+  // tenant's own users, never to an impersonated admin session.
+  if (!impersonatedByAdminId) {
+    if (platformSettings.maintenanceMode) {
+      return (
+        <AccessLockedScreen
+          tenantName={tenant?.name ?? "your shop"}
+          variant="maintenance"
+          detail={platformSettings.maintenanceMessage}
+          until={platformSettings.maintenanceUntil}
+        />
+      );
+    }
+    if (tenant?.maintenanceMode) {
+      return (
+        <AccessLockedScreen
+          tenantName={tenant.name}
+          variant="maintenance"
+          detail={tenant.maintenanceMessage}
+          until={tenant.maintenanceUntil}
+        />
+      );
+    }
+    if (tenant && !tenant.isActive) {
+      return <AccessLockedScreen tenantName={tenant.name} variant="admin_locked" detail={tenant.lockedReason} />;
+    }
+  }
+
   const effectiveStatus = getEffectiveStatus(subscription);
   if (!impersonatedByAdminId && isAccessLocked(effectiveStatus)) {
     return <TrialLockedScreen tenantName={tenant?.name ?? "your shop"} reason={effectiveStatus} />;

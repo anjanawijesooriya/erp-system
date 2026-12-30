@@ -4,7 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { z } from "zod";
-import { logAdminImpersonationStart, logAdminTenantAccess, pickImpersonationTarget } from "@erp/core/platform-admin";
+import {
+  deleteTenant,
+  extendTenantTrial,
+  logAdminImpersonationStart,
+  logAdminTenantAccess,
+  pickImpersonationTarget,
+  setPlatformMaintenance,
+  setTenantLocked,
+  setTenantMaintenance,
+} from "@erp/core/platform-admin";
 import { updateBilling } from "@erp/core/plans";
 import { updateIssueStatusAsAdmin } from "@erp/core/pilot";
 import { signIn } from "@/auth";
@@ -118,6 +127,103 @@ export async function adminUpdateIssueStatusAction(
   await requireAdmin();
   await updateIssueStatusAsAdmin(issueId, status);
   revalidatePath("/admin");
+}
+
+export async function lockTenantAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const admin = await requireAdmin();
+  const tenantId = z.string().uuid().parse(formData.get("tenantId"));
+  const reason = (formData.get("reason") as string | null)?.trim() || undefined;
+  await setTenantLocked(tenantId, true, { adminId: admin.adminId, adminEmail: admin.email, reason });
+  revalidatePath("/admin");
+  return {};
+}
+
+export async function unlockTenantAction(tenantId: string) {
+  const admin = await requireAdmin();
+  await setTenantLocked(tenantId, false, { adminId: admin.adminId, adminEmail: admin.email });
+  revalidatePath("/admin");
+}
+
+export async function extendTrialAction(tenantId: string) {
+  const admin = await requireAdmin();
+  await extendTenantTrial(tenantId, { adminId: admin.adminId, adminEmail: admin.email });
+  revalidatePath("/admin");
+}
+
+export async function deleteTenantAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const admin = await requireAdmin();
+  const tenantId = z.string().uuid().parse(formData.get("tenantId"));
+  const tenantName = String(formData.get("tenantName") ?? "");
+  const tenantSlug = String(formData.get("tenantSlug") ?? "");
+  const confirmation = String(formData.get("confirmSlug") ?? "").trim();
+  if (confirmation !== tenantSlug) {
+    return { error: "Type the tenant's slug exactly to confirm deletion." };
+  }
+  await deleteTenant(tenantId, { adminId: admin.adminId, adminEmail: admin.email, tenantName, tenantSlug });
+  revalidatePath("/admin");
+  return {};
+}
+
+const maintenanceInput = z.object({
+  tenantId: z.string().uuid().optional(),
+  enabled: z.enum(["on", "off"]),
+  message: z.string().trim().optional(),
+  until: z.string().trim().optional(),
+});
+
+export async function setTenantMaintenanceAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const admin = await requireAdmin();
+  const parsed = maintenanceInput.safeParse({
+    tenantId: formData.get("tenantId") || undefined,
+    enabled: formData.get("enabled"),
+    message: formData.get("message") || undefined,
+    until: formData.get("until") || undefined,
+  });
+  if (!parsed.success || !parsed.data.tenantId) {
+    return { error: "Invalid input." };
+  }
+  await setTenantMaintenance(parsed.data.tenantId, {
+    enabled: parsed.data.enabled === "on",
+    message: parsed.data.message,
+    until: parsed.data.until ? new Date(parsed.data.until) : null,
+    adminId: admin.adminId,
+    adminEmail: admin.email,
+  });
+  revalidatePath("/admin");
+  return {};
+}
+
+export async function setPlatformMaintenanceAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const admin = await requireAdmin();
+  const parsed = maintenanceInput.safeParse({
+    enabled: formData.get("enabled"),
+    message: formData.get("message") || undefined,
+    until: formData.get("until") || undefined,
+  });
+  if (!parsed.success) {
+    return { error: "Invalid input." };
+  }
+  await setPlatformMaintenance({
+    enabled: parsed.data.enabled === "on",
+    message: parsed.data.message,
+    until: parsed.data.until ? new Date(parsed.data.until) : null,
+    adminId: admin.adminId,
+    adminEmail: admin.email,
+  });
+  revalidatePath("/admin");
+  return {};
 }
 
 export async function adminLogoutAction() {

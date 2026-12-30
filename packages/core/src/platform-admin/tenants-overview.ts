@@ -9,6 +9,10 @@ export interface TenantOverviewRow {
   slug: string;
   businessType: string | null;
   isActive: boolean;
+  lockedReason: string | null;
+  maintenanceMode: boolean;
+  maintenanceMessage: string | null;
+  maintenanceUntil: Date | null;
   plan: string | null;
   subscriptionStatus: string | null;
   effectiveStatus: EffectiveStatus;
@@ -41,6 +45,10 @@ export async function listTenantsWithUsage(): Promise<TenantOverviewRow[]> {
       slug: tenants.slug,
       businessType: tenants.businessType,
       isActive: tenants.isActive,
+      lockedReason: tenants.lockedReason,
+      maintenanceMode: tenants.maintenanceMode,
+      maintenanceMessage: tenants.maintenanceMessage,
+      maintenanceUntil: tenants.maintenanceUntil,
       plan: subscriptions.plan,
       subscriptionStatus: subscriptions.status,
       billingCycle: subscriptions.billingCycle,

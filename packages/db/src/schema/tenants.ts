@@ -31,7 +31,19 @@ export const tenants = pgTable("tenants", {
   // are rejected outright instead (see recycle-bin/index.ts) — Nexora never
   // silently hard-deletes referenced master data, unlike AsipBook's "off = permanent".
   recycleBinEnabled: boolean("recycle_bin_enabled").notNull().default(true),
+  // Platform admin's manual kill switch — blocks every user of this tenant
+  // from the app entirely (see isAccessLocked-style check in (app)/layout.tsx),
+  // independent of subscription status. `lockedReason` is shown to the
+  // tenant on the lock screen.
   isActive: boolean("is_active").notNull().default(true),
+  lockedReason: text("locked_reason"),
+  // Per-tenant scheduled maintenance window — same idea as platformSettings
+  // but scoped to one shop (e.g. migrating just their data). `maintenanceUntil`
+  // is an informational ETA only; the admin turning maintenanceMode back off
+  // is what actually restores access.
+  maintenanceMode: boolean("maintenance_mode").notNull().default(false),
+  maintenanceMessage: text("maintenance_message"),
+  maintenanceUntil: timestamp("maintenance_until", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

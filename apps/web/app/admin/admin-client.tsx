@@ -6,10 +6,10 @@ import { Badge, type BadgeTone } from "@erp/ui/badge";
 import { Pagination } from "@erp/ui/pagination";
 import { DataTable, type DataTableColumn } from "@erp/ui/data-table";
 import { BuildingIcon, SearchIcon, AlertTriangleIcon } from "@/components/icons";
-import { ViewButton } from "./view-button";
 import { AdminIssueStatusSelect } from "./issue-status-select";
-import { BillingEditor } from "./billing-editor";
 import { ImpersonateButton } from "./impersonate-button";
+import { TenantActions } from "./tenant-actions";
+import { PlatformMaintenancePanel } from "./platform-maintenance-panel";
 
 interface TenantRow {
   id: string;
@@ -28,6 +28,11 @@ interface TenantRow {
   userCount: number;
   productCount: number;
   signedUpAt: string;
+  isActive: boolean;
+  lockedReason: string | null;
+  maintenanceMode: boolean;
+  maintenanceMessage: string | null;
+  maintenanceUntil: string | null;
 }
 
 interface IssueRow {
@@ -71,7 +76,15 @@ const STATUS_LABEL: Record<string, string> = {
 
 const TENANT_PAGE_SIZE = 10;
 
-export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]; issues: IssueRow[] }) {
+export function AdminDashboardClient({
+  tenants,
+  issues,
+  platformMaintenance,
+}: {
+  tenants: TenantRow[];
+  issues: IssueRow[];
+  platformMaintenance: { maintenanceMode: boolean; maintenanceMessage: string | null; maintenanceUntil: string | null };
+}) {
   const [search, setSearch] = useState("");
   const [planFilter, setPlanFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -152,6 +165,16 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
               {new Date(t.nextBillingDate).toLocaleDateString()}
             </div>
           )}
+          {!t.isActive && (
+            <div className="mt-1">
+              <Badge tone="rose">Locked</Badge>
+            </div>
+          )}
+          {t.maintenanceMode && (
+            <div className="mt-1">
+              <Badge tone="amber">Under maintenance</Badge>
+            </div>
+          )}
         </>
       ),
     },
@@ -187,18 +210,26 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
       header: "Actions",
       className: "whitespace-nowrap",
       render: (t) => (
-        <div className="flex flex-col items-start gap-1.5">
+        <div className="flex items-center gap-1">
           <ImpersonateButton tenantId={t.id} />
-          <ViewButton tenantId={t.id} />
-          <BillingEditor
+          <TenantActions
             tenantId={t.id}
             tenantName={t.name}
-            plan={t.plan}
-            status={t.subscriptionStatus}
-            billingCycle={t.billingCycle}
-            amount={t.amount}
-            currency={t.currency}
-            currentPeriodEnd={t.currentPeriodEnd}
+            tenantSlug={t.slug}
+            isActive={t.isActive}
+            lockedReason={t.lockedReason}
+            maintenanceMode={t.maintenanceMode}
+            maintenanceMessage={t.maintenanceMessage}
+            maintenanceUntil={t.maintenanceUntil}
+            isTrialing={t.effectiveStatus === "trialing" || t.effectiveStatus === "trial_expired"}
+            billing={{
+              plan: t.plan,
+              status: t.subscriptionStatus,
+              billingCycle: t.billingCycle,
+              amount: t.amount,
+              currency: t.currency,
+              currentPeriodEnd: t.currentPeriodEnd,
+            }}
           />
         </div>
       ),
@@ -250,6 +281,12 @@ export function AdminDashboardClient({ tenants, issues }: { tenants: TenantRow[]
           Payment history →
         </a>
       </div>
+
+      <PlatformMaintenancePanel
+        maintenanceMode={platformMaintenance.maintenanceMode}
+        maintenanceMessage={platformMaintenance.maintenanceMessage}
+        maintenanceUntil={platformMaintenance.maintenanceUntil}
+      />
 
       <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
         <StatTile label="Total tenants" value={String(tenants.length)} />

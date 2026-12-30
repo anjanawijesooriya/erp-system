@@ -13,6 +13,9 @@ export interface BillingEditorProps {
   amount: string | null;
   currency: string | null;
   currentPeriodEnd: string | null; // ISO date or null
+  /** Pass to drive the dialog from an external trigger (e.g. a RowMenu item) instead of the built-in "Billing" button. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Formats using the date's local fields — toISOString() converts to UTC first, which shifts the date back a day in timezones ahead of UTC (e.g. Sri Lanka, UTC+5:30). */
@@ -58,7 +61,10 @@ function computeValidThrough(paymentDate: string, cycle: string, currentPeriodEn
 
 /** Opens a small modal to record a manually-collected payment — see updateBilling() for why this isn't a live payment gateway yet. */
 export function BillingEditor(props: BillingEditorProps) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const controlled = props.open !== undefined;
+  const open = controlled ? props.open! : internalOpen;
+  const setOpen = controlled ? props.onOpenChange! : setInternalOpen;
   const [cycle, setCycle] = useState(props.billingCycle ?? "monthly");
   const [paymentDate, setPaymentDate] = useState(formatDateInput(new Date()));
   const validThrough = paymentDate ? computeValidThrough(paymentDate, cycle, cycle === props.billingCycle ? props.currentPeriodEnd : null) : null;
@@ -82,19 +88,34 @@ export function BillingEditor(props: BillingEditorProps) {
     }
   }, [pending, state, open]);
 
+  // Controlled usage (opened via an external trigger, e.g. a RowMenu item)
+  // has no onClick to reset these on open — do it here instead.
+  const prevOpen = useRef(open);
+  useEffect(() => {
+    if (controlled && open && !prevOpen.current) {
+      setCycle(props.billingCycle ?? "monthly");
+      setPaymentDate(formatDateInput(new Date()));
+    }
+    prevOpen.current = open;
+  }, [open, controlled, props.billingCycle]);
+
+  function openReset() {
+    setCycle(props.billingCycle ?? "monthly");
+    setPaymentDate(formatDateInput(new Date()));
+    setOpen(true);
+  }
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          setCycle(props.billingCycle ?? "monthly");
-          setPaymentDate(formatDateInput(new Date()));
-          setOpen(true);
-        }}
-        className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-400"
-      >
-        Billing
-      </button>
+      {!controlled && (
+        <button
+          type="button"
+          onClick={openReset}
+          className="text-sm font-medium text-brand-700 hover:underline dark:text-brand-400"
+        >
+          Billing
+        </button>
+      )}
 
       {open && (
         <div
