@@ -10,7 +10,11 @@ export async function recordExpenseAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.EXPENSE_RECORD, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.EXPENSE_RECORD, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = expenseInput.safeParse({
     branchId: formData.get("branchId"),

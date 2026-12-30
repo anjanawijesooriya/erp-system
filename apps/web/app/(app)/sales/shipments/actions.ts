@@ -22,7 +22,11 @@ export async function createShipmentAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "courier_integrations");
-  await assertCan(userId, PERMISSIONS.SHIPMENT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.SHIPMENT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = shipmentInput.safeParse({
     customerId: formData.get("customerId"),
@@ -81,7 +85,11 @@ export async function bookDhlShipmentAction(
 ): Promise<{ error?: string; trackingNumber?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "courier_integrations");
-  await assertCan(userId, PERMISSIONS.SHIPMENT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.SHIPMENT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = bookDhlShipmentFormInput.safeParse({
     customerId: formData.get("customerId"),

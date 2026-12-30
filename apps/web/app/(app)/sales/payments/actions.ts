@@ -10,7 +10,11 @@ export async function createSalesPaymentAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SALES_PAYMENT_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.SALES_PAYMENT_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = salesPaymentInput.safeParse({
     branchId: formData.get("branchId"),

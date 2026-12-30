@@ -1,7 +1,14 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { auditLogs, platformAuditLogs, platformSettings, subscriptions, tenants } from "@erp/db/schema";
 import { effectiveTrialEndsAt } from "../plans";
+
+type FkConstraintRow = { conname: string; table_name: string; schema_name: string; def: string };
+
+const toCascadeDef = (def: string) =>
+  /ON DELETE (RESTRICT|NO ACTION)\s*$/i.test(def)
+    ? def.replace(/ON DELETE (RESTRICT|NO ACTION)\s*$/i, "ON DELETE CASCADE")
+    : `${def} ON DELETE CASCADE`;
 
 const TRIAL_EXTENSION_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -58,6 +65,18 @@ export async function extendTenantTrial(tenantId: string, input: { adminId: stri
  * Logged against a null tenantId (the tenant row itself is gone by the time
  * this insert runs) so the audit trail survives the delete it's recording.
  */
+/**
+ * Every other place in the schema keeps ON DELETE RESTRICT on cross-references
+ * (product variants, branches, customers, suppliers, users, ledger accounts)
+ * deliberately — the recycle bin's "delete permanently" and staff removal
+ * both rely on that RESTRICT to block deleting something still referenced by
+ * real history, rather than silently cascading it away. A whole-tenant wipe
+ * is the one place that *should* cascade through all of it, so instead of
+ * weakening those constraints permanently, this flips every blocking FK to
+ * CASCADE, deletes the tenant, then restores each constraint's original
+ * definition — all inside one transaction, so normal operation never sees
+ * the relaxed constraint.
+ */
 export async function deleteTenant(tenantId: string, input: { adminId: string; adminEmail: string; tenantName: string; tenantSlug: string }) {
   // Logged first — audit_logs rows for this tenant cascade-delete along with
   // it, so the only durable record of the deletion is this tenant-independent
@@ -71,7 +90,34 @@ export async function deleteTenant(tenantId: string, input: { adminId: string; a
     tenantSlug: input.tenantSlug,
   });
 
-  await db.delete(tenants).where(eq(tenants.id, tenantId));
+  await db.transaction(async (tx) => {
+    const constraints = (await tx.execute(sql`
+      select c.conname as conname, t.relname as table_name, n.nspname as schema_name,
+             pg_get_constraintdef(c.oid) as def
+      from pg_constraint c
+      join pg_class t on t.oid = c.conrelid
+      join pg_namespace n on n.oid = t.relnamespace
+      where c.contype = 'f' and n.nspname = 'public' and c.confdeltype in ('r', 'a')
+    `)) as unknown as FkConstraintRow[];
+
+    for (const row of constraints) {
+      await tx.execute(
+        sql.raw(
+          `alter table "${row.schema_name}"."${row.table_name}" drop constraint "${row.conname}", add constraint "${row.conname}" ${toCascadeDef(row.def)}`,
+        ),
+      );
+    }
+
+    await tx.delete(tenants).where(eq(tenants.id, tenantId));
+
+    for (const row of constraints) {
+      await tx.execute(
+        sql.raw(
+          `alter table "${row.schema_name}"."${row.table_name}" drop constraint "${row.conname}", add constraint "${row.conname}" ${row.def}`,
+        ),
+      );
+    }
+  });
 }
 
 /** Schedules or clears a maintenance window for one tenant — while on, every user of that tenant sees a maintenance screen with `message` instead of the app. `until` is shown as an ETA only; it isn't enforced automatically. */

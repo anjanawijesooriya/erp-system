@@ -19,7 +19,11 @@ export async function createEstimateAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "estimates");
-  await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = estimateInput.safeParse({
     customerId: formData.get("customerId"),

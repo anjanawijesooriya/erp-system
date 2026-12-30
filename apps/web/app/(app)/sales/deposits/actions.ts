@@ -12,7 +12,11 @@ export async function createReturnableDepositAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "returnable_deposits");
-  await assertCan(userId, PERMISSIONS.DEPOSIT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.DEPOSIT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = returnableDepositInput.safeParse({
     customerId: formData.get("customerId"),

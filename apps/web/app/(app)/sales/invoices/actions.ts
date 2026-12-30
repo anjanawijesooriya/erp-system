@@ -11,7 +11,11 @@ export async function createSalesInvoiceAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   const branchId = (formData.get("branchId") as string) || undefined;
-  await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE, { branchId });
+  try {
+    await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE, { branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const linesRaw = formData.get("lines");
   let lines: unknown;

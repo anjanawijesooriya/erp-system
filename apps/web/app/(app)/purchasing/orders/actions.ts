@@ -10,7 +10,11 @@ export async function createPurchaseOrderAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PURCHASE_ORDER_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.PURCHASE_ORDER_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const linesRaw = formData.get("lines");
   let lines: unknown;

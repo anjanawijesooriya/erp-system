@@ -12,7 +12,11 @@ export async function createAppointmentAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "appointments");
-  await assertCan(userId, PERMISSIONS.APPOINTMENT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.APPOINTMENT_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = appointmentInput.safeParse({
     participantType: formData.get("participantType") || "customer",

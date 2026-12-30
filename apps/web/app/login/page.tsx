@@ -5,9 +5,9 @@ import { LoginForm } from "./login-form";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; shop?: string }>;
 }) {
-  const { callbackUrl } = await searchParams;
+  const { callbackUrl, shop } = await searchParams;
 
   return (
     <AuthShell
@@ -22,7 +22,7 @@ export default async function LoginPage({
         </>
       }
     >
-      <LoginForm callbackUrl={callbackUrl ?? "/dashboard"} />
+      <LoginForm callbackUrl={callbackUrl ?? "/dashboard"} defaultShopSlug={shop} />
     </AuthShell>
   );
 }

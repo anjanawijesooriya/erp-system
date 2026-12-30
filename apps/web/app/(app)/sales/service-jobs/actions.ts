@@ -23,7 +23,11 @@ export async function createServiceJobAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "service_jobs");
-  await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = serviceJobInput.safeParse({
     customerId: formData.get("customerId"),

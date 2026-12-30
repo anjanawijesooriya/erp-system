@@ -10,7 +10,11 @@ export async function createSupplierInvoiceAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SUPPLIER_INVOICE_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.SUPPLIER_INVOICE_CREATE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const linesRaw = formData.get("lines");
   let lines: unknown;
@@ -59,7 +63,11 @@ export async function paySupplierInvoiceAction(
   amountDue: number,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE, { branchId });
+  try {
+    await assertCan(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE, { branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   if (amountDue <= 0) return { error: "This invoice is already fully paid" };
 

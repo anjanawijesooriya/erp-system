@@ -21,7 +21,11 @@ export async function checkoutPosSaleAction(
   formData: FormData,
 ): Promise<{ error?: string; docNumber?: string; total?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: (formData.get("branchId") as string) || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const linesRaw = formData.get("lines");
   let lines: unknown;
@@ -81,7 +85,11 @@ export async function holdSaleAction(
 ): Promise<{ error?: string; id?: string }> {
   const { tenantId, userId } = await requireSession();
   const branchId = String(formData.get("branchId") ?? "");
-  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: branchId || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: branchId || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const customerId = formData.get("customerId");
   const method = String(formData.get("method") ?? "cash") as "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex";
@@ -323,7 +331,11 @@ export async function openRegisterAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   const branchId = String(formData.get("branchId") ?? "");
-  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: branchId || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: branchId || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const openingBalance = Number(formData.get("openingBalance"));
   const note = String(formData.get("note") ?? "") || undefined;
@@ -347,7 +359,11 @@ export async function closeRegisterAction(
 ): Promise<{ error?: string; expected?: string; counted?: string; variance?: string }> {
   const { tenantId, userId } = await requireSession();
   const branchId = String(formData.get("branchId") ?? "");
-  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: branchId || undefined });
+  try {
+    await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: branchId || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const countedBalance = Number(formData.get("countedBalance"));
   const note = String(formData.get("note") ?? "") || undefined;

@@ -22,7 +22,11 @@ export async function createProductionOrderAction(
     return { error: "All fields are required" };
   }
 
-  await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE, { branchId });
+  try {
+    await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE, { branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await createProductionOrder(tenantId, branchId, warehouseId, bomId, userId, plannedBatches);

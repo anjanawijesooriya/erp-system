@@ -5,7 +5,7 @@ import { Button } from "@erp/ui/button";
 import { Input, Label } from "@erp/ui/input";
 import { loginAction } from "./actions";
 
-export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
+export function LoginForm({ callbackUrl, defaultShopSlug }: { callbackUrl: string; defaultShopSlug?: string }) {
   const [state, formAction, pending] = useActionState(loginAction, undefined);
 
   return (
@@ -18,6 +18,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           name="shopSlug"
           type="text"
           required
+          defaultValue={defaultShopSlug}
           placeholder="e.g. hardware-world"
           autoComplete="organization"
         />
