@@ -1,5 +1,5 @@
 import { listAdjustments, listWarehouses } from "@erp/core/inventory";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { can, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
@@ -10,9 +10,10 @@ import { AdjustmentsClient } from "./adjustment-client";
 
 export default async function AdjustmentsPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const [adjustments, warehouses, variants, canAdjust] = await Promise.all([
-    listAdjustments(tenantId),
-    listWarehouses(tenantId),
+    listAdjustments(tenantId, branchIds),
+    listWarehouses(tenantId, branchIds),
     getVariantOptions(tenantId),
     can(userId, PERMISSIONS.STOCK_ADJUST),
   ]);

@@ -1,5 +1,5 @@
 import { listTransfers, listWarehouses, listStockOnHand } from "@erp/core/inventory";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { can, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
@@ -12,11 +12,12 @@ import { TransfersClient } from "./transfer-client";
 
 export default async function TransfersPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const [transfers, warehouses, variants, stock, canTransfer] = await Promise.all([
-    listTransfers(tenantId),
-    listWarehouses(tenantId),
+    listTransfers(tenantId, branchIds),
+    listWarehouses(tenantId, branchIds),
     getVariantOptions(tenantId),
-    listStockOnHand(tenantId),
+    listStockOnHand(tenantId, undefined, branchIds),
     can(userId, PERMISSIONS.STOCK_TRANSFER),
   ]);
 

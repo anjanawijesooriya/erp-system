@@ -71,10 +71,21 @@ export async function createTransfer(tenantId: string, userId: string, input: Tr
   });
 }
 
-export async function listTransfers(tenantId: string) {
-  return db.query.stockTransfers.findMany({
+/**
+ * `branchIds`: the caller's accessible branches (from
+ * `getUserAccessibleBranchIds`); `null`/omitted means unrestricted. A
+ * transfer touches two warehouses (each with its own branch), so it's kept
+ * if either side is in scope.
+ */
+export async function listTransfers(tenantId: string, branchIds?: string[] | null) {
+  const rows = await db.query.stockTransfers.findMany({
     where: eq(stockTransfers.tenantId, tenantId),
     orderBy: (t, { desc }) => [desc(t.createdAt)],
     with: { lines: true, fromWarehouse: true, toWarehouse: true },
   });
+
+  if (!branchIds) return rows;
+  return rows.filter(
+    (t) => branchIds.includes(t.fromWarehouse.branchId) || branchIds.includes(t.toWarehouse.branchId),
+  );
 }

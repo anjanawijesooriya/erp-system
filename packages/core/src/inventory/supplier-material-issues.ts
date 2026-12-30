@@ -18,12 +18,16 @@ export const supplierMaterialIssueLineInput = z.object({
 });
 export type SupplierMaterialIssueLineInput = z.infer<typeof supplierMaterialIssueLineInput>;
 
-export async function listSupplierMaterialIssues(tenantId: string) {
-  return db.query.supplierMaterialIssues.findMany({
+/** `branchIds`: the caller's accessible branches; `null`/omitted means unrestricted. */
+export async function listSupplierMaterialIssues(tenantId: string, branchIds?: string[] | null) {
+  const rows = await db.query.supplierMaterialIssues.findMany({
     where: eq(supplierMaterialIssues.tenantId, tenantId),
     orderBy: desc(supplierMaterialIssues.createdAt),
     with: { supplier: true, warehouse: true, lines: { with: { productVariant: true } } },
   });
+
+  if (!branchIds) return rows;
+  return rows.filter((i) => branchIds.includes(i.warehouse.branchId));
 }
 
 export async function createSupplierMaterialIssue(tenantId: string, userId: string, input: SupplierMaterialIssueInput) {

@@ -1,5 +1,5 @@
 import { listSupplierMaterialIssues, listWarehouses } from "@erp/core/inventory";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { can, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -38,9 +38,10 @@ export default async function SupplierMaterialIssuesPage() {
 }
 
 async function SupplierMaterialIssuesBody({ tenantId, userId }: { tenantId: string; userId: string }) {
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const [issues, warehouses, suppliers, variants, canManage] = await Promise.all([
-    listSupplierMaterialIssues(tenantId),
-    listWarehouses(tenantId),
+    listSupplierMaterialIssues(tenantId, branchIds),
+    listWarehouses(tenantId, branchIds),
     getSupplierOptions(tenantId),
     getVariantOptions(tenantId),
     can(userId, PERMISSIONS.SUPPLIER_MATERIAL_ISSUE_MANAGE),

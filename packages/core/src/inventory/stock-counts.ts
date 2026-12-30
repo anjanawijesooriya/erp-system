@@ -78,10 +78,14 @@ export async function submitStockCount(
   });
 }
 
-export async function listStockCounts(tenantId: string) {
-  return db.query.stockCounts.findMany({
+/** `branchIds`: the caller's accessible branches; `null`/omitted means unrestricted. */
+export async function listStockCounts(tenantId: string, branchIds?: string[] | null) {
+  const rows = await db.query.stockCounts.findMany({
     where: eq(stockCounts.tenantId, tenantId),
     orderBy: (c, { desc }) => [desc(c.createdAt)],
     with: { lines: { with: { productVariant: true } }, warehouse: true },
   });
+
+  if (!branchIds) return rows;
+  return rows.filter((c) => branchIds.includes(c.warehouse.branchId));
 }

@@ -1,7 +1,7 @@
 import { listWarehouses } from "@erp/core/inventory";
 import { listServiceJobs, listSparePartRequests } from "@erp/core/sales";
 import { listTenantUsers } from "@erp/core/tenants";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { can, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -39,10 +39,11 @@ export default async function SparePartRequestsPage() {
 }
 
 async function SparePartRequestsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const [requests, jobs, warehouses, variants, staff, canRequest, canApprove] = await Promise.all([
-    listSparePartRequests(tenantId),
+    listSparePartRequests(tenantId, branchIds),
     listServiceJobs(tenantId),
-    listWarehouses(tenantId),
+    listWarehouses(tenantId, branchIds),
     getVariantOptions(tenantId),
     listTenantUsers(tenantId),
     can(userId, PERMISSIONS.SPARE_PART_REQUEST_MANAGE),

@@ -14,12 +14,16 @@ export const sparePartRequestInput = z.object({
 });
 export type SparePartRequestInput = z.infer<typeof sparePartRequestInput>;
 
-export async function listSparePartRequests(tenantId: string) {
-  return db.query.sparePartRequests.findMany({
+/** `branchIds`: the caller's accessible branches; `null`/omitted means unrestricted. */
+export async function listSparePartRequests(tenantId: string, branchIds?: string[] | null) {
+  const rows = await db.query.sparePartRequests.findMany({
     where: eq(sparePartRequests.tenantId, tenantId),
     orderBy: desc(sparePartRequests.createdAt),
     with: { serviceJob: true, productVariant: true, warehouse: true, technician: true },
   });
+
+  if (!branchIds) return rows;
+  return rows.filter((r) => branchIds.includes(r.warehouse.branchId));
 }
 
 export async function createSparePartRequest(tenantId: string, userId: string, input: SparePartRequestInput) {

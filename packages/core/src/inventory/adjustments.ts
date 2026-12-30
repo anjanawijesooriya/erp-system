@@ -47,10 +47,14 @@ export async function createAdjustment(tenantId: string, userId: string, input: 
   });
 }
 
-export async function listAdjustments(tenantId: string) {
-  return db.query.stockAdjustments.findMany({
+/** `branchIds`: the caller's accessible branches; `null`/omitted means unrestricted. */
+export async function listAdjustments(tenantId: string, branchIds?: string[] | null) {
+  const rows = await db.query.stockAdjustments.findMany({
     where: eq(stockAdjustments.tenantId, tenantId),
     orderBy: (a, { desc }) => [desc(a.createdAt)],
     with: { lines: true, warehouse: true },
   });
+
+  if (!branchIds) return rows;
+  return rows.filter((a) => branchIds.includes(a.warehouse.branchId));
 }
