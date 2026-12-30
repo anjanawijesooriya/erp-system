@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { Button } from "./button";
 import { cn } from "./cn";
 
@@ -63,9 +64,9 @@ export function ConfirmDialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onCancel, isDestructive]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4 print:hidden"
       style={{ animation: "overlay-in 0.15s ease-out" }}
@@ -76,7 +77,10 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby={description ? "confirm-dialog-description" : undefined}
-        className="w-full max-w-sm whitespace-normal rounded-2xl bg-white p-5 shadow-xl"
+        // Portaled to <body> (below) so this never inherits text-align/white-space
+        // etc. from whatever ancestor DOM it was triggered from — e.g. a table
+        // cell's `text-right whitespace-nowrap` around a row's "..." menu button.
+        className="w-full max-w-sm rounded-2xl bg-white p-5 text-left shadow-xl"
         style={{ animation: "dialog-in 0.18s ease-out" }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -115,6 +119,7 @@ export function ConfirmDialog({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
