@@ -18,8 +18,10 @@ import {
 import { RecycleBinDisabledError } from "@erp/core/recycle-bin";
 import { createAdjustment } from "@erp/core/inventory";
 import { importProductsFromExcel } from "@erp/core/import";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCan, assertCanTenantWide, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
+
+const BRANCH_ACCESS_ERROR = "Only staff with access to all branches can manage products.";
 
 /** Reads the optional "image" file field, encoding it as a data URI — throws InvalidProductImageError on a bad file. Returns undefined when no file was chosen. */
 async function readProductImage(formData: FormData): Promise<string | undefined> {
@@ -34,7 +36,11 @@ export async function createProductAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   const parsed = productInput.safeParse({
     sku: formData.get("sku"),
@@ -103,7 +109,11 @@ export async function updateProductAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   const productId = formData.get("productId");
   if (typeof productId !== "string" || !productId) {
@@ -143,7 +153,11 @@ export async function addProductVariantAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   const productId = formData.get("productId");
   if (typeof productId !== "string" || !productId) return { error: "Missing product." };
@@ -190,7 +204,11 @@ export async function addProductVariantsAction(
   openingWarehouseId?: string,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   if (variants.length === 0) {
     return { error: "Define at least one attribute with values first." };
@@ -234,7 +252,11 @@ export async function addProductVariantsAction(
 /** Deletes a product from the Products list — soft-deletes it into the recycle bin (see @erp/core/recycle-bin), it never hard-deletes directly so stock/sales history stays intact. */
 export async function deleteProductAction(productId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   try {
     await setProductActive(tenantId, productId, false, userId);
@@ -252,7 +274,11 @@ export async function deleteProductAction(productId: string): Promise<{ error?: 
 
 export async function setProductVariantActiveAction(variantId: string, isActive: boolean): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   try {
     await setProductVariantActive(tenantId, variantId, isActive);
@@ -266,7 +292,11 @@ export async function setProductVariantActiveAction(variantId: string, isActive:
 
 export async function deleteProductVariantAction(productId: string, variantId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   const KNOWN_ERRORS = ["Product not found", "Variant not found", "The Default variant can't be deleted — deactivate or delete the product instead.", "A product needs at least one variant."];
   try {
@@ -286,7 +316,11 @@ export async function updateProductVariantPricingAction(
   sellingPrice: number,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   try {
     await updateProductVariantPricing(tenantId, variantId, { costPrice, sellingPrice });
@@ -300,7 +334,11 @@ export async function updateProductVariantPricingAction(
 
 export async function createCategoryAction(name: string): Promise<{ id: string; name: string } | { error: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   const trimmed = name.trim();
   if (!trimmed) return { error: "Category name is required." };
@@ -320,7 +358,11 @@ export async function importProductsAction(
   formData: FormData,
 ): Promise<{ error?: string; summary?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PRODUCT_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.PRODUCT_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
