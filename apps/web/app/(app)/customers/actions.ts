@@ -3,15 +3,21 @@
 import { revalidatePath } from "next/cache";
 import { advancedCustomerInput, createCustomer, setCustomerActive } from "@erp/core/parties";
 import { importCustomersFromExcel } from "@erp/core/import";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCanTenantWide, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
+
+const BRANCH_ACCESS_ERROR = "Only staff with access to all branches can manage customers.";
 
 export async function createCustomerAction(
   _prevState: { error?: string } | undefined,
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.CUSTOMER_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.CUSTOMER_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   const parsed = advancedCustomerInput.safeParse({
     code: formData.get("code") || undefined,
@@ -50,7 +56,11 @@ export async function importCustomersAction(
   formData: FormData,
 ): Promise<{ error?: string; summary?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.CUSTOMER_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.CUSTOMER_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
@@ -74,7 +84,11 @@ export async function importCustomersAction(
 
 export async function deleteCustomerAction(customerId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.CUSTOMER_MANAGE);
+  try {
+    await assertCanTenantWide(userId, PERMISSIONS.CUSTOMER_MANAGE);
+  } catch {
+    return { error: BRANCH_ACCESS_ERROR };
+  }
   try {
     await setCustomerActive(tenantId, customerId, false, userId);
   } catch (err) {
