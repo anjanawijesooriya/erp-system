@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { tenants } from "@erp/db/schema";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { can, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { listWarehouses, listStockOnHand } from "@erp/core/inventory";
 import { getOpenRegisterSession, listHeldSales } from "@erp/core/pos";
 import { listCategories } from "@erp/core/catalog";
@@ -15,14 +15,15 @@ import { PosTerminal } from "./pos-terminal";
 
 export default async function PosPage() {
   const { tenantId, userId } = await requireSession();
+  const branchIds = await getUserAccessibleBranchIds(userId);
   const [canSell, branches, warehouses, customers, variants, stock, branding, tenant, categories, courierFeatureEnabled] =
     await Promise.all([
       can(userId, PERMISSIONS.POS_SELL),
-      getBranchOptions(tenantId),
-      listWarehouses(tenantId),
+      getBranchOptions(tenantId, branchIds),
+      listWarehouses(tenantId, branchIds),
       getPosCustomerOptions(tenantId),
       getPosVariantOptions(tenantId),
-      listStockOnHand(tenantId),
+      listStockOnHand(tenantId, undefined, branchIds),
       getDocumentBranding(tenantId),
       db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
       listCategories(tenantId),
