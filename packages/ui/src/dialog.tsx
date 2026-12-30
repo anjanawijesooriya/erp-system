@@ -5,6 +5,67 @@ import { createPortal } from "react-dom";
 import { Button } from "./button";
 import { cn } from "./cn";
 
+export interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  widthClassName?: string;
+  /** Defaults to "dialog"; pass "alertdialog" for a destructive confirmation. */
+  role?: "dialog" | "alertdialog";
+  ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * Bare centered-overlay shell for a custom dialog (e.g. one with its own
+ * form, like a type-to-confirm delete). Portaled to <body> so it never
+ * inherits text-align/white-space/etc. from wherever in the DOM it's
+ * triggered — e.g. a table cell's `text-right whitespace-nowrap` around a
+ * row's "..." menu button. For a plain confirm/cancel prompt, use
+ * ConfirmDialog instead.
+ */
+export function Modal({
+  open,
+  onClose,
+  widthClassName = "max-w-sm",
+  role = "dialog",
+  ariaLabelledBy,
+  ariaDescribedBy,
+  children,
+}: ModalProps) {
+  React.useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4 print:hidden"
+      style={{ animation: "overlay-in 0.15s ease-out" }}
+      onClick={onClose}
+    >
+      <div
+        role={role}
+        aria-modal="true"
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
+        className={cn("w-full rounded-2xl bg-white p-5 text-left shadow-xl", widthClassName)}
+        style={{ animation: "dialog-in 0.18s ease-out" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export interface ConfirmDialogProps {
   open: boolean;
   title: string;
@@ -64,62 +125,48 @@ export function ConfirmDialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onCancel, isDestructive]);
 
-  if (!open || typeof document === "undefined") return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4 print:hidden"
-      style={{ animation: "overlay-in 0.15s ease-out" }}
-      onClick={onCancel}
+  return (
+    <Modal
+      open={open}
+      onClose={onCancel}
+      role={isDestructive ? "alertdialog" : "dialog"}
+      ariaLabelledBy="confirm-dialog-title"
+      ariaDescribedBy={description ? "confirm-dialog-description" : undefined}
     >
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-dialog-title"
-        aria-describedby={description ? "confirm-dialog-description" : undefined}
-        // Portaled to <body> (below) so this never inherits text-align/white-space
-        // etc. from whatever ancestor DOM it was triggered from — e.g. a table
-        // cell's `text-right whitespace-nowrap` around a row's "..." menu button.
-        className="w-full max-w-sm rounded-2xl bg-white p-5 text-left shadow-xl"
-        style={{ animation: "dialog-in 0.18s ease-out" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start gap-3.5">
-          <span
-            className={cn(
-              "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-              isDestructive ? "bg-danger-50 text-danger-600" : "bg-brand-50 text-brand-600",
-            )}
-          >
-            {isDestructive ? <WarningIcon className="h-5 w-5" /> : <InfoIcon className="h-5 w-5" />}
-          </span>
-          <div className="min-w-0 flex-1 pt-1">
-            <h2 id="confirm-dialog-title" className="text-base font-semibold leading-snug text-slate-900">
-              {title}
-            </h2>
-            {description && (
-              <p id="confirm-dialog-description" className="mt-1.5 text-sm leading-relaxed text-slate-500">
-                {description}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
-            {cancelLabel}
-          </Button>
-          <Button
-            ref={confirmRef}
-            type="button"
-            variant={isDestructive ? "destructive" : "default"}
-            onClick={onConfirm}
-            disabled={pending}
-          >
-            {pending ? "Working..." : confirmLabel}
-          </Button>
+      <div className="flex items-start gap-3.5">
+        <span
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
+            isDestructive ? "bg-danger-50 text-danger-600" : "bg-brand-50 text-brand-600",
+          )}
+        >
+          {isDestructive ? <WarningIcon className="h-5 w-5" /> : <InfoIcon className="h-5 w-5" />}
+        </span>
+        <div className="min-w-0 flex-1 pt-1">
+          <h2 id="confirm-dialog-title" className="text-base font-semibold leading-snug text-slate-900">
+            {title}
+          </h2>
+          {description && (
+            <p id="confirm-dialog-description" className="mt-1.5 text-sm leading-relaxed text-slate-500">
+              {description}
+            </p>
+          )}
         </div>
       </div>
-    </div>,
-    document.body,
+      <div className="mt-5 flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+          {cancelLabel}
+        </Button>
+        <Button
+          ref={confirmRef}
+          type="button"
+          variant={isDestructive ? "destructive" : "default"}
+          onClick={onConfirm}
+          disabled={pending}
+        >
+          {pending ? "Working..." : confirmLabel}
+        </Button>
+      </div>
+    </Modal>
   );
 }
