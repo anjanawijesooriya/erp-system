@@ -9,3 +9,10 @@ export function formatQty(value: string | number, maxDecimals = 4): string {
   if (!Number.isFinite(num)) return String(value);
   return num.toLocaleString(undefined, { maximumFractionDigits: maxDecimals });
 }
+
+/** Same idea, but for money: always exactly 2 decimals (never 4, never bare). */
+export function formatMoney(value: string | number): string {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return String(value);
+  return num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}

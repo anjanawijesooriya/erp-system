@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card, EmptyState } from "@erp/ui/card";
 import { Button } from "@erp/ui/button";
 import { Sheet, DetailRow, DetailSection } from "@erp/ui/sheet";
+import { formatMoney } from "@erp/ui/format";
 import { CreditCardIcon } from "@/components/icons";
 import { SalesPaymentForm } from "./payment-form";
 
@@ -69,7 +70,7 @@ export function ReceiptsClient({
                   <td className="px-4 py-2.5 font-medium text-slate-900">{p.docNumber}</td>
                   <td className="px-4 py-2.5 text-slate-600">{p.customer?.name}</td>
                   <td className="px-4 py-2.5 capitalize text-slate-600">{p.method}</td>
-                  <td className="px-4 py-2.5 text-right text-slate-600">{p.amount}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-600">{formatMoney(p.amount)}</td>
                   <td className="px-4 py-2.5 text-slate-500">
                     {p.allocations.map((a) => a.invoice?.docNumber).join(", ") || "—"}
                   </td>
@@ -104,7 +105,7 @@ export function ReceiptsClient({
               <DetailRow label="Customer" value={selected.customer?.name ?? "—"} />
               <DetailRow label="Payment date" value={selected.paymentDate} />
               <DetailRow label="Method" value={<span className="capitalize">{selected.method}</span>} />
-              <DetailRow label="Amount" value={selected.amount} />
+              <DetailRow label="Amount" value={formatMoney(selected.amount)} />
               {selected.note && <DetailRow label="Note" value={selected.note} />}
             </DetailSection>
             <DetailSection title="Applied to">
@@ -123,7 +124,7 @@ export function ReceiptsClient({
                       {selected.allocations.map((a, i) => (
                         <tr key={i} className="border-t border-slate-100">
                           <td className="px-3 py-1.5">{a.invoice?.docNumber ?? "—"}</td>
-                          <td className="px-3 py-1.5 text-right">{a.amountApplied}</td>
+                          <td className="px-3 py-1.5 text-right">{formatMoney(a.amountApplied)}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@erp/ui/dialog";
 import { useToast } from "@erp/ui/toast";
 import { PlusIcon, ReceiptIcon, SearchIcon, AlertTriangleIcon } from "@/components/icons";
 import { SupplierInvoiceForm } from "./invoice-form";
+import { formatMoney } from "@erp/ui/format";
 import { cancelSupplierInvoiceAction, paySupplierInvoiceAction } from "./actions";
 
 interface UninvoicedGrn {
@@ -202,7 +203,7 @@ export function SupplierInvoicesClient({
                     <td className="px-4 py-2.5 text-slate-600">{i.supplier?.name}</td>
                     <td className="px-4 py-2.5 text-slate-500">{i.grn?.docNumber ?? "—"}</td>
                     <td className="px-4 py-2.5 text-slate-600">{i.dueDate}</td>
-                    <td className="px-4 py-2.5 text-right text-slate-600">{i.totalAmount}</td>
+                    <td className="px-4 py-2.5 text-right text-slate-600">{formatMoney(i.totalAmount)}</td>
                     <td className="px-4 py-2.5">
                       <Badge tone={status.tone}>{status.label}</Badge>
                     </td>
@@ -247,7 +248,7 @@ export function SupplierInvoicesClient({
               <DetailRow label="Supplier ref #" value={selected.supplierRefNumber ?? "—"} />
               <DetailRow label="Invoice date" value={selected.invoiceDate} />
               <DetailRow label="Due date" value={selected.dueDate} />
-              <DetailRow label="Total" value={selected.totalAmount} />
+              <DetailRow label="Total" value={formatMoney(selected.totalAmount)} />
               {selected.note && <DetailRow label="Note" value={selected.note} />}
             </DetailSection>
             <DetailSection title="Line items">
@@ -267,7 +268,7 @@ export function SupplierInvoicesClient({
                         <td className="px-3 py-1.5">{variantLabel(l.productVariantId)}</td>
                         <td className="px-3 py-1.5 text-right">{Number(l.qty).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                         <td className="px-3 py-1.5 text-right">{Number(l.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                        <td className="px-3 py-1.5 text-right font-medium">{l.lineTotal}</td>
+                        <td className="px-3 py-1.5 text-right font-medium">{formatMoney(l.lineTotal)}</td>
                       </tr>
                     ))}
                   </tbody>

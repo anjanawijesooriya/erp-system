@@ -11,6 +11,7 @@ import { PLCalendarChart } from "@/components/pl-calendar";
 import { ReceiptIcon, BuildingIcon, WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
 import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
+import { formatMoney } from "@erp/ui/format";
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -52,9 +53,9 @@ export default async function ReportsPage({
   const trialBalanceColumns: DataTableColumn<(typeof trialBalance)[number]>[] = [
     { key: "code", header: "Code", render: (r) => r.accountCode },
     { key: "name", header: "Account", render: (r) => r.accountName },
-    { key: "debit", header: "Debit", align: "right", render: (r) => r.totalDebit },
-    { key: "credit", header: "Credit", align: "right", render: (r) => r.totalCredit },
-    { key: "balance", header: "Balance", align: "right", className: "font-medium", render: (r) => r.balance },
+    { key: "debit", header: "Debit", align: "right", render: (r) => formatMoney(r.totalDebit) },
+    { key: "credit", header: "Credit", align: "right", render: (r) => formatMoney(r.totalCredit) },
+    { key: "balance", header: "Balance", align: "right", className: "font-medium", render: (r) => formatMoney(r.balance) },
   ];
 
   return (
@@ -173,27 +174,27 @@ export default async function ReportsPage({
           {pl.income.map((r) => (
             <div key={r.accountCode} className="flex justify-between py-0.5">
               <span>{r.accountName}</span>
-              <span>{r.amount}</span>
+              <span>{formatMoney(r.amount)}</span>
             </div>
           ))}
           <div className="mt-2 flex justify-between border-t border-slate-200 pt-1 font-medium">
             <span>Total income</span>
-            <span>{pl.totalIncome}</span>
+            <span>{formatMoney(pl.totalIncome)}</span>
           </div>
           <div className="mb-2 mt-4 font-medium">Expenses</div>
           {pl.expenses.map((r) => (
             <div key={r.accountCode} className="flex justify-between py-0.5">
               <span>{r.accountName}</span>
-              <span>{r.amount}</span>
+              <span>{formatMoney(r.amount)}</span>
             </div>
           ))}
           <div className="mt-2 flex justify-between border-t border-slate-200 pt-1 font-medium">
             <span>Total expenses</span>
-            <span>{pl.totalExpenses}</span>
+            <span>{formatMoney(pl.totalExpenses)}</span>
           </div>
           <div className="mt-4 flex justify-between border-t border-slate-300 pt-2 text-base font-semibold">
             <span>Net profit</span>
-            <span>{pl.netProfit}</span>
+            <span>{formatMoney(pl.netProfit)}</span>
           </div>
         </div>
       </section>
@@ -210,40 +211,40 @@ export default async function ReportsPage({
           {bs.assets.map((r) => (
             <div key={r.accountCode} className="flex justify-between py-0.5">
               <span>{r.accountName}</span>
-              <span>{r.amount}</span>
+              <span>{formatMoney(r.amount)}</span>
             </div>
           ))}
           <div className="mt-2 flex justify-between border-t border-slate-200 pt-1 font-medium">
             <span>Total assets</span>
-            <span>{bs.totalAssets}</span>
+            <span>{formatMoney(bs.totalAssets)}</span>
           </div>
 
           <div className="mb-2 mt-4 font-medium">Liabilities</div>
           {bs.liabilities.map((r) => (
             <div key={r.accountCode} className="flex justify-between py-0.5">
               <span>{r.accountName}</span>
-              <span>{r.amount}</span>
+              <span>{formatMoney(r.amount)}</span>
             </div>
           ))}
           <div className="mt-2 flex justify-between border-t border-slate-200 pt-1 font-medium">
             <span>Total liabilities</span>
-            <span>{bs.totalLiabilities}</span>
+            <span>{formatMoney(bs.totalLiabilities)}</span>
           </div>
 
           <div className="mb-2 mt-4 font-medium">Equity</div>
           {bs.equity.map((r) => (
             <div key={r.accountCode} className="flex justify-between py-0.5">
               <span>{r.accountName}</span>
-              <span>{r.amount}</span>
+              <span>{formatMoney(r.amount)}</span>
             </div>
           ))}
           <div className="flex justify-between py-0.5">
             <span>Net income (unclosed)</span>
-            <span>{bs.unclosedNetIncome}</span>
+            <span>{formatMoney(bs.unclosedNetIncome)}</span>
           </div>
           <div className="mt-2 flex justify-between border-t border-slate-200 pt-1 font-medium">
             <span>Total equity</span>
-            <span>{(Number(bs.totalEquity) + Number(bs.unclosedNetIncome)).toFixed(2)}</span>
+            <span>{formatMoney(Number(bs.totalEquity) + Number(bs.unclosedNetIncome))}</span>
           </div>
         </div>
       </section>
