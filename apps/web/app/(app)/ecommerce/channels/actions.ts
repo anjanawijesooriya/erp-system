@@ -5,7 +5,7 @@ import { createSalesChannel, deactivateChannel, reactivateChannel, linkChannelPr
 import { db } from "@erp/db";
 import { productVariants } from "@erp/db/schema";
 import { and, eq } from "drizzle-orm";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCanTenantWide, PERMISSIONS } from "@erp/core/rbac";
 import { assertModule } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
 
@@ -15,7 +15,7 @@ export async function createChannelAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "ecommerce");
-  await assertCan(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
 
   const name = String(formData.get("name") ?? "").trim();
   if (!name) return { error: "Name is required" };
@@ -28,7 +28,7 @@ export async function createChannelAction(
 export async function deactivateChannelAction(channelId: string) {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "ecommerce");
-  await assertCan(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
   await deactivateChannel(tenantId, channelId);
   revalidatePath("/ecommerce/channels");
 }
@@ -36,7 +36,7 @@ export async function deactivateChannelAction(channelId: string) {
 export async function reactivateChannelAction(channelId: string) {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "ecommerce");
-  await assertCan(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
   await reactivateChannel(tenantId, channelId);
   revalidatePath("/ecommerce/channels");
 }
@@ -47,7 +47,7 @@ export async function linkProductAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "ecommerce");
-  await assertCan(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.SALES_CHANNEL_MANAGE);
 
   const channelId = String(formData.get("channelId") ?? "");
   const sku = String(formData.get("sku") ?? "").trim();
