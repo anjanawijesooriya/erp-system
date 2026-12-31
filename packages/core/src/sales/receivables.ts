@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
-import { customers, salesInvoices, salesPaymentAllocations } from "@erp/db/schema";
+import { customers, salesInvoices, salesPaymentAllocations, salesInvoiceCredits } from "@erp/db/schema";
 import { agingBucketFor, type AgingBucket } from "../aging";
 
 export interface ReceivablesAgingRow {
@@ -25,26 +25,29 @@ export async function listReceivablesAging(tenantId: string, branchId?: string):
       customerName: customers.name,
       dueDate: salesInvoices.dueDate,
       totalAmount: salesInvoices.totalAmount,
-      applied: sql<string>`coalesce(sum(${salesPaymentAllocations.amountApplied}), 0)`,
+      // Separate scalar subqueries rather than two leftJoins — joining both
+      // salesPaymentAllocations and salesInvoiceCredits at once would fan
+      // out into a cross product and double-count sums whenever an invoice
+      // has more than one of either.
+      applied: sql<string>`coalesce((select sum(${salesPaymentAllocations.amountApplied}) from ${salesPaymentAllocations} where ${salesPaymentAllocations.invoiceId} = ${salesInvoices.id}), 0)`,
+      credited: sql<string>`coalesce((select sum(${salesInvoiceCredits.amountApplied}) from ${salesInvoiceCredits} where ${salesInvoiceCredits.invoiceId} = ${salesInvoices.id}), 0)`,
     })
     .from(salesInvoices)
     .innerJoin(customers, eq(customers.id, salesInvoices.customerId))
-    .leftJoin(salesPaymentAllocations, eq(salesPaymentAllocations.invoiceId, salesInvoices.id))
     .where(
       and(
         eq(salesInvoices.tenantId, tenantId),
         sql`${salesInvoices.status} not in ('paid', 'cancelled')`,
         branchId ? eq(salesInvoices.branchId, branchId) : undefined,
       ),
-    )
-    .groupBy(salesInvoices.id, salesInvoices.customerId, customers.name);
+    );
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
   return rows
     .map((r) => {
-      const amountDue = Number(r.totalAmount) - Number(r.applied);
+      const amountDue = Number(r.totalAmount) - Number(r.applied) - Number(r.credited);
       const dueDate = new Date(r.dueDate);
       const daysPastDue = Math.floor((today.getTime() - dueDate.getTime()) / 86_400_000);
       return {

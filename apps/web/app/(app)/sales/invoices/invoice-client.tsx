@@ -19,6 +19,7 @@ interface Invoice {
   status: string;
   customer: { name: string } | null;
   allocations: { amountApplied: string }[];
+  credits: { amountApplied: string }[];
 }
 
 const PAGE_SIZE = 6;
@@ -177,7 +178,8 @@ export function SalesInvoicesClient({
             <tbody>
               {pageRows.map((i) => {
                 const applied = i.allocations.reduce((sum, a) => sum + Number(a.amountApplied), 0);
-                const balance = Number(i.totalAmount) - applied;
+                const credited = i.credits.reduce((sum, c) => sum + Number(c.amountApplied), 0);
+                const balance = Number(i.totalAmount) - applied - credited;
                 return (
                   <tr
                     key={i.id}

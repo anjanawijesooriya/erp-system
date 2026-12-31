@@ -80,7 +80,7 @@ export async function listSalesInvoices(tenantId: string, branchId?: string) {
       ? and(eq(salesInvoices.tenantId, tenantId), eq(salesInvoices.branchId, branchId))
       : eq(salesInvoices.tenantId, tenantId),
     orderBy: (i, { desc }) => [desc(i.createdAt)],
-    with: { lines: true, customer: true, allocations: true, warehouse: true },
+    with: { lines: true, customer: true, allocations: true, credits: true, warehouse: true },
   });
 }
 

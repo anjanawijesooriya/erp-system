@@ -267,6 +267,26 @@ export const salesReturnLines = pgTable("sales_return_lines", {
   unitPrice: numeric("unit_price", { precision: 14, scale: 4 }).notNull(), // credit value per unit
 });
 
+/**
+ * Applies a sales return's credit value against the invoice it was raised
+ * against — without this, a return reduces the GL's Accounts Receivable
+ * control account (see postSalesReturnJournal) but never the specific
+ * invoice's balance, so Receivables Aging would keep showing the
+ * pre-return amount. Mirrors supplier_invoice_credits on the purchasing
+ * side. No tenantId column — scoped transitively through invoiceId/returnId.
+ */
+export const salesInvoiceCredits = pgTable("sales_invoice_credits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  returnId: uuid("return_id")
+    .notNull()
+    .references(() => salesReturns.id, { onDelete: "cascade" }),
+  invoiceId: uuid("invoice_id")
+    .notNull()
+    .references(() => salesInvoices.id, { onDelete: "restrict" }),
+  amountApplied: numeric("amount_applied", { precision: 14, scale: 4 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // --- Relations -------------------------------------------------------
 
 export const quotationsRelations = relations(quotations, ({ many, one }) => ({
@@ -298,6 +318,7 @@ export const salesOrderLinesRelations = relations(salesOrderLines, ({ one }) => 
 export const salesInvoicesRelations = relations(salesInvoices, ({ many, one }) => ({
   lines: many(salesInvoiceLines),
   allocations: many(salesPaymentAllocations),
+  credits: many(salesInvoiceCredits),
   customer: one(customers, { fields: [salesInvoices.customerId], references: [customers.id] }),
   branch: one(branches, { fields: [salesInvoices.branchId], references: [branches.id] }),
   warehouse: one(warehouses, { fields: [salesInvoices.warehouseId], references: [warehouses.id] }),
@@ -344,6 +365,7 @@ export const salesPaymentAllocationsRelations = relations(salesPaymentAllocation
 
 export const salesReturnsRelations = relations(salesReturns, ({ many, one }) => ({
   lines: many(salesReturnLines),
+  credits: many(salesInvoiceCredits),
   customer: one(customers, { fields: [salesReturns.customerId], references: [customers.id] }),
   warehouse: one(warehouses, { fields: [salesReturns.warehouseId], references: [warehouses.id] }),
   invoice: one(salesInvoices, { fields: [salesReturns.invoiceId], references: [salesInvoices.id] }),
@@ -355,4 +377,9 @@ export const salesReturnLinesRelations = relations(salesReturnLines, ({ one }) =
     fields: [salesReturnLines.productVariantId],
     references: [productVariants.id],
   }),
+}));
+
+export const salesInvoiceCreditsRelations = relations(salesInvoiceCredits, ({ one }) => ({
+  salesReturn: one(salesReturns, { fields: [salesInvoiceCredits.returnId], references: [salesReturns.id] }),
+  invoice: one(salesInvoices, { fields: [salesInvoiceCredits.invoiceId], references: [salesInvoices.id] }),
 }));
