@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createTransfer, transferInput } from "@erp/core/inventory";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { createTransfer, transferInput, assertWarehouseAccessible } from "@erp/core/inventory";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function createTransferAction(
@@ -29,6 +29,14 @@ export async function createTransferAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    const accessibleBranchIds = await getUserAccessibleBranchIds(userId);
+    await assertWarehouseAccessible(tenantId, accessibleBranchIds, parsed.data.fromWarehouseId);
+    await assertWarehouseAccessible(tenantId, accessibleBranchIds, parsed.data.toWarehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
   }
 
   try {

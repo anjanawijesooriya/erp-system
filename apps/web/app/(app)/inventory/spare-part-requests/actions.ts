@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import {
   approveSparePartRequest,
   createSparePartRequest,
+  getSparePartRequest,
   issueSparePartRequest,
   rejectSparePartRequest,
   sparePartRequestInput,
 } from "@erp/core/sales";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertWarehouseAccessible } from "@erp/core/inventory";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
 
@@ -34,6 +36,12 @@ export async function createSparePartRequestAction(
   }
 
   try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), parsed.data.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
+
+  try {
     await createSparePartRequest(tenantId, userId, parsed.data);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to create request" };
@@ -47,6 +55,14 @@ export async function approveSparePartRequestAction(requestId: string): Promise<
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "service_jobs");
   await assertCan(userId, PERMISSIONS.SPARE_PART_REQUEST_APPROVE);
+
+  const request = await getSparePartRequest(tenantId, requestId);
+  if (!request) return { error: "Spare part request not found" };
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), request.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
 
   try {
     await approveSparePartRequest(tenantId, requestId);
@@ -63,6 +79,14 @@ export async function rejectSparePartRequestAction(requestId: string): Promise<{
   await assertFeature(tenantId, "service_jobs");
   await assertCan(userId, PERMISSIONS.SPARE_PART_REQUEST_APPROVE);
 
+  const request = await getSparePartRequest(tenantId, requestId);
+  if (!request) return { error: "Spare part request not found" };
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), request.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
+
   try {
     await rejectSparePartRequest(tenantId, requestId);
   } catch (err) {
@@ -77,6 +101,14 @@ export async function issueSparePartRequestAction(requestId: string, unitPrice: 
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "service_jobs");
   await assertCan(userId, PERMISSIONS.SPARE_PART_REQUEST_APPROVE);
+
+  const request = await getSparePartRequest(tenantId, requestId);
+  if (!request) return { error: "Spare part request not found" };
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), request.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
 
   try {
     await issueSparePartRequest(tenantId, userId, requestId, unitPrice);

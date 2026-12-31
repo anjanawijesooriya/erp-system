@@ -32,6 +32,12 @@ export async function listSupplierMaterialIssues(tenantId: string, branchIds?: s
   return rows.filter((i) => accessibleWarehouseIds.has(i.warehouseId));
 }
 
+export async function getSupplierMaterialIssue(tenantId: string, issueId: string) {
+  return db.query.supplierMaterialIssues.findFirst({
+    where: and(eq(supplierMaterialIssues.id, issueId), eq(supplierMaterialIssues.tenantId, tenantId)),
+  });
+}
+
 export async function createSupplierMaterialIssue(tenantId: string, userId: string, input: SupplierMaterialIssueInput) {
   const [issue] = await db
     .insert(supplierMaterialIssues)

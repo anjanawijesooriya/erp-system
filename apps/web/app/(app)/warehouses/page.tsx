@@ -16,7 +16,7 @@ export default async function WarehousesPage() {
     listWarehouses(tenantId, branchIds),
     db.query.branches.findMany({ where: eq(branches.tenantId, tenantId) }),
     listStockOnHand(tenantId, undefined, branchIds),
-    listTransfers(tenantId),
+    listTransfers(tenantId, branchIds),
     can(userId, PERMISSIONS.WAREHOUSE_MANAGE),
   ]);
   const tenantBranches = branchIds ? allTenantBranches.filter((b) => branchIds.includes(b.id)) : allTenantBranches;

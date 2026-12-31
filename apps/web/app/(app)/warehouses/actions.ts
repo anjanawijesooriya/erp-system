@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createWarehouse, warehouseInput, grantWarehouseBranchAccess, revokeWarehouseBranchAccess } from "@erp/core/inventory";
+import { createWarehouse, warehouseInput, grantWarehouseBranchAccess, revokeWarehouseBranchAccess, assertWarehouseAccessible } from "@erp/core/inventory";
 import { createBranch, branchInput, setBranchStockSyncMode, syncBranchStock, syncAllBranches, BRANCH_STOCK_SYNC_MODES } from "@erp/core/tenants";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCan, assertCanTenantWide, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function createWarehouseAction(
@@ -49,8 +49,9 @@ export async function grantWarehouseAccessAction(
 
   try {
     await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE, { branchId });
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), warehouseId);
   } catch {
-    return { error: "You don't have access to that branch." };
+    return { error: "You don't have access to that branch or warehouse." };
   }
 
   try {
@@ -67,8 +68,9 @@ export async function revokeWarehouseAccessAction(warehouseId: string, branchId:
   const { tenantId, userId } = await requireSession();
   try {
     await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE, { branchId });
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), warehouseId);
   } catch {
-    return { error: "You don't have access to that branch." };
+    return { error: "You don't have access to that branch or warehouse." };
   }
 
   try {
@@ -86,7 +88,7 @@ export async function createBranchAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.WAREHOUSE_MANAGE);
 
   const parsed = branchInput.safeParse({
     name: formData.get("name"),
@@ -138,7 +140,7 @@ export async function syncBranchNowAction(branchId: string): Promise<{ error?: s
 
 export async function syncAllBranchesAction(): Promise<{ error?: string; syncedCount?: number }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.WAREHOUSE_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.WAREHOUSE_MANAGE);
   try {
     const results = await syncAllBranches(tenantId, userId);
     revalidatePath("/warehouses");

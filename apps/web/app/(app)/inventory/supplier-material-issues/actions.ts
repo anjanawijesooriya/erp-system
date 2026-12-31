@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import {
   addSupplierMaterialIssueLine,
   createSupplierMaterialIssue,
+  getSupplierMaterialIssue,
   supplierMaterialIssueInput,
   supplierMaterialIssueLineInput,
   setSupplierMaterialIssueStatus,
+  assertWarehouseAccessible,
 } from "@erp/core/inventory";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
 
@@ -28,6 +30,12 @@ export async function createSupplierMaterialIssueAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), parsed.data.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
   }
 
   try {
@@ -61,6 +69,14 @@ export async function addSupplierMaterialIssueLineAction(
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
   }
 
+  const issue = await getSupplierMaterialIssue(tenantId, issueId);
+  if (!issue) return { error: "Supplier material issue not found" };
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), issue.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
+
   try {
     await addSupplierMaterialIssueLine(tenantId, userId, issueId, parsed.data);
   } catch (err) {
@@ -79,6 +95,14 @@ export async function setSupplierMaterialIssueStatusAction(
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "subcontracting");
   await assertCan(userId, PERMISSIONS.SUPPLIER_MATERIAL_ISSUE_MANAGE);
+
+  const issue = await getSupplierMaterialIssue(tenantId, issueId);
+  if (!issue) return { error: "Supplier material issue not found" };
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), issue.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
 
   try {
     await setSupplierMaterialIssueStatus(tenantId, issueId, status);

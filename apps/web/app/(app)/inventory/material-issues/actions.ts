@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import {
   addMaterialIssueLine,
   createMaterialIssue,
+  getMaterialIssue,
   materialIssueInput,
   materialIssueLineInput,
   setMaterialIssueStatus,
+  assertWarehouseAccessible,
 } from "@erp/core/inventory";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
 
@@ -29,6 +31,12 @@ export async function createMaterialIssueAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), parsed.data.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
   }
 
   try {
@@ -62,6 +70,14 @@ export async function addMaterialIssueLineAction(
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
   }
 
+  const issue = await getMaterialIssue(tenantId, issueId);
+  if (!issue) return { error: "Material issue not found" };
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), issue.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
+
   try {
     await addMaterialIssueLine(tenantId, userId, issueId, parsed.data);
   } catch (err) {
@@ -80,6 +96,14 @@ export async function setMaterialIssueStatusAction(
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "project_costing");
   await assertCan(userId, PERMISSIONS.MATERIAL_ISSUE_MANAGE);
+
+  const issue = await getMaterialIssue(tenantId, issueId);
+  if (!issue) return { error: "Material issue not found" };
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), issue.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
 
   try {
     await setMaterialIssueStatus(tenantId, issueId, status);

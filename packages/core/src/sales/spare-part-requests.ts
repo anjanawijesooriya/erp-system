@@ -46,6 +46,12 @@ export async function createSparePartRequest(tenantId: string, userId: string, i
   return request;
 }
 
+export async function getSparePartRequest(tenantId: string, requestId: string) {
+  return db.query.sparePartRequests.findFirst({
+    where: and(eq(sparePartRequests.id, requestId), eq(sparePartRequests.tenantId, tenantId)),
+  });
+}
+
 async function requireRequest(tenantId: string, requestId: string) {
   const existing = await db.query.sparePartRequests.findFirst({
     where: and(eq(sparePartRequests.id, requestId), eq(sparePartRequests.tenantId, tenantId)),
