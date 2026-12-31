@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
-import { goodsReceiptNotes, goodsReceiptNoteLines, purchaseOrders } from "@erp/db/schema";
+import { goodsReceiptNotes, goodsReceiptNoteLines, purchaseOrders, purchaseOrderLines } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
 import { postMovement } from "../inventory/movements";
 import { postGrnJournal } from "../accounting/auto-posting";
@@ -59,6 +59,40 @@ export async function createGrn(tenantId: string, userId: string, input: GrnInpu
       })
       .returning();
     if (!grn) throw new Error("Failed to create GRN");
+
+    // A GRN against a specific PO can never receive more than what's left
+    // on order — otherwise stock gets credited for units that were never
+    // actually ordered (or already received on an earlier GRN).
+    if (input.purchaseOrderId) {
+      const poLines = await tx.query.purchaseOrderLines.findMany({
+        where: eq(purchaseOrderLines.purchaseOrderId, input.purchaseOrderId),
+      });
+      const orderedByVariant = new Map<string, number>();
+      for (const l of poLines) {
+        orderedByVariant.set(l.productVariantId, (orderedByVariant.get(l.productVariantId) ?? 0) + Number(l.orderedQty));
+      }
+
+      const priorGrnLines = await tx
+        .select({ productVariantId: goodsReceiptNoteLines.productVariantId, receivedQty: goodsReceiptNoteLines.receivedQty })
+        .from(goodsReceiptNoteLines)
+        .innerJoin(goodsReceiptNotes, eq(goodsReceiptNotes.id, goodsReceiptNoteLines.grnId))
+        .where(eq(goodsReceiptNotes.purchaseOrderId, input.purchaseOrderId));
+      const alreadyReceivedByVariant = new Map<string, number>();
+      for (const l of priorGrnLines) {
+        alreadyReceivedByVariant.set(l.productVariantId, (alreadyReceivedByVariant.get(l.productVariantId) ?? 0) + Number(l.receivedQty));
+      }
+
+      for (const line of input.lines) {
+        const ordered = orderedByVariant.get(line.productVariantId) ?? 0;
+        const alreadyReceived = alreadyReceivedByVariant.get(line.productVariantId) ?? 0;
+        const remaining = ordered - alreadyReceived;
+        if (line.quantity > remaining + 0.0001) {
+          throw new Error(
+            `Cannot receive ${line.quantity} of this item — only ${Math.max(remaining, 0)} remain on order for this PO.`,
+          );
+        }
+      }
+    }
 
     for (const line of input.lines) {
       await tx.insert(goodsReceiptNoteLines).values({

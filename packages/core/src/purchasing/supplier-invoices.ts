@@ -1,6 +1,6 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "@erp/db";
-import { suppliers, supplierInvoices, supplierInvoiceLines, goodsReceiptNotes } from "@erp/db/schema";
+import { suppliers, supplierInvoices, supplierInvoiceLines, goodsReceiptNotes, goodsReceiptNoteLines } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
 import { postSupplierInvoiceJournal, postSupplierInvoiceCancellationJournal } from "../accounting/auto-posting";
 import type { SupplierInvoiceInput } from "./schemas";
@@ -39,6 +39,28 @@ export async function createSupplierInvoice(tenantId: string, userId: string, in
       })
       .returning();
     if (!invoice) throw new Error("Failed to create supplier invoice");
+
+    // A supplier invoice against a specific GRN can never bill more than
+    // what was actually received on it (a GRN is billed by at most one
+    // invoice, so there's no "already invoiced" quantity to net off here).
+    if (input.grnId) {
+      const grnLines = await tx.query.goodsReceiptNoteLines.findMany({
+        where: eq(goodsReceiptNoteLines.grnId, input.grnId),
+      });
+      const receivedByVariant = new Map<string, number>();
+      for (const l of grnLines) {
+        receivedByVariant.set(l.productVariantId, (receivedByVariant.get(l.productVariantId) ?? 0) + Number(l.receivedQty));
+      }
+
+      for (const line of input.lines) {
+        const received = receivedByVariant.get(line.productVariantId) ?? 0;
+        if (line.quantity > received + 0.0001) {
+          throw new Error(
+            `Cannot bill ${line.quantity} of this item — only ${received} were received on this GRN.`,
+          );
+        }
+      }
+    }
 
     for (const line of input.lines) {
       await tx.insert(supplierInvoiceLines).values({

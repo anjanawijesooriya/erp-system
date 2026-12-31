@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
-import { deliveries, deliveryLines } from "@erp/db/schema";
+import { deliveries, deliveryLines, salesInvoiceLines } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
 import { postMovement } from "../inventory/movements";
 import { postDeliveryJournal } from "../accounting/auto-posting";
@@ -32,6 +32,39 @@ export async function insertDelivery(tx: DbTx, tenantId: string, userId: string,
     })
     .returning();
   if (!delivery) throw new Error("Failed to create delivery");
+
+  // A delivery against a specific invoice can never ship more than what was
+  // actually billed on it, net of anything already delivered against it.
+  if (input.invoiceId) {
+    const invoiceLines = await tx.query.salesInvoiceLines.findMany({
+      where: eq(salesInvoiceLines.invoiceId, input.invoiceId),
+    });
+    const billedByVariant = new Map<string, number>();
+    for (const l of invoiceLines) {
+      billedByVariant.set(l.productVariantId, (billedByVariant.get(l.productVariantId) ?? 0) + Number(l.qty));
+    }
+
+    const priorDeliveryLines = await tx
+      .select({ productVariantId: deliveryLines.productVariantId, qty: deliveryLines.qty })
+      .from(deliveryLines)
+      .innerJoin(deliveries, eq(deliveries.id, deliveryLines.deliveryId))
+      .where(eq(deliveries.invoiceId, input.invoiceId));
+    const alreadyDeliveredByVariant = new Map<string, number>();
+    for (const l of priorDeliveryLines) {
+      alreadyDeliveredByVariant.set(l.productVariantId, (alreadyDeliveredByVariant.get(l.productVariantId) ?? 0) + Number(l.qty));
+    }
+
+    for (const line of input.lines) {
+      const billed = billedByVariant.get(line.productVariantId) ?? 0;
+      const alreadyDelivered = alreadyDeliveredByVariant.get(line.productVariantId) ?? 0;
+      const remaining = billed - alreadyDelivered;
+      if (line.quantity > remaining + 0.0001) {
+        throw new Error(
+          `Cannot deliver ${line.quantity} of this item — only ${Math.max(remaining, 0)} remain undelivered on this invoice.`,
+        );
+      }
+    }
+  }
 
   let totalCost = 0;
   for (const line of input.lines) {

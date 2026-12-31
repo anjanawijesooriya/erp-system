@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
-import { customers, salesInvoices, salesInvoiceLines, deliveries, costingProjects } from "@erp/db/schema";
+import { customers, salesInvoices, salesInvoiceLines, salesOrderLines, deliveries, costingProjects } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
 import { postSalesInvoiceJournal, postSalesInvoiceVoidJournal } from "../accounting/auto-posting";
 import { closeSalesOrderIfFulfilled } from "./sales-orders";
@@ -54,6 +54,39 @@ export async function insertSalesInvoice(
     })
     .returning();
   if (!invoice) throw new Error("Failed to create sales invoice");
+
+  // An invoice against a specific sales order can never bill more than what
+  // was actually ordered, net of anything already invoiced against it.
+  if (input.salesOrderId) {
+    const orderLines = await tx.query.salesOrderLines.findMany({
+      where: eq(salesOrderLines.salesOrderId, input.salesOrderId),
+    });
+    const orderedByVariant = new Map<string, number>();
+    for (const l of orderLines) {
+      orderedByVariant.set(l.productVariantId, (orderedByVariant.get(l.productVariantId) ?? 0) + Number(l.qty));
+    }
+
+    const priorInvoiceLines = await tx
+      .select({ productVariantId: salesInvoiceLines.productVariantId, qty: salesInvoiceLines.qty })
+      .from(salesInvoiceLines)
+      .innerJoin(salesInvoices, eq(salesInvoices.id, salesInvoiceLines.invoiceId))
+      .where(eq(salesInvoices.salesOrderId, input.salesOrderId));
+    const alreadyInvoicedByVariant = new Map<string, number>();
+    for (const l of priorInvoiceLines) {
+      alreadyInvoicedByVariant.set(l.productVariantId, (alreadyInvoicedByVariant.get(l.productVariantId) ?? 0) + Number(l.qty));
+    }
+
+    for (const line of input.lines) {
+      const ordered = orderedByVariant.get(line.productVariantId) ?? 0;
+      const alreadyInvoiced = alreadyInvoicedByVariant.get(line.productVariantId) ?? 0;
+      const remaining = ordered - alreadyInvoiced;
+      if (line.quantity > remaining + 0.0001) {
+        throw new Error(
+          `Cannot invoice ${line.quantity} of this item — only ${Math.max(remaining, 0)} remain unbilled on this sales order.`,
+        );
+      }
+    }
+  }
 
   for (const line of input.lines) {
     await tx.insert(salesInvoiceLines).values({
