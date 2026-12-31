@@ -3,11 +3,13 @@ import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
 import { StoreIcon } from "@/components/icons";
 import { ChannelsClient } from "./channels-client";
 
 export default async function ChannelsPage() {
   const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.SALES_CHANNEL_MANAGE))) return <AccessRestricted />;
   const [channels, orders, canManage] = await Promise.all([
     listSalesChannels(tenantId),
     listChannelOrders(tenantId),
