@@ -37,12 +37,17 @@ export async function createProductionOrderAction(
   return {};
 }
 
-export async function completeProductionOrderAction(productionOrderId: string, actualOutputQuantity: number) {
+export async function completeProductionOrderAction(
+  productionOrderId: string,
+  actualOutputQuantity: number,
+  outputBatchNumber?: string,
+) {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "manufacturing");
   await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE);
-  await completeProductionOrder(tenantId, userId, productionOrderId, actualOutputQuantity);
+  await completeProductionOrder(tenantId, userId, productionOrderId, actualOutputQuantity, outputBatchNumber);
   revalidatePath("/manufacturing/production");
+  revalidatePath("/inventory");
 }
 
 export async function cancelProductionOrderAction(productionOrderId: string) {

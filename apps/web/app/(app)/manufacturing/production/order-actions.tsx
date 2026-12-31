@@ -7,11 +7,12 @@ import { cancelProductionOrderAction, completeProductionOrderAction } from "./ac
 export function OrderActions({ productionOrderId, plannedBatches }: { productionOrderId: string; plannedBatches: number }) {
   const [pending, startTransition] = useTransition();
   const [actualQuantity, setActualQuantity] = useState(String(plannedBatches));
+  const [batchNumber, setBatchNumber] = useState("");
   const [confirmingCancel, setConfirmingCancel] = useState(false);
 
   function onComplete() {
     startTransition(async () => {
-      await completeProductionOrderAction(productionOrderId, Number(actualQuantity));
+      await completeProductionOrderAction(productionOrderId, Number(actualQuantity), batchNumber || undefined);
     });
   }
 
@@ -30,6 +31,14 @@ export function OrderActions({ productionOrderId, plannedBatches }: { production
         value={actualQuantity}
         onChange={(e) => setActualQuantity(e.target.value)}
         className="w-20 rounded-md border border-slate-300 px-2 py-1 text-xs"
+      />
+      <input
+        type="text"
+        placeholder="Batch # (optional)"
+        value={batchNumber}
+        onChange={(e) => setBatchNumber(e.target.value)}
+        title="Keep this run's output at its own cost instead of blending into the existing average"
+        className="w-32 rounded-md border border-slate-300 px-2 py-1 text-xs"
       />
       <button onClick={onComplete} disabled={pending} className="text-xs font-medium text-brand-700 hover:underline disabled:opacity-50">
         Complete

@@ -44,6 +44,7 @@ export async function completeProductionOrder(
   userId: string,
   productionOrderId: string,
   actualOutputQuantity: number,
+  outputBatchNumber?: string,
 ) {
   return db.transaction(async (tx) => {
     const order = await tx.query.productionOrders.findFirst({
@@ -81,6 +82,13 @@ export async function completeProductionOrder(
     // actualOutputQuantity can be 0 — a batch that consumed materials but
     // yielded nothing (spoilage); the loss then simply shows up as
     // consumed stock with no offsetting output.
+    //
+    // An outputBatchNumber keeps this run's output at its own true cost
+    // instead of blending into the warehouse's general (batch-less) pool —
+    // without one, producing a cheaper batch retroactively drags down the
+    // recorded cost of every already-in-stock unit too, which is correct
+    // for weighted-average costing but not always what's wanted for a
+    // manufactured good whose own batch should be tracked separately.
     if (actualOutputQuantity > 0) {
       const outputUnitCost = totalComponentCost / actualOutputQuantity;
       await postMovement(tx, {
@@ -91,6 +99,7 @@ export async function completeProductionOrder(
         direction: "in",
         quantity: actualOutputQuantity,
         unitCost: outputUnitCost,
+        batchNumber: outputBatchNumber?.trim() || undefined,
         referenceType: "production_order",
         referenceId: order.id,
         createdByUserId: userId,
