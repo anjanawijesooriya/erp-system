@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createPurchaseOrder, purchaseOrderInput, cancelPurchaseOrder } from "@erp/core/purchasing";
+import { createPurchaseOrder, purchaseOrderInput, cancelPurchaseOrder, getPurchaseOrder } from "@erp/core/purchasing";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -49,7 +49,14 @@ export async function createPurchaseOrderAction(
 
 export async function cancelPurchaseOrderAction(purchaseOrderId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PURCHASE_ORDER_CANCEL);
+
+  const order = await getPurchaseOrder(tenantId, purchaseOrderId);
+  if (!order) return { error: "Purchase order not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.PURCHASE_ORDER_CANCEL, { branchId: order.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await cancelPurchaseOrder(tenantId, purchaseOrderId);

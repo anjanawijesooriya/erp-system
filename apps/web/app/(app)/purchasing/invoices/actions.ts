@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSupplierInvoice, supplierInvoiceInput, cancelSupplierInvoice, createSupplierPayment } from "@erp/core/purchasing";
+import { createSupplierInvoice, supplierInvoiceInput, cancelSupplierInvoice, createSupplierPayment, getSupplierInvoice } from "@erp/core/purchasing";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -58,13 +58,16 @@ export async function createSupplierInvoiceAction(
  */
 export async function paySupplierInvoiceAction(
   invoiceId: string,
-  branchId: string,
+  _branchId: string,
   supplierId: string,
   amountDue: number,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
+
+  const invoice = await getSupplierInvoice(tenantId, invoiceId);
+  if (!invoice) return { error: "Supplier invoice not found" };
   try {
-    await assertCan(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE, { branchId });
+    await assertCan(userId, PERMISSIONS.SUPPLIER_PAYMENT_CREATE, { branchId: invoice.branchId });
   } catch {
     return { error: "You don't have access to that branch." };
   }
@@ -73,7 +76,7 @@ export async function paySupplierInvoiceAction(
 
   try {
     await createSupplierPayment(tenantId, userId, {
-      branchId,
+      branchId: invoice.branchId,
       supplierId,
       invoiceId,
       amount: amountDue,
@@ -92,7 +95,14 @@ export async function paySupplierInvoiceAction(
 
 export async function cancelSupplierInvoiceAction(invoiceId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SUPPLIER_INVOICE_CANCEL);
+
+  const invoice = await getSupplierInvoice(tenantId, invoiceId);
+  if (!invoice) return { error: "Supplier invoice not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SUPPLIER_INVOICE_CANCEL, { branchId: invoice.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await cancelSupplierInvoice(tenantId, userId, invoiceId);

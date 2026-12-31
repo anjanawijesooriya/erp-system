@@ -69,6 +69,7 @@ export async function createSupplierPayment(tenantId: string, userId: string, in
         and(
           eq(supplierInvoices.tenantId, tenantId),
           eq(supplierInvoices.supplierId, input.supplierId),
+          eq(supplierInvoices.branchId, input.branchId),
           sql`${supplierInvoices.status} <> 'cancelled'`,
         ),
       )

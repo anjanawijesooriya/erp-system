@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createGrn, grnInput } from "@erp/core/purchasing";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertWarehouseAccessible } from "@erp/core/inventory";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function createGrnAction(
@@ -36,6 +37,12 @@ export async function createGrnAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), parsed.data.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
   }
 
   try {

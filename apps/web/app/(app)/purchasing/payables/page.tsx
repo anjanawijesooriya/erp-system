@@ -1,8 +1,10 @@
 import { listPayablesAging } from "@erp/core/purchasing";
+import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
 import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
@@ -25,7 +27,8 @@ const BUCKET_TONE: Record<string, "default" | "accent" | "amber" | "rose"> = {
 };
 
 export default async function PayablesAgingPage() {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.PAYABLES_VIEW))) return <AccessRestricted />;
   const branchId = await getActiveBranchFilter(tenantId);
   const rows = await listPayablesAging(tenantId, branchId);
 

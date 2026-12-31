@@ -123,6 +123,12 @@ export async function listUninvoicedGrns(tenantId: string, branchId?: string) {
  * payment's allocation pointing at a dead invoice, so it must be reversed
  * through a payment correction instead.
  */
+export async function getSupplierInvoice(tenantId: string, invoiceId: string) {
+  return db.query.supplierInvoices.findFirst({
+    where: and(eq(supplierInvoices.id, invoiceId), eq(supplierInvoices.tenantId, tenantId)),
+  });
+}
+
 export async function cancelSupplierInvoice(tenantId: string, userId: string, invoiceId: string) {
   return db.transaction(async (tx) => {
     const invoice = await tx.query.supplierInvoices.findFirst({
