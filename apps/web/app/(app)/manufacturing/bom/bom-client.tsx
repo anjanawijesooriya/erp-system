@@ -5,6 +5,7 @@ import { Card, EmptyState } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { Button } from "@erp/ui/button";
 import { Sheet, DetailRow, DetailSection } from "@erp/ui/sheet";
+import { formatQty } from "@erp/ui/format";
 import { PlusIcon, PackageIcon, SearchIcon } from "@/components/icons";
 import { BomForm } from "./bom-form";
 import { DeactivateBomButton } from "./deactivate-button";
@@ -82,7 +83,7 @@ export function BomClient({ boms, variants, canManage }: { boms: BomRow[]; varia
                       <span className="h-9 w-9 flex-shrink-0 rounded-lg bg-slate-100" />
                       <div>
                         <div className="font-semibold text-slate-900">{b.name}</div>
-                        <div className="text-xs text-slate-400">→ {b.outputQuantity} × {b.outputVariantName}</div>
+                        <div className="text-xs text-slate-400">→ {formatQty(b.outputQuantity)} × {b.outputVariantName}</div>
                       </div>
                     </div>
                   </td>
@@ -123,7 +124,7 @@ export function BomClient({ boms, variants, canManage }: { boms: BomRow[]; varia
           <>
             <DetailSection title="Overview">
               <DetailRow label="Finished product" value={selected.outputVariantName} />
-              <DetailRow label="Output quantity per batch" value={selected.outputQuantity} />
+              <DetailRow label="Output quantity per batch" value={formatQty(selected.outputQuantity)} />
               <DetailRow label="Cost per unit" value={selected.costPerUnit.toLocaleString(undefined, { minimumFractionDigits: 2 })} />
             </DetailSection>
             <DetailSection title="Components">

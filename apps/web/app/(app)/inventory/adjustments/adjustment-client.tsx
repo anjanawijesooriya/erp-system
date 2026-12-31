@@ -5,6 +5,7 @@ import { Card, EmptyState } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { Button } from "@erp/ui/button";
 import { Sheet, DetailRow, DetailSection } from "@erp/ui/sheet";
+import { formatQty } from "@erp/ui/format";
 import { PlusIcon, AlertTriangleIcon } from "@/components/icons";
 import { AdjustmentForm } from "./adjustment-form";
 
@@ -124,7 +125,7 @@ export function AdjustmentsClient({
                           <td className="px-3 py-1.5">{variantLabel(l.productVariantId)}</td>
                           <td className={`px-3 py-1.5 text-right font-medium ${delta >= 0 ? "text-accent-700" : "text-rose-700"}`}>
                             {delta > 0 ? "+" : ""}
-                            {l.quantityDelta}
+                            {formatQty(l.quantityDelta)}
                           </td>
                           <td className="px-3 py-1.5 text-right">{Number(l.unitCost).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
                         </tr>

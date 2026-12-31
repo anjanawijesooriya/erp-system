@@ -5,6 +5,7 @@ import { Card, EmptyState, StatTile } from "@erp/ui/card";
 import { Badge, type BadgeTone } from "@erp/ui/badge";
 import { Button } from "@erp/ui/button";
 import { Sheet, DetailRow, DetailSection } from "@erp/ui/sheet";
+import { formatQty } from "@erp/ui/format";
 import { PlusIcon, ClipboardIcon } from "@/components/icons";
 import { ProductionOrderForm } from "./production-form";
 import { OrderActions } from "./order-actions";
@@ -102,8 +103,8 @@ export function ProductionClient({
                     <div className="text-xs text-slate-400">→ {o.outputSku}</div>
                   </td>
                   <td className="px-4 py-2.5 text-slate-600">{o.warehouseName}</td>
-                  <td className="px-4 py-2.5 text-right text-slate-600">{o.plannedBatches}</td>
-                  <td className="px-4 py-2.5 text-right text-slate-600">{o.actualOutputQuantity ?? "—"}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-600">{formatQty(o.plannedBatches)}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-600">{o.actualOutputQuantity ? formatQty(o.actualOutputQuantity) : "—"}</td>
                   <td className="px-4 py-2.5">
                     <Badge tone={STATUS_TONE[o.status]}>{STATUS_LABEL[o.status]}</Badge>
                   </td>
@@ -141,10 +142,10 @@ export function ProductionClient({
               <DetailRow label="Status" value={<Badge tone={STATUS_TONE[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>} />
               <DetailRow label="Branch" value={selected.branchName} />
               <DetailRow label="Warehouse" value={selected.warehouseName} />
-              <DetailRow label="Planned batches" value={selected.plannedBatches} />
-              {selected.actualOutputQuantity && <DetailRow label="Actual output" value={selected.actualOutputQuantity} />}
+              <DetailRow label="Planned batches" value={formatQty(selected.plannedBatches)} />
+              {selected.actualOutputQuantity && <DetailRow label="Actual output" value={formatQty(selected.actualOutputQuantity)} />}
             </DetailSection>
-            <DetailSection title={`Materials needed (× ${selected.plannedBatches} batches)`}>
+            <DetailSection title={`Materials needed (× ${formatQty(selected.plannedBatches)} batches)`}>
               <div className="overflow-hidden rounded-lg border border-slate-200">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500">

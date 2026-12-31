@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./*": "./src/*.tsx",
+    "./format": "./src/format.ts",
     "./tailwind.preset": {
       "types": "./tailwind.preset.d.ts",
       "default": "./tailwind.preset.js"

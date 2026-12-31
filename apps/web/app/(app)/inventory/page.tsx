@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/session";
 import { ModuleGate } from "@/components/module-gate";
 import { PackageIcon, AlertTriangleIcon } from "@/components/icons";
 import { InventoryTabs } from "@/components/inventory-tabs";
+import { formatQty } from "@erp/ui/format";
 import { InventoryClient } from "./inventory-client";
 
 export default async function InventoryPage() {
@@ -33,8 +34,8 @@ export default async function InventoryPage() {
           <ul className="space-y-1 text-sm text-warning-700">
             {lowStock.map((item) => (
               <li key={`${item.warehouseId}-${item.productVariantId}`}>
-                {item.sku} — {item.productName} at {item.warehouseName}: {item.onHand} on hand
-                (reorder at {item.reorderLevel}, suggest ordering {item.reorderQty})
+                {item.sku} — {item.productName} at {item.warehouseName}: {formatQty(item.onHand)} on hand
+                (reorder at {formatQty(item.reorderLevel)}, suggest ordering {formatQty(item.reorderQty)})
               </li>
             ))}
           </ul>

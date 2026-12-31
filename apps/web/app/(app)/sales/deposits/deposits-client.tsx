@@ -7,6 +7,7 @@ import { Card } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { useActionToast } from "@/lib/use-action-toast";
 import { useToast } from "@erp/ui/toast";
+import { formatQty } from "@erp/ui/format";
 import { createReturnableDepositAction, returnDepositAction } from "./actions";
 
 interface Deposit {
@@ -117,7 +118,7 @@ export function DepositsClient({
               <tr key={d.id}>
                 <td className="px-4 py-2.5">{d.customer?.name ?? "—"}</td>
                 <td className="px-4 py-2.5">{d.itemName}</td>
-                <td className="px-4 py-2.5 text-right">{d.quantity}</td>
+                <td className="px-4 py-2.5 text-right">{formatQty(d.quantity)}</td>
                 <td className="px-4 py-2.5 text-right">{Number(d.depositAmount).toFixed(2)}</td>
                 <td className="px-4 py-2.5">
                   <Badge tone={d.status === "active" ? "amber" : "accent"}>{d.status}</Badge>
