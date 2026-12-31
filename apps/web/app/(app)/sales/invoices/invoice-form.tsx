@@ -60,7 +60,7 @@ export function SalesInvoiceForm({
           <div>
             <Label>Warehouse (optional)</Label>
             <select name="warehouseId" defaultValue="" className={inputClass}>
-              <option value="">— Not set —</option>
+              <option value="">— No warehouse —</option>
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
@@ -87,7 +87,7 @@ export function SalesInvoiceForm({
           <div>
             <Label>Project (optional)</Label>
             <select name="projectId" defaultValue="" className={inputClass}>
-              <option value="">— Not set —</option>
+              <option value="">— No project —</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}

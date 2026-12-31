@@ -121,7 +121,7 @@ export function AppointmentsClient({
               <div>
                 <Label htmlFor="branchId">Branch (optional)</Label>
                 <Select id="branchId" name="branchId" defaultValue="">
-                  <option value="">— Not set —</option>
+                  <option value="">— No branch —</option>
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name}

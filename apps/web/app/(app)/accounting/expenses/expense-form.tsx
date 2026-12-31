@@ -67,7 +67,7 @@ export function ExpenseForm({
         <div className="sm:col-span-2">
           <Label htmlFor="projectId">Project (optional)</Label>
           <Select id="projectId" name="projectId" defaultValue="">
-            <option value="">— Not set —</option>
+            <option value="">— No project —</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}

@@ -125,7 +125,7 @@ export function ShipmentsClient({
               <div>
                 <Label htmlFor="branchId">Branch (optional)</Label>
                 <Select id="branchId" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-                  <option value="">— Not set —</option>
+                  <option value="">— No branch —</option>
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name}
