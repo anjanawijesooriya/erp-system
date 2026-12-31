@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
-import { purchaseReturns, purchaseReturnLines } from "@erp/db/schema";
+import { purchaseReturns, purchaseReturnLines, supplierInvoices, supplierInvoiceCredits, supplierPaymentAllocations } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
 import { postMovement } from "../inventory/movements";
 import { postPurchaseReturnJournal } from "../accounting/auto-posting";
@@ -64,6 +64,47 @@ export async function createPurchaseReturn(tenantId: string, userId: string, inp
       { tenantId, branchId: input.branchId, userId },
       { returnId: ret.id, returnDate: input.returnDate, totalCost },
     );
+
+    // A GRN is billed by at most one invoice (see listUninvoicedGrns), so if
+    // this return is against a GRN that's already been invoiced, apply its
+    // cost as a credit against that invoice — otherwise the invoice's
+    // balance (and Payables Aging / the supplier's "currently payable"
+    // figure, both derived from it) would keep showing the pre-return
+    // amount even though the GL's Accounts Payable total has already gone
+    // down via postPurchaseReturnJournal above.
+    if (input.grnId && totalCost > 0) {
+      const invoice = await tx.query.supplierInvoices.findFirst({
+        where: and(eq(supplierInvoices.grnId, input.grnId), sql`${supplierInvoices.status} <> 'cancelled'`),
+      });
+      if (invoice) {
+        const [applied] = await tx
+          .select({
+            payments: sql<string>`coalesce(sum(${supplierPaymentAllocations.amountApplied}), 0)`,
+          })
+          .from(supplierPaymentAllocations)
+          .where(eq(supplierPaymentAllocations.invoiceId, invoice.id));
+        const [credited] = await tx
+          .select({
+            credits: sql<string>`coalesce(sum(${supplierInvoiceCredits.amountApplied}), 0)`,
+          })
+          .from(supplierInvoiceCredits)
+          .where(eq(supplierInvoiceCredits.invoiceId, invoice.id));
+        const due = Number(invoice.totalAmount) - Number(applied?.payments ?? 0) - Number(credited?.credits ?? 0);
+        const toApply = Math.min(Math.max(due, 0), totalCost);
+        if (toApply > 0.0001) {
+          await tx.insert(supplierInvoiceCredits).values({
+            returnId: ret.id,
+            invoiceId: invoice.id,
+            amountApplied: toApply.toString(),
+          });
+          const newBalance = due - toApply;
+          const newStatus = newBalance <= 0.0001 ? "paid" : invoice.status === "unpaid" ? "partially_paid" : invoice.status;
+          if (newStatus !== invoice.status) {
+            await tx.update(supplierInvoices).set({ status: newStatus }).where(eq(supplierInvoices.id, invoice.id));
+          }
+        }
+      }
+    }
 
     return ret;
   });
