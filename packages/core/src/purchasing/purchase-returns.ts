@@ -1,6 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
-import { purchaseReturns, purchaseReturnLines, supplierInvoices, supplierInvoiceCredits, supplierPaymentAllocations } from "@erp/db/schema";
+import {
+  purchaseReturns,
+  purchaseReturnLines,
+  goodsReceiptNoteLines,
+  supplierInvoices,
+  supplierInvoiceCredits,
+  supplierPaymentAllocations,
+} from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
 import { postMovement } from "../inventory/movements";
 import { postPurchaseReturnJournal } from "../accounting/auto-posting";
@@ -31,6 +38,41 @@ export async function createPurchaseReturn(tenantId: string, userId: string, inp
       })
       .returning();
     if (!ret) throw new Error("Failed to create purchase return");
+
+    // A return against a specific GRN can never exceed what was actually
+    // received on it, net of anything already returned against it —
+    // otherwise stock (and the supplier credit) could be overstated beyond
+    // what was ever received.
+    if (input.grnId) {
+      const grnLines = await tx.query.goodsReceiptNoteLines.findMany({
+        where: eq(goodsReceiptNoteLines.grnId, input.grnId),
+      });
+      const receivedByVariant = new Map<string, number>();
+      for (const l of grnLines) {
+        receivedByVariant.set(l.productVariantId, (receivedByVariant.get(l.productVariantId) ?? 0) + Number(l.receivedQty));
+      }
+
+      const priorReturnLines = await tx
+        .select({ productVariantId: purchaseReturnLines.productVariantId, qty: purchaseReturnLines.qty })
+        .from(purchaseReturnLines)
+        .innerJoin(purchaseReturns, eq(purchaseReturns.id, purchaseReturnLines.returnId))
+        .where(eq(purchaseReturns.grnId, input.grnId));
+      const alreadyReturnedByVariant = new Map<string, number>();
+      for (const l of priorReturnLines) {
+        alreadyReturnedByVariant.set(l.productVariantId, (alreadyReturnedByVariant.get(l.productVariantId) ?? 0) + Number(l.qty));
+      }
+
+      for (const line of input.lines) {
+        const received = receivedByVariant.get(line.productVariantId) ?? 0;
+        const alreadyReturned = alreadyReturnedByVariant.get(line.productVariantId) ?? 0;
+        const remaining = received - alreadyReturned;
+        if (line.quantity > remaining + 0.0001) {
+          throw new Error(
+            `Cannot return ${line.quantity} of this item — only ${Math.max(remaining, 0)} remain returnable on this GRN.`,
+          );
+        }
+      }
+    }
 
     let totalCost = 0;
     for (const line of input.lines) {
