@@ -13,11 +13,15 @@ export default async function EmployeesPage() {
   const branchIds = await getUserAccessibleBranchIds(userId);
   if (!(await can(userId, PERMISSIONS.EMPLOYEE_VIEW))) return <AccessRestricted />;
 
-  const [employees, branches, canManage] = await Promise.all([
+  const [allEmployees, branches, canManage] = await Promise.all([
     listEmployees(tenantId),
     getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.EMPLOYEE_MANAGE),
   ]);
+
+  // EMPLOYEE_VIEW is also granted to BranchManager, whose role can be scoped
+  // to one branch - don't show every other branch's salary/bank data.
+  const employees = branchIds ? allEmployees.filter((e) => branchIds.includes(e.branchId)) : allEmployees;
 
   const branchCount = new Set(employees.map((e) => e.branchId)).size;
 
