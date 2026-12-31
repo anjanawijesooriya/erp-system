@@ -53,7 +53,7 @@ function colorFor(id: string) {
   return CARD_COLORS[hash % CARD_COLORS.length];
 }
 
-type PaymentMethod = "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex" | "cod";
+type PaymentMethod = "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex" | "cod" | "gift_voucher";
 
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Cash",
@@ -66,6 +66,7 @@ const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   payzy: "Payzy",
   amex: "Amex",
   cod: "Cash on delivery",
+  gift_voucher: "Gift voucher",
 };
 
 /** BNPL/wallet providers — only usable against a named, registered customer, same as the real-world checkout these mirror. */
@@ -74,6 +75,7 @@ const REGISTERED_CUSTOMER_ONLY_METHODS: PaymentMethod[] = ["koko", "mintpay", "p
 interface PaymentLine {
   method: PaymentMethod;
   amount: string;
+  voucherCode?: string;
 }
 
 interface HeldSale {
@@ -329,6 +331,7 @@ export function PosTerminal({
 
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [tendered, setTendered] = useState("");
+  const [voucherCode, setVoucherCode] = useState("");
   const [splitMode, setSplitMode] = useState(false);
   const [payments, setPayments] = useState<PaymentLine[]>([
     { method: "cash", amount: "" },
@@ -463,6 +466,9 @@ export function PosTerminal({
   }
   function setPaymentLineAmount(index: number, amount: string) {
     setPayments((prev) => prev.map((p, i) => (i === index ? { ...p, amount } : p)));
+  }
+  function setPaymentLineVoucherCode(index: number, voucherCode: string) {
+    setPayments((prev) => prev.map((p, i) => (i === index ? { ...p, voucherCode } : p)));
   }
   function addPaymentLine() {
     const unused = (Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).find((m) => !payments.some((p) => p.method === m));
@@ -643,6 +649,10 @@ export function PosTerminal({
       );
       return;
     }
+    if (splitMode ? payments.some((p) => p.method === "gift_voucher" && !p.voucherCode?.trim()) : method === "gift_voucher" && !voucherCode.trim()) {
+      setError("Enter the gift voucher code being redeemed.");
+      return;
+    }
     setError(null);
     setCompletedSale(null);
 
@@ -656,8 +666,8 @@ export function PosTerminal({
     }));
 
     const paymentsPayload = splitMode
-      ? payments.filter((p) => Number(p.amount) > 0).map((p) => ({ method: p.method, amount: Number(p.amount) }))
-      : [{ method, amount: total }];
+      ? payments.filter((p) => Number(p.amount) > 0).map((p) => ({ method: p.method, amount: Number(p.amount), voucherCode: p.voucherCode }))
+      : [{ method, amount: total, voucherCode: method === "gift_voucher" ? voucherCode : undefined }];
 
     const formData = new FormData();
     formData.set("branchId", branchId);
@@ -712,6 +722,7 @@ export function PosTerminal({
       });
       setCart([]);
       setTendered("");
+      setVoucherCode("");
       setOverallDiscountPercent(0);
       setExtraChargeEnabled(false);
       setExtraChargeAmount("");
@@ -1343,12 +1354,22 @@ export function PosTerminal({
                     </div>
                   </div>
                 )}
+                {method === "gift_voucher" && (
+                  <input
+                    type="text"
+                    value={voucherCode}
+                    onChange={(e) => setVoucherCode(e.target.value)}
+                    placeholder="Voucher code"
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm font-mono shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                  />
+                )}
               </>
             )}
             {splitMode && (
               <div className="space-y-2">
                 {payments.map((p, i) => (
-                  <div key={i} className="flex items-center gap-1.5">
+                  <div key={i}>
+                  <div className="flex items-center gap-1.5">
                     <Select value={p.method} onChange={(e) => setPaymentLineMethod(i, e.target.value as PaymentMethod)} className="flex-1">
                       {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[])
                         .filter((m) => customerId || !REGISTERED_CUSTOMER_ONLY_METHODS.includes(m))
@@ -1382,6 +1403,16 @@ export function PosTerminal({
                     >
                       ×
                     </button>
+                  </div>
+                  {p.method === "gift_voucher" && (
+                    <input
+                      type="text"
+                      value={p.voucherCode ?? ""}
+                      onChange={(e) => setPaymentLineVoucherCode(i, e.target.value)}
+                      placeholder="Voucher code"
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-mono focus:border-brand-500 focus:outline-none"
+                    />
+                  )}
                   </div>
                 ))}
                 <button type="button" onClick={addPaymentLine} className="text-xs font-semibold text-brand-700 hover:text-brand-800">

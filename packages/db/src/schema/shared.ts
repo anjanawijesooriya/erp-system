@@ -12,4 +12,5 @@ export const paymentMethodEnum = pgEnum("payment_method", [
   "payzy",
   "amex",
   "cod",
+  "gift_voucher",
 ]);

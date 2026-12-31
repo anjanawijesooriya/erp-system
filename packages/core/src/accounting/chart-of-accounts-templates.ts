@@ -34,6 +34,8 @@ const BASE_ACCOUNTS: AccountTemplateEntry[] = [
   { code: "2310", name: "ETF Payable", type: "liability", isSystemAccount: true },
   { code: "2320", name: "APIT Payable", type: "liability", isSystemAccount: true },
   { code: "2330", name: "Net Salaries Payable", type: "liability", isSystemAccount: true },
+  // Gift vouchers sold but not yet redeemed — see packages/core/src/sales/gift-vouchers.ts.
+  { code: "2400", name: "Gift Vouchers Payable", type: "liability", isSystemAccount: true },
   { code: "3000", name: "Owner's Equity", type: "equity", isSystemAccount: true },
   // The offsetting side of every opening-balance entry (stock, AR, AP) when
   // a pilot shop goes live with existing operations — see

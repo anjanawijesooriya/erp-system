@@ -6,6 +6,7 @@ import { getVariantItemTypes } from "../catalog/products";
 import { insertSalesInvoice } from "./sales-invoices";
 import { insertDelivery } from "./deliveries";
 import { insertSalesPayment } from "./sales-payments";
+import { redeemGiftVoucherForPayment } from "./gift-vouchers";
 import { getOpenRegisterSession, NoOpenRegisterError } from "../pos/cash-register";
 import { COURIER_PROVIDER_LABELS } from "./courier-integrations";
 import { createDhlShipment } from "./dhl";
@@ -47,6 +48,9 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
   }
   if (input.payments.some((p) => p.method === "cod") && !input.deliveryAddress?.trim()) {
     throw new Error("Delivery address is required for a cash-on-delivery sale");
+  }
+  if (input.payments.some((p) => p.method === "gift_voucher" && !p.voucherCode?.trim())) {
+    throw new Error("Enter the gift voucher code being redeemed");
   }
   const codAmount = input.payments.filter((p) => p.method === "cod").reduce((sum, p) => sum + p.amount, 0);
 
@@ -116,6 +120,9 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
     // have today's cash FIFO-settle whichever of their invoices is oldest,
     // leaving this sale's own invoice wrongly marked paid or unpaid.
     for (const payment of collectedPayments) {
+      if (payment.method === "gift_voucher") {
+        await redeemGiftVoucherForPayment(tx, tenantId, payment.voucherCode!.trim(), payment.amount);
+      }
       await insertSalesPayment(
         tx,
         tenantId,

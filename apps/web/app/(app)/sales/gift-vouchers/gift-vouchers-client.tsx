@@ -21,10 +21,12 @@ interface Voucher {
 export function GiftVouchersClient({
   vouchers,
   customers,
+  branches,
   canManage,
 }: {
   vouchers: Voucher[];
   customers: { id: string; label: string }[];
+  branches: { id: string; name: string }[];
   canManage: boolean;
 }) {
   const [state, formAction, pending] = useActionState(issueGiftVoucherAction, undefined);
@@ -67,6 +69,29 @@ export function GiftVouchersClient({
               <Input id="amount" name="amount" type="number" step="0.01" min="0" required />
             </div>
             <div>
+              <Label htmlFor="branchId">Branch</Label>
+              <Select id="branchId" name="branchId" required defaultValue="">
+                <option value="" disabled>
+                  Select branch
+                </option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="method">Paid via</Label>
+              <Select id="method" name="method" required defaultValue="cash">
+                <option value="cash">Cash</option>
+                <option value="bank">Bank</option>
+                <option value="cheque">Cheque</option>
+                <option value="card">Card</option>
+                <option value="online">Online</option>
+              </Select>
+            </div>
+            <div>
               <Label htmlFor="issuedToCustomerId">Customer (optional)</Label>
               <Select id="issuedToCustomerId" name="issuedToCustomerId" defaultValue="">
                 <option value="">Not assigned</option>
@@ -80,6 +105,11 @@ export function GiftVouchersClient({
             <Button type="submit" disabled={pending} className="sm:col-span-4 sm:w-fit">
               {pending ? "Saving..." : "Issue voucher"}
             </Button>
+            <p className="sm:col-span-4 text-xs text-slate-500">
+              Debits the account for how it was paid and credits Gift Vouchers Payable. Redeem it against a sale from
+              the POS checkout screen; the &quot;Redeem&quot; button below is a manual balance adjustment only
+              (no accounting entry) for usage already recorded elsewhere.
+            </p>
           </form>
         </Card>
       )}

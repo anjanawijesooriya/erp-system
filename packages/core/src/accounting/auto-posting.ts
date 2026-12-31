@@ -191,8 +191,52 @@ export async function postSalesPaymentJournal(
     paymentId: string;
     paymentDate: string;
     amount: number;
-    method: "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex" | "cod";
+    method: "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex" | "cod" | "gift_voucher";
   },
+) {
+  if (params.amount <= 0) return;
+  // A gift-voucher tender settles the receivable out of the liability raised when the
+  // voucher was sold, not out of cash/bank — see issueGiftVoucher's own journal entry.
+  const debitAccount =
+    params.method === "gift_voucher"
+      ? "2400"
+      : params.method === "cheque"
+        ? "1300"
+        : params.method === "bank" ||
+            params.method === "card" ||
+            params.method === "online" ||
+            params.method === "koko" ||
+            params.method === "mintpay" ||
+            params.method === "payzy" ||
+            params.method === "amex"
+          ? "1010"
+          : "1000";
+  return postJournalEntry(tx, {
+    tenantId: ctx.tenantId,
+    branchId: ctx.branchId,
+    entryDate: params.paymentDate,
+    referenceType: "sales_payment",
+    referenceId: params.paymentId,
+    createdByUserId: ctx.userId,
+    lines: [
+      { accountCode: debitAccount, debit: params.amount, description: "Customer receipt" },
+      { accountCode: "1100", credit: params.amount, description: "Customer receipt" },
+    ],
+  });
+}
+
+/**
+ * Selling a gift voucher raises a liability (it's cash in hand for goods
+ * not yet delivered) rather than revenue — Sales Revenue is only recognized
+ * when the voucher is later redeemed against an actual sale, via the
+ * ordinary sales-invoice journal (the redemption itself just settles that
+ * invoice's receivable out of this liability — see postSalesPaymentJournal's
+ * "gift_voucher" case).
+ */
+export async function postGiftVoucherIssueJournal(
+  tx: DbTx,
+  ctx: Ctx,
+  params: { voucherId: string; issueDate: string; amount: number; method: "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex" },
 ) {
   if (params.amount <= 0) return;
   const debitAccount =
@@ -210,13 +254,13 @@ export async function postSalesPaymentJournal(
   return postJournalEntry(tx, {
     tenantId: ctx.tenantId,
     branchId: ctx.branchId,
-    entryDate: params.paymentDate,
-    referenceType: "sales_payment",
-    referenceId: params.paymentId,
+    entryDate: params.issueDate,
+    referenceType: "gift_voucher_issue",
+    referenceId: params.voucherId,
     createdByUserId: ctx.userId,
     lines: [
-      { accountCode: debitAccount, debit: params.amount, description: "Customer receipt" },
-      { accountCode: "1100", credit: params.amount, description: "Customer receipt" },
+      { accountCode: debitAccount, debit: params.amount, description: "Gift voucher issued" },
+      { accountCode: "2400", credit: params.amount, description: "Gift voucher issued" },
     ],
   });
 }

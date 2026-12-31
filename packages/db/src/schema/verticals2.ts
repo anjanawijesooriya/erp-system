@@ -6,6 +6,7 @@ import { customers, suppliers } from "./parties";
 import { productVariants } from "./catalog";
 import { warehouses } from "./inventory";
 import { salesInvoices } from "./sales";
+import { paymentMethodEnum } from "./shared";
 
 /**
  * Remaining minimal modules behind the business-vertical feature flags
@@ -145,11 +146,14 @@ export const giftVouchers = pgTable(
     tenantId: uuid("tenant_id")
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
     code: text("code").notNull(),
     initialAmount: numeric("initial_amount", { precision: 14, scale: 2 }).notNull(),
     balance: numeric("balance", { precision: 14, scale: 2 }).notNull(),
     status: giftVoucherStatusEnum("status").notNull().default("active"),
     issuedToCustomerId: uuid("issued_to_customer_id").references(() => customers.id, { onDelete: "set null" }),
+    /** How the customer paid for the voucher itself — drives which asset account issuing it debits (see postGiftVoucherIssueJournal). Nullable: existing rows predate this. */
+    issuedPaymentMethod: paymentMethodEnum("issued_payment_method"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

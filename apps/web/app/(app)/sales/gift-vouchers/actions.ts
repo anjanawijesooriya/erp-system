@@ -17,6 +17,8 @@ export async function issueGiftVoucherAction(
   const parsed = giftVoucherInput.safeParse({
     code: formData.get("code"),
     amount: formData.get("amount"),
+    branchId: formData.get("branchId"),
+    method: formData.get("method"),
     issuedToCustomerId: formData.get("issuedToCustomerId") || undefined,
   });
 
@@ -25,7 +27,7 @@ export async function issueGiftVoucherAction(
   }
 
   try {
-    await issueGiftVoucher(tenantId, parsed.data);
+    await issueGiftVoucher(tenantId, userId, parsed.data);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to issue voucher" };
   }

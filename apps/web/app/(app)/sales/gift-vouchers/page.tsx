@@ -1,8 +1,9 @@
 import { listGiftVouchers } from "@erp/core/sales";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { can, PERMISSIONS, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
 import { CreditCardIcon } from "@/components/icons";
 import { GiftVouchersClient } from "./gift-vouchers-client";
@@ -35,11 +36,13 @@ export default async function GiftVouchersPage() {
 }
 
 async function GiftVouchersBody({ tenantId, userId }: { tenantId: string; userId: string }) {
-  const [vouchers, customers, canManage] = await Promise.all([
+  const branchIds = await getUserAccessibleBranchIds(userId);
+  const [vouchers, customers, branches, canManage] = await Promise.all([
     listGiftVouchers(tenantId),
     getCustomerOptions(tenantId),
+    getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.GIFT_VOUCHER_MANAGE),
   ]);
 
-  return <GiftVouchersClient vouchers={vouchers} customers={customers} canManage={canManage} />;
+  return <GiftVouchersClient vouchers={vouchers} customers={customers} branches={branches} canManage={canManage} />;
 }

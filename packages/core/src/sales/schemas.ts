@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const PAYMENT_METHODS = ["cash", "bank", "cheque", "card", "online", "koko", "mintpay", "payzy", "amex", "cod"] as const;
+export const PAYMENT_METHODS = ["cash", "bank", "cheque", "card", "online", "koko", "mintpay", "payzy", "amex", "cod", "gift_voucher"] as const;
 const paymentMethodSchema = z.enum(PAYMENT_METHODS);
 
 const lineInput = z.object({
@@ -93,6 +93,8 @@ export type SalesReturnInput = z.infer<typeof salesReturnInput>;
 const posPaymentInput = z.object({
   method: paymentMethodSchema,
   amount: z.coerce.number().positive(),
+  /** Required when method is "gift_voucher" — the code being redeemed for this tender. */
+  voucherCode: z.string().optional(),
 });
 
 export const posSaleInput = z.object({
