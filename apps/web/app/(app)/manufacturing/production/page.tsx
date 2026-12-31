@@ -22,9 +22,9 @@ export default async function ProductionPage() {
   const [orders, branches, warehouses, boms, stock] = await Promise.all([
     listProductionOrders(tenantId, branchId),
     getBranchOptions(tenantId, branchIds),
-    listWarehouses(tenantId),
+    listWarehouses(tenantId, branchIds),
     listBoms(tenantId),
-    listStockOnHand(tenantId),
+    listStockOnHand(tenantId, undefined, branchIds),
   ]);
 
   const bomOptions = boms.map((b) => ({ id: b.id, label: `${b.name} → ${b.outputVariant.sku}` }));
