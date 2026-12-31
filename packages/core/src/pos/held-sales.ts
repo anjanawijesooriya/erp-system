@@ -51,6 +51,12 @@ export async function holdPosSale(tenantId: string, userId: string, input: HeldS
 }
 
 /** Removes and returns the held sale — resuming it at the terminal is destructive by design (no two cashiers should pick up the same hold). */
+export async function getHeldSale(tenantId: string, id: string) {
+  return db.query.posHeldSales.findFirst({
+    where: and(eq(posHeldSales.id, id), eq(posHeldSales.tenantId, tenantId)),
+  });
+}
+
 export async function resumeHeldSale(tenantId: string, id: string) {
   const [row] = await db
     .delete(posHeldSales)

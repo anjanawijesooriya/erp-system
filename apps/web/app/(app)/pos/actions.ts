@@ -11,7 +11,7 @@ import {
   DhlNotConfiguredError,
 } from "@erp/core/sales";
 import { createCustomer, partyInput } from "@erp/core/parties";
-import { closeRegister, discardHeldSale, holdPosSale, openRegister, resumeHeldSale } from "@erp/core/pos";
+import { closeRegister, discardHeldSale, getHeldSale, holdPosSale, openRegister, resumeHeldSale } from "@erp/core/pos";
 import { assertWarehouseAccessible, createAdjustment } from "@erp/core/inventory";
 import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
@@ -75,6 +75,12 @@ export async function checkoutPosSaleAction(
   }
 
   try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), parsed.data.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
+
+  try {
     const invoice = await createPosSale(tenantId, userId, parsed.data);
     revalidatePath("/inventory");
     revalidatePath("/sales/invoices");
@@ -131,7 +137,9 @@ export async function holdSaleAction(
 
 export async function resumeHeldSaleAction(id: string) {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.POS_SELL);
+  const held = await getHeldSale(tenantId, id);
+  if (!held) throw new Error("Held sale not found");
+  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: held.branchId });
   const row = await resumeHeldSale(tenantId, id);
   revalidatePath("/pos");
   return {
@@ -145,7 +153,9 @@ export async function resumeHeldSaleAction(id: string) {
 
 export async function discardHeldSaleAction(id: string) {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.POS_SELL);
+  const held = await getHeldSale(tenantId, id);
+  if (!held) throw new Error("Held sale not found");
+  await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: held.branchId });
   await discardHeldSale(tenantId, id);
   revalidatePath("/pos");
 }
@@ -212,7 +222,11 @@ export async function posCustomerReturnAction(
   formData: FormData,
 ): Promise<{ error?: string; docNumber?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.POS_SELL);
+  try {
+    await assertCan(userId, PERMISSIONS.POS_SELL, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const linesRaw = formData.get("lines");
   let lines: unknown;
@@ -234,6 +248,12 @@ export async function posCustomerReturnAction(
   });
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), parsed.data.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
   }
 
   try {

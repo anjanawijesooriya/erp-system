@@ -16,7 +16,6 @@ async function handleImport(
   run: (tenantId: string, userId: string, branchId: string, asOfDate: string, buffer: Buffer) => Promise<{ created: number; errors: { row: number; message: string }[] }>,
 ): Promise<{ error?: string; summary?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.OPENING_BALANCE_IMPORT);
 
   const branchId = formData.get("branchId");
   const asOfDate = formData.get("asOfDate");
@@ -25,6 +24,12 @@ async function handleImport(
   if (typeof branchId !== "string" || !branchId) return { error: "Branch is required." };
   if (typeof asOfDate !== "string" || !asOfDate) return { error: "As-of date is required." };
   if (!(file instanceof File) || file.size === 0) return { error: "Choose an .xlsx file first." };
+
+  try {
+    await assertCan(userId, PERMISSIONS.OPENING_BALANCE_IMPORT, { branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const result = await run(tenantId, userId, branchId, asOfDate, buffer);

@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { createFolder, deleteFolder, deleteDocument, uploadDocument } from "@erp/core/documents";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCanTenantWide, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function createFolderAction(name: string, parentFolderId: string | null): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.DOCUMENT_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.DOCUMENT_MANAGE);
   if (!name.trim()) return { error: "Folder name is required" };
 
   await createFolder(tenantId, name.trim(), parentFolderId);
@@ -17,7 +17,7 @@ export async function createFolderAction(name: string, parentFolderId: string | 
 
 export async function deleteFolderAction(folderId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.DOCUMENT_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.DOCUMENT_MANAGE);
 
   await deleteFolder(tenantId, folderId);
   revalidatePath("/documents");
@@ -26,7 +26,7 @@ export async function deleteFolderAction(folderId: string): Promise<{ error?: st
 
 export async function uploadDocumentAction(formData: FormData): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.DOCUMENT_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.DOCUMENT_MANAGE);
 
   const file = formData.get("file");
   const folderId = formData.get("folderId");
@@ -45,7 +45,7 @@ export async function uploadDocumentAction(formData: FormData): Promise<{ error?
 
 export async function deleteDocumentAction(documentId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.DOCUMENT_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.DOCUMENT_MANAGE);
 
   await deleteDocument(tenantId, documentId);
   revalidatePath("/documents");

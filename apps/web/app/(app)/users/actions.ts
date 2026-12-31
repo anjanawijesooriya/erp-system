@@ -11,7 +11,7 @@ import {
   addUserRoleInput,
   removeUserRole,
 } from "@erp/core/tenants";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCanTenantWide, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function inviteUserAction(
@@ -19,7 +19,7 @@ export async function inviteUserAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.USER_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.USER_MANAGE);
 
   const parsed = inviteUserInput.safeParse({
     name: formData.get("name"),
@@ -45,14 +45,14 @@ export async function inviteUserAction(
 
 export async function deactivateUserAction(targetUserId: string) {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.USER_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.USER_MANAGE);
   await deactivateUser(tenantId, targetUserId);
   revalidatePath("/users");
 }
 
 export async function reactivateUserAction(targetUserId: string) {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.USER_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.USER_MANAGE);
   await reactivateUser(tenantId, targetUserId);
   revalidatePath("/users");
 }
@@ -63,7 +63,7 @@ export async function addUserRoleAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.USER_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.USER_MANAGE);
 
   const parsed = addUserRoleInput.safeParse({
     roleId: formData.get("roleId"),
@@ -85,7 +85,7 @@ export async function addUserRoleAction(
 
 export async function removeUserRoleAction(targetUserId: string, userRoleId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.USER_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.USER_MANAGE);
 
   try {
     await removeUserRole(tenantId, targetUserId, userRoleId);
@@ -99,7 +99,7 @@ export async function removeUserRoleAction(targetUserId: string, userRoleId: str
 
 export async function deleteUserAction(targetUserId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.USER_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.USER_MANAGE);
 
   if (targetUserId === userId) {
     return { error: "You can't delete your own account." };

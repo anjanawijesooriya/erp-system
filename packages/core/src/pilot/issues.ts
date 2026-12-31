@@ -36,6 +36,12 @@ export async function listIssues(tenantId: string, branchId?: string) {
   });
 }
 
+export async function getIssue(tenantId: string, issueId: string) {
+  return db.query.pilotIssues.findFirst({
+    where: and(eq(pilotIssues.id, issueId), eq(pilotIssues.tenantId, tenantId)),
+  });
+}
+
 export class InvalidIssueTransitionError extends Error {
   constructor(from: string) {
     super(

@@ -10,7 +10,6 @@ export async function recordReconciliationAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.RECONCILIATION_MANAGE);
 
   const parsed = reconciliationEntryInput.safeParse({
     branchId: formData.get("branchId"),
@@ -22,6 +21,12 @@ export async function recordReconciliationAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await assertCan(userId, PERMISSIONS.RECONCILIATION_MANAGE, { branchId: parsed.data.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
   }
 
   await recordReconciliationEntry(tenantId, userId, parsed.data);
