@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSalesOrder, salesOrderInput, cancelSalesOrder, convertSalesOrderToInvoice } from "@erp/core/sales";
+import { createSalesOrder, salesOrderInput, cancelSalesOrder, convertSalesOrderToInvoice, getSalesOrder } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -57,7 +57,14 @@ export async function createSalesOrderAction(
 
 export async function convertSalesOrderToInvoiceAction(salesOrderId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE);
+
+  const order = await getSalesOrder(tenantId, salesOrderId);
+  if (!order) return { error: "Sales order not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE, { branchId: order.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await convertSalesOrderToInvoice(tenantId, userId, salesOrderId);
@@ -72,7 +79,14 @@ export async function convertSalesOrderToInvoiceAction(salesOrderId: string): Pr
 
 export async function cancelSalesOrderAction(salesOrderId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SALES_ORDER_CANCEL);
+
+  const order = await getSalesOrder(tenantId, salesOrderId);
+  if (!order) return { error: "Sales order not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SALES_ORDER_CANCEL, { branchId: order.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await cancelSalesOrder(tenantId, salesOrderId);

@@ -49,6 +49,12 @@ export async function createSalesOrder(tenantId: string, userId: string, input: 
   });
 }
 
+export async function getSalesOrder(tenantId: string, salesOrderId: string) {
+  return db.query.salesOrders.findFirst({
+    where: and(eq(salesOrders.id, salesOrderId), eq(salesOrders.tenantId, tenantId)),
+  });
+}
+
 export async function listSalesOrders(tenantId: string, branchId?: string) {
   return db.query.salesOrders.findMany({
     where: branchId

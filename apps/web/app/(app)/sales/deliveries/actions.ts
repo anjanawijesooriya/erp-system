@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createDelivery, deliveryInput, setDeliveryStatus } from "@erp/core/sales";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { createDelivery, deliveryInput, getDelivery, setDeliveryStatus } from "@erp/core/sales";
+import { assertWarehouseAccessible } from "@erp/core/inventory";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function createDeliveryAction(
@@ -39,6 +40,12 @@ export async function createDeliveryAction(
   }
 
   try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), parsed.data.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
+
+  try {
     await createDelivery(tenantId, userId, parsed.data);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to create delivery" };
@@ -54,7 +61,14 @@ export async function setDeliveryStatusAction(
   status: "dispatched" | "delivered" | "returned",
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.DELIVERY_CREATE);
+
+  const delivery = await getDelivery(tenantId, deliveryId);
+  if (!delivery) return { error: "Delivery not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.DELIVERY_CREATE, { branchId: delivery.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await setDeliveryStatus(tenantId, deliveryId, status);

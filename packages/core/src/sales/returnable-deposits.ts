@@ -12,6 +12,12 @@ export const returnableDepositInput = z.object({
 });
 export type ReturnableDepositInput = z.infer<typeof returnableDepositInput>;
 
+export async function getReturnableDeposit(tenantId: string, depositId: string) {
+  return db.query.returnableDeposits.findFirst({
+    where: and(eq(returnableDeposits.id, depositId), eq(returnableDeposits.tenantId, tenantId)),
+  });
+}
+
 export async function listReturnableDeposits(tenantId: string, branchId?: string) {
   return db.query.returnableDeposits.findMany({
     where: branchId

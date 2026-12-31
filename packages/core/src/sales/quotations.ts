@@ -39,6 +39,12 @@ export async function createQuotation(tenantId: string, userId: string, input: Q
   });
 }
 
+export async function getQuotation(tenantId: string, quotationId: string) {
+  return db.query.quotations.findFirst({
+    where: and(eq(quotations.id, quotationId), eq(quotations.tenantId, tenantId)),
+  });
+}
+
 export async function listQuotations(tenantId: string, branchId?: string) {
   return db.query.quotations.findMany({
     where: branchId

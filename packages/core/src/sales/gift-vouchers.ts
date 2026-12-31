@@ -16,6 +16,12 @@ export const giftVoucherInput = z.object({
 });
 export type GiftVoucherInput = z.infer<typeof giftVoucherInput>;
 
+export async function getGiftVoucher(tenantId: string, voucherId: string) {
+  return db.query.giftVouchers.findFirst({
+    where: and(eq(giftVouchers.id, voucherId), eq(giftVouchers.tenantId, tenantId)),
+  });
+}
+
 export async function listGiftVouchers(tenantId: string) {
   return db.query.giftVouchers.findMany({
     where: eq(giftVouchers.tenantId, tenantId),

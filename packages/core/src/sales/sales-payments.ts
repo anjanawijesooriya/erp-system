@@ -58,6 +58,7 @@ export async function insertSalesPayment(
       and(
         eq(salesInvoices.tenantId, tenantId),
         eq(salesInvoices.customerId, input.customerId),
+        eq(salesInvoices.branchId, input.branchId),
         sql`${salesInvoices.status} <> 'cancelled'`,
       ),
     )

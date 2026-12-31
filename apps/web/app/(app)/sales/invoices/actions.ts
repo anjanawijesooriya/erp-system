@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSalesInvoice, salesInvoiceInput, voidSalesInvoice, markSalesInvoicePaid } from "@erp/core/sales";
+import { createSalesInvoice, salesInvoiceInput, voidSalesInvoice, markSalesInvoicePaid, getSalesInvoice } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -61,7 +61,14 @@ export async function createSalesInvoiceAction(
 
 export async function markSalesInvoicePaidAction(invoiceId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SALES_PAYMENT_CREATE);
+
+  const invoice = await getSalesInvoice(tenantId, invoiceId);
+  if (!invoice) return { error: "Sales invoice not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SALES_PAYMENT_CREATE, { branchId: invoice.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await markSalesInvoicePaid(tenantId, userId, invoiceId, {
@@ -81,7 +88,14 @@ export async function markSalesInvoicePaidAction(invoiceId: string): Promise<{ e
 
 export async function voidSalesInvoiceAction(invoiceId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SALES_INVOICE_VOID);
+
+  const invoice = await getSalesInvoice(tenantId, invoiceId);
+  if (!invoice) return { error: "Sales invoice not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SALES_INVOICE_VOID, { branchId: invoice.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await voidSalesInvoice(tenantId, userId, invoiceId);

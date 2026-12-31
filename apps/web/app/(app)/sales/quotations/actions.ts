@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createQuotation, quotationInput, cancelQuotation, convertQuotationToOrder } from "@erp/core/sales";
+import { createQuotation, quotationInput, cancelQuotation, convertQuotationToOrder, getQuotation } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -58,7 +58,14 @@ export async function createQuotationAction(
 
 export async function convertQuotationToOrderAction(quotationId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.SALES_ORDER_CREATE);
+
+  const quotation = await getQuotation(tenantId, quotationId);
+  if (!quotation) return { error: "Quotation not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SALES_ORDER_CREATE, { branchId: quotation.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await convertQuotationToOrder(tenantId, userId, quotationId);
@@ -73,7 +80,14 @@ export async function convertQuotationToOrderAction(quotationId: string): Promis
 
 export async function cancelQuotationAction(quotationId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.QUOTATION_CANCEL);
+
+  const quotation = await getQuotation(tenantId, quotationId);
+  if (!quotation) return { error: "Quotation not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.QUOTATION_CANCEL, { branchId: quotation.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await cancelQuotation(tenantId, quotationId);

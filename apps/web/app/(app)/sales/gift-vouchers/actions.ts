@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { giftVoucherInput, issueGiftVoucher, redeemGiftVoucher } from "@erp/core/sales";
+import { giftVoucherInput, issueGiftVoucher, redeemGiftVoucher, getGiftVoucher } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
@@ -12,7 +12,11 @@ export async function issueGiftVoucherAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "gift_vouchers");
-  await assertCan(userId, PERMISSIONS.GIFT_VOUCHER_MANAGE);
+  try {
+    await assertCan(userId, PERMISSIONS.GIFT_VOUCHER_MANAGE, { branchId: (formData.get("branchId") as string) || undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = giftVoucherInput.safeParse({
     code: formData.get("code"),
@@ -39,7 +43,14 @@ export async function issueGiftVoucherAction(
 export async function redeemGiftVoucherAction(voucherId: string, amount: number): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "gift_vouchers");
-  await assertCan(userId, PERMISSIONS.GIFT_VOUCHER_MANAGE);
+
+  const voucher = await getGiftVoucher(tenantId, voucherId);
+  if (!voucher) return { error: "Voucher not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.GIFT_VOUCHER_MANAGE, { branchId: voucher.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await redeemGiftVoucher(tenantId, voucherId, amount);

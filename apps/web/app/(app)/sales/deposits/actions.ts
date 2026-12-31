@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createReturnableDeposit, returnDeposit, returnableDepositInput } from "@erp/core/sales";
+import { createReturnableDeposit, returnDeposit, returnableDepositInput, getReturnableDeposit } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
@@ -43,7 +43,14 @@ export async function createReturnableDepositAction(
 export async function returnDepositAction(depositId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "returnable_deposits");
-  await assertCan(userId, PERMISSIONS.DEPOSIT_MANAGE);
+
+  const deposit = await getReturnableDeposit(tenantId, depositId);
+  if (!deposit) return { error: "Deposit not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.DEPOSIT_MANAGE, { branchId: deposit.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await returnDeposit(tenantId, depositId);
