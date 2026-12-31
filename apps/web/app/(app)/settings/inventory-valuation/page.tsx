@@ -2,13 +2,16 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { tenants } from "@erp/db/schema";
 import { getStockValuation } from "@erp/core/reports";
+import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { AccessRestricted } from "@/components/access-restricted";
 import { PackageIcon } from "@/components/icons";
 import { ValuationMethodForm } from "./valuation-method-form";
 
 export default async function InventoryValuationPage() {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.TENANT_SETTINGS_MANAGE))) return <AccessRestricted />;
   const [tenant, valuation] = await Promise.all([
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
     getStockValuation(tenantId),

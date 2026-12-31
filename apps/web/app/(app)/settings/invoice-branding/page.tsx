@@ -2,13 +2,16 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { tenants } from "@erp/db/schema";
 import { getDocumentBranding } from "@erp/core/tenants";
+import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { AccessRestricted } from "@/components/access-restricted";
 import { ReceiptIcon } from "@/components/icons";
 import { BrandingForm } from "./branding-form";
 
 export default async function InvoiceBrandingPage() {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.TENANT_SETTINGS_MANAGE))) return <AccessRestricted />;
   const [branding, tenant] = await Promise.all([
     getDocumentBranding(tenantId),
     db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) }),
