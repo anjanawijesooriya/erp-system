@@ -9,6 +9,7 @@ import { useActionToast } from "@/lib/use-action-toast";
 import { useToast } from "@erp/ui/toast";
 import {
   addEstimateLineAction,
+  convertEstimateToInvoiceAction,
   createEstimateAction,
   removeEstimateLineAction,
   setEstimateStatusAction,
@@ -26,7 +27,7 @@ interface Estimate {
   description: string;
   amount: string;
   insuranceCompany: string | null;
-  status: "draft" | "approved" | "rejected";
+  status: "draft" | "approved" | "rejected" | "invoiced";
   customer: { name: string } | null;
   lines: EstimateLine[];
 }
@@ -35,12 +36,16 @@ export function EstimatesClient({
   estimates,
   customers,
   branches,
+  variants,
   canManage,
+  canConvert,
 }: {
   estimates: Estimate[];
   customers: { id: string; label: string }[];
   branches: { id: string; name: string }[];
+  variants: { id: string; label: string }[];
   canManage: boolean;
+  canConvert: boolean;
 }) {
   const [state, formAction, pending] = useActionState(createEstimateAction, undefined);
   useActionToast(state, pending, "Estimate created.");
@@ -146,7 +151,7 @@ export function EstimatesClient({
                 </td>
                 <td className="px-4 py-2.5 text-right">{Number(e.amount).toFixed(2)}</td>
                 <td className="px-4 py-2.5">
-                  <Badge tone={e.status === "draft" ? "sky" : e.status === "approved" ? "accent" : "slate"}>
+                  <Badge tone={e.status === "draft" ? "sky" : e.status === "approved" ? "accent" : e.status === "invoiced" ? "accent" : "slate"}>
                     {e.status}
                   </Badge>
                 </td>
@@ -219,6 +224,9 @@ export function EstimatesClient({
                         </table>
                       )}
                       {canManage && <AddEstimateLineForm estimateId={e.id} />}
+                      {canConvert && e.status === "approved" && (
+                        <ConvertToInvoiceForm estimateId={e.id} variants={variants} branches={branches} />
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -254,6 +262,54 @@ function AddEstimateLineForm({ estimateId }: { estimateId: string }) {
       </div>
       <Button type="submit" disabled={pending} variant="outline" className="sm:col-span-4 sm:w-fit">
         {pending ? "Adding..." : "Add line"}
+      </Button>
+    </form>
+  );
+}
+
+function ConvertToInvoiceForm({
+  estimateId,
+  variants,
+  branches,
+}: {
+  estimateId: string;
+  variants: { id: string; label: string }[];
+  branches: { id: string; name: string }[];
+}) {
+  const [state, formAction, pending] = useActionState(convertEstimateToInvoiceAction, undefined);
+  useActionToast(state, pending, "Converted to a sales invoice.");
+
+  return (
+    <form action={formAction} className="grid grid-cols-1 gap-2 border-t border-slate-200 pt-3 sm:grid-cols-4">
+      <input type="hidden" name="estimateId" value={estimateId} />
+      <div className="sm:col-span-2">
+        <Label htmlFor={`conv_variant_${estimateId}`}>Bill as (product/service)</Label>
+        <Select id={`conv_variant_${estimateId}`} name="productVariantId" required defaultValue="">
+          <option value="" disabled>
+            Select product/service
+          </option>
+          {variants.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor={`conv_branch_${estimateId}`}>Branch</Label>
+        <Select id={`conv_branch_${estimateId}`} name="branchId" required defaultValue="">
+          <option value="" disabled>
+            Select branch
+          </option>
+          {branches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <Button type="submit" disabled={pending} className="sm:col-span-4 sm:w-fit">
+        {pending ? "Converting..." : "Convert to sales invoice"}
       </Button>
     </form>
   );

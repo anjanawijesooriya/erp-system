@@ -2,6 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@erp/db";
 import { estimates, estimateLines } from "@erp/db/schema";
+import { createSalesInvoice } from "./sales-invoices";
 
 export const estimateInput = z.object({
   customerId: z.string().uuid(),
@@ -87,4 +88,39 @@ export async function setEstimateStatus(tenantId: string, estimateId: string, st
     .where(eq(estimates.id, estimateId))
     .returning();
   return updated;
+}
+
+/**
+ * Bills an approved estimate as a single-line sales invoice at the
+ * estimate's own quoted `amount` (its itemized lines are informational
+ * detail, same relationship as a service job's lines, so they aren't
+ * carried over item-by-item — a real product/service variant is picked
+ * once here instead). There's no FK from sales_invoices back to estimates
+ * (estimates predate that need, unlike quotations/sales orders), so
+ * "invoiced" is tracked as the estimate's own terminal status instead.
+ */
+export async function convertEstimateToInvoice(
+  tenantId: string,
+  userId: string,
+  estimateId: string,
+  productVariantId: string,
+  branchId: string,
+) {
+  const estimate = await db.query.estimates.findFirst({
+    where: and(eq(estimates.id, estimateId), eq(estimates.tenantId, tenantId)),
+  });
+  if (!estimate) throw new Error("Estimate not found");
+  if (estimate.status !== "approved") throw new Error("Only an approved estimate can be converted to an invoice");
+
+  const invoice = await createSalesInvoice(tenantId, userId, {
+    branchId,
+    customerId: estimate.customerId,
+    invoiceDate: new Date().toISOString().slice(0, 10),
+    note: `From estimate: ${estimate.description}`,
+    lines: [{ productVariantId, quantity: 1, unitPrice: Number(estimate.amount) }],
+  });
+
+  await db.update(estimates).set({ status: "invoiced", updatedAt: new Date() }).where(eq(estimates.id, estimateId));
+
+  return invoice;
 }

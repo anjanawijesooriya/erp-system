@@ -93,7 +93,7 @@ export const serviceJobLinesRelations = relations(serviceJobLines, ({ one }) => 
 
 // --- Estimates -------------------------------------------------------------
 
-export const estimateStatusEnum = pgEnum("estimate_status", ["draft", "approved", "rejected"]);
+export const estimateStatusEnum = pgEnum("estimate_status", ["draft", "approved", "rejected", "invoiced"]);
 
 export const estimates = pgTable("estimates", {
   id: uuid("id").primaryKey().defaultRandom(),

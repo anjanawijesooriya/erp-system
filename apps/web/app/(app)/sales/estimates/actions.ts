@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import {
   addEstimateLine,
+  convertEstimateToInvoice,
   createEstimate,
   estimateInput,
   estimateLineInput,
@@ -90,6 +91,32 @@ export async function removeEstimateLineAction(estimateId: string, lineId: strin
   }
 
   revalidatePath("/sales/estimates");
+  return {};
+}
+
+export async function convertEstimateToInvoiceAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData,
+): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertFeature(tenantId, "estimates");
+  await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE);
+
+  const estimateId = formData.get("estimateId");
+  const productVariantId = formData.get("productVariantId");
+  const branchId = formData.get("branchId");
+  if (typeof estimateId !== "string" || !estimateId) return { error: "Missing estimate." };
+  if (typeof productVariantId !== "string" || !productVariantId) return { error: "Select a product/service to bill it as." };
+  if (typeof branchId !== "string" || !branchId) return { error: "Select a branch." };
+
+  try {
+    await convertEstimateToInvoice(tenantId, userId, estimateId, productVariantId, branchId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to convert estimate to invoice" };
+  }
+
+  revalidatePath("/sales/estimates");
+  revalidatePath("/sales/invoices");
   return {};
 }
 

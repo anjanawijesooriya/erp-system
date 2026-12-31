@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/session";
 import { getActiveBranchFilter } from "@/lib/active-branch";
 import { getBranchOptions } from "@/lib/branch-options";
 import { getCustomerOptions } from "@/lib/party-options";
+import { getVariantOptions } from "@/lib/product-options";
 import { ReceiptIcon } from "@/components/icons";
 import { EstimatesClient } from "./estimates-client";
 
@@ -39,12 +40,23 @@ export default async function EstimatesPage() {
 async function EstimatesBody({ tenantId, userId }: { tenantId: string; userId: string }) {
   const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
-  const [estimates, customers, branches, canManage] = await Promise.all([
+  const [estimates, customers, branches, variants, canManage, canConvert] = await Promise.all([
     listEstimates(tenantId, branchId),
     getCustomerOptions(tenantId),
     getBranchOptions(tenantId, branchIds),
+    getVariantOptions(tenantId),
     can(userId, PERMISSIONS.ESTIMATE_MANAGE),
+    can(userId, PERMISSIONS.SALES_INVOICE_CREATE),
   ]);
 
-  return <EstimatesClient estimates={estimates} customers={customers} branches={branches} canManage={canManage} />;
+  return (
+    <EstimatesClient
+      estimates={estimates}
+      customers={customers}
+      branches={branches}
+      variants={variants}
+      canManage={canManage}
+      canConvert={canConvert}
+    />
+  );
 }

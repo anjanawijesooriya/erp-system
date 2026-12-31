@@ -547,6 +547,13 @@
       "when": 1798692059788,
       "tag": "0077_abnormal_sister_grimm",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798693044783,
+      "tag": "0078_noisy_lord_tyger",
+      "breakpoints": true
     }
   ]
 }
