@@ -142,6 +142,10 @@ export async function markPayrollPaid(
   payrollRunId: string,
   payFromAccountCode: "1000" | "1010",
 ) {
+  if (payFromAccountCode !== "1000" && payFromAccountCode !== "1010") {
+    throw new Error("Payment account must be Cash or Bank");
+  }
+
   return db.transaction(async (tx) => {
     const run = await tx.query.payrollRuns.findFirst({
       where: and(eq(payrollRuns.id, payrollRunId), eq(payrollRuns.tenantId, tenantId)),

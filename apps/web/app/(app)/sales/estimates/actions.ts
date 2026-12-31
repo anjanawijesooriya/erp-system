@@ -7,6 +7,7 @@ import {
   createEstimate,
   estimateInput,
   estimateLineInput,
+  getEstimate,
   removeEstimateLine,
   setEstimateStatus,
 } from "@erp/core/sales";
@@ -54,10 +55,17 @@ export async function addEstimateLineAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "estimates");
-  await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE);
 
   const estimateId = formData.get("estimateId");
   if (typeof estimateId !== "string" || !estimateId) return { error: "Missing estimate." };
+
+  const estimate = await getEstimate(tenantId, estimateId);
+  if (!estimate) return { error: "Estimate not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE, { branchId: estimate.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = estimateLineInput.safeParse({
     description: formData.get("description"),
@@ -82,7 +90,14 @@ export async function addEstimateLineAction(
 export async function removeEstimateLineAction(estimateId: string, lineId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "estimates");
-  await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE);
+
+  const estimate = await getEstimate(tenantId, estimateId);
+  if (!estimate) return { error: "Estimate not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE, { branchId: estimate.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await removeEstimateLine(tenantId, estimateId, lineId);
@@ -100,7 +115,6 @@ export async function convertEstimateToInvoiceAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "estimates");
-  await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE);
 
   const estimateId = formData.get("estimateId");
   const productVariantId = formData.get("productVariantId");
@@ -108,6 +122,12 @@ export async function convertEstimateToInvoiceAction(
   if (typeof estimateId !== "string" || !estimateId) return { error: "Missing estimate." };
   if (typeof productVariantId !== "string" || !productVariantId) return { error: "Select a product/service to bill it as." };
   if (typeof branchId !== "string" || !branchId) return { error: "Select a branch." };
+
+  try {
+    await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE, { branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await convertEstimateToInvoice(tenantId, userId, estimateId, productVariantId, branchId);
@@ -126,7 +146,14 @@ export async function setEstimateStatusAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "estimates");
-  await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE);
+
+  const estimate = await getEstimate(tenantId, estimateId);
+  if (!estimate) return { error: "Estimate not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.ESTIMATE_MANAGE, { branchId: estimate.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await setEstimateStatus(tenantId, estimateId, status);

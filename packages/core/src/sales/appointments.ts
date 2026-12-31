@@ -34,6 +34,12 @@ export async function listAppointments(tenantId: string, branchId?: string) {
   });
 }
 
+export async function getAppointment(tenantId: string, appointmentId: string) {
+  return db.query.appointments.findFirst({
+    where: and(eq(appointments.id, appointmentId), eq(appointments.tenantId, tenantId)),
+  });
+}
+
 export async function createAppointment(tenantId: string, input: AppointmentInput) {
   const [appointment] = await db
     .insert(appointments)

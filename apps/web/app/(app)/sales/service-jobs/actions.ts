@@ -5,6 +5,7 @@ import {
   addServiceJobEquipment,
   addServiceJobLine,
   createServiceJob,
+  getServiceJob,
   removeServiceJobEquipment,
   removeServiceJobLine,
   serviceJobEquipmentInput,
@@ -62,10 +63,17 @@ export async function addServiceJobLineAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "service_jobs");
-  await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE);
 
   const jobId = formData.get("jobId");
   if (typeof jobId !== "string" || !jobId) return { error: "Missing service job." };
+
+  const job = await getServiceJob(tenantId, jobId);
+  if (!job) return { error: "Service job not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE, { branchId: job.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = serviceJobLineInput.safeParse({
     productVariantId: formData.get("productVariantId") || undefined,
@@ -92,7 +100,14 @@ export async function addServiceJobLineAction(
 export async function removeServiceJobLineAction(jobId: string, lineId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "service_jobs");
-  await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE);
+
+  const job = await getServiceJob(tenantId, jobId);
+  if (!job) return { error: "Service job not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE, { branchId: job.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await removeServiceJobLine(tenantId, jobId, lineId);
@@ -110,10 +125,17 @@ export async function addServiceJobEquipmentAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "service_jobs");
-  await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE);
 
   const jobId = formData.get("jobId");
   if (typeof jobId !== "string" || !jobId) return { error: "Missing service job." };
+
+  const job = await getServiceJob(tenantId, jobId);
+  if (!job) return { error: "Service job not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE, { branchId: job.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = serviceJobEquipmentInput.safeParse({
     productName: formData.get("productName"),
@@ -142,7 +164,14 @@ export async function addServiceJobEquipmentAction(
 export async function removeServiceJobEquipmentAction(jobId: string, equipmentId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "service_jobs");
-  await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE);
+
+  const job = await getServiceJob(tenantId, jobId);
+  if (!job) return { error: "Service job not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE, { branchId: job.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await removeServiceJobEquipment(tenantId, jobId, equipmentId);
@@ -160,7 +189,14 @@ export async function setServiceJobStatusAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "service_jobs");
-  await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE);
+
+  const job = await getServiceJob(tenantId, jobId);
+  if (!job) return { error: "Service job not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SERVICE_JOB_MANAGE, { branchId: job.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await setServiceJobStatus(tenantId, jobId, status);

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { appointmentInput, createAppointment, setAppointmentStatus } from "@erp/core/sales";
+import { appointmentInput, createAppointment, getAppointment, setAppointmentStatus } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
@@ -52,7 +52,14 @@ export async function setAppointmentStatusAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "appointments");
-  await assertCan(userId, PERMISSIONS.APPOINTMENT_MANAGE);
+
+  const appointment = await getAppointment(tenantId, appointmentId);
+  if (!appointment) return { error: "Appointment not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.APPOINTMENT_MANAGE, { branchId: appointment.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await setAppointmentStatus(tenantId, appointmentId, status);

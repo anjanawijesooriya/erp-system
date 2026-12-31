@@ -30,6 +30,12 @@ export async function listEstimates(tenantId: string, branchId?: string) {
   });
 }
 
+export async function getEstimate(tenantId: string, estimateId: string) {
+  return db.query.estimates.findFirst({
+    where: and(eq(estimates.id, estimateId), eq(estimates.tenantId, tenantId)),
+  });
+}
+
 export async function createEstimate(tenantId: string, input: EstimateInput) {
   const [estimate] = await db
     .insert(estimates)

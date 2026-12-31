@@ -11,6 +11,7 @@ import {
   dhlShipmentInput,
   DhlApiError,
   DhlNotConfiguredError,
+  getShipment,
 } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertFeature } from "@erp/core/plans";
@@ -60,7 +61,14 @@ export async function setShipmentStatusAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "courier_integrations");
-  await assertCan(userId, PERMISSIONS.SHIPMENT_MANAGE);
+
+  const shipment = await getShipment(tenantId, shipmentId);
+  if (!shipment) return { error: "Shipment not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SHIPMENT_MANAGE, { branchId: shipment.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await setShipmentStatus(tenantId, shipmentId, status);
@@ -137,7 +145,14 @@ export async function bookDhlShipmentAction(
 export async function markShipmentCodCollectedAction(shipmentId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertFeature(tenantId, "courier_integrations");
-  await assertCan(userId, PERMISSIONS.SHIPMENT_MANAGE);
+
+  const shipment = await getShipment(tenantId, shipmentId);
+  if (!shipment) return { error: "Shipment not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.SHIPMENT_MANAGE, { branchId: shipment.branchId ?? undefined });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await markShipmentCodCollected(tenantId, userId, shipmentId);

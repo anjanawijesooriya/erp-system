@@ -45,6 +45,12 @@ export async function listServiceJobs(tenantId: string, branchId?: string) {
   });
 }
 
+export async function getServiceJob(tenantId: string, jobId: string) {
+  return db.query.serviceJobs.findFirst({
+    where: and(eq(serviceJobs.id, jobId), eq(serviceJobs.tenantId, tenantId)),
+  });
+}
+
 export async function createServiceJob(
   tenantId: string,
   input: ServiceJobInput,

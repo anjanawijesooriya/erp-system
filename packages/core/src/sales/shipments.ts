@@ -29,6 +29,12 @@ export async function listShipments(tenantId: string, branchId?: string) {
   });
 }
 
+export async function getShipment(tenantId: string, shipmentId: string) {
+  return db.query.shipments.findFirst({
+    where: and(eq(shipments.id, shipmentId), eq(shipments.tenantId, tenantId)),
+  });
+}
+
 export async function createShipment(tenantId: string, input: ShipmentInput) {
   const [shipment] = await db
     .insert(shipments)
