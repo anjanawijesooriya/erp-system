@@ -1,6 +1,8 @@
 import { getStockCard } from "@erp/core/reports";
+import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { AccessRestricted } from "@/components/access-restricted";
 import { getVariantOptions } from "@/lib/product-options";
 import { ChartIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
@@ -11,7 +13,8 @@ export default async function StockCardPage({
 }: {
   searchParams: Promise<{ variantId?: string }>;
 }) {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.REPORTS_VIEW))) return <AccessRestricted />;
   const { variantId } = await searchParams;
 
   const variants = await getVariantOptions(tenantId);

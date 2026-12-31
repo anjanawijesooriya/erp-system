@@ -1,13 +1,16 @@
 import { getPaymentReport } from "@erp/core/reports";
+import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
+import { AccessRestricted } from "@/components/access-restricted";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
 import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
 
 export default async function PaymentReportsPage() {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.REPORTS_VIEW))) return <AccessRestricted />;
   const rows = await getPaymentReport(tenantId);
 
   const totalReceived = rows.filter((r) => r.direction === "received").reduce((sum, r) => sum + r.amount, 0);

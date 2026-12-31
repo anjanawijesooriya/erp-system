@@ -1,6 +1,8 @@
 import { getItemSalesForDay } from "@erp/core/reports";
+import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { AccessRestricted } from "@/components/access-restricted";
 import { ChartIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
 import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
@@ -14,7 +16,8 @@ export default async function DailyItemSalesPage({
 }: {
   searchParams: Promise<{ date?: string }>;
 }) {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.REPORTS_VIEW))) return <AccessRestricted />;
   const { date = today() } = await searchParams;
 
   const rows = await getItemSalesForDay(tenantId, date);

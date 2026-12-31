@@ -1,5 +1,7 @@
+import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
+import { AccessRestricted } from "@/components/access-restricted";
 import { ChartIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
 import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
@@ -16,7 +18,8 @@ export default async function ReportBuilderPage({
 }: {
   searchParams: Promise<{ source?: string; from?: string; to?: string; columns?: string | string[]; generate?: string }>;
 }) {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.REPORTS_VIEW))) return <AccessRestricted />;
   const params = await searchParams;
   const { from: defaultFrom, to: defaultTo } = defaultFromTo();
 
