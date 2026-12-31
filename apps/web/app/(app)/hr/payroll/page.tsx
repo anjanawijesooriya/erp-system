@@ -13,12 +13,17 @@ export default async function PayrollPage() {
   const branchIds = await getUserAccessibleBranchIds(userId);
   if (!(await can(userId, PERMISSIONS.PAYROLL_VIEW))) return <AccessRestricted />;
 
-  const [runs, branches, canProcess, activeEmployees] = await Promise.all([
+  const [allRuns, branches, canProcess, allActiveEmployees] = await Promise.all([
     listPayrollRuns(tenantId),
     getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.PAYROLL_PROCESS),
     listActiveEmployees(tenantId),
   ]);
+
+  // PAYROLL_VIEW is also granted to BranchManager, whose role can be scoped
+  // to one branch - don't show every other branch's payroll/salary data.
+  const runs = branchIds ? allRuns.filter((r) => branchIds.includes(r.branchId)) : allRuns;
+  const activeEmployees = branchIds ? allActiveEmployees.filter((e) => branchIds.includes(e.branchId)) : allActiveEmployees;
 
   const employees = activeEmployees.map((e) => ({ id: e.id, name: e.name, branchId: e.branchId }));
 
