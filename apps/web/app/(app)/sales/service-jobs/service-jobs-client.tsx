@@ -129,7 +129,7 @@ export function ServiceJobsClient({
               <div>
                 <Label htmlFor="branchId">Branch (optional)</Label>
                 <Select id="branchId" name="branchId" defaultValue="">
-                  <option value="">— No branch —</option>
+                  <option value="">Not tied to a specific branch</option>
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name}
