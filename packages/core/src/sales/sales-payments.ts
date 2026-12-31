@@ -11,12 +11,22 @@ import type { SalesPaymentInput } from "./schemas";
  * invoices, same approach as createSupplierPayment in the purchasing
  * module. No customer credit-balance concept — an overpayment beyond total
  * outstanding is simply not allocated anywhere.
+ *
+ * If `targetInvoiceId` is given, that invoice is settled first regardless
+ * of due date (mirrors createSupplierPayment's single-target fallback) —
+ * required by POS checkout, where a sale's own tender must pay down the
+ * invoice it was just collected for, not whichever of the customer's
+ * invoices happens to be oldest. Without this, a shared/placeholder
+ * customer (e.g. "Walk-in Customer", reused across every anonymous POS
+ * sale) would have today's payment silently settle an unrelated older
+ * invoice instead.
  */
 export async function insertSalesPayment(
   tx: DbTx,
   tenantId: string,
   userId: string,
   input: SalesPaymentInput,
+  targetInvoiceId?: string,
 ) {
   const docNumber = await nextDocNumber(tx, { tenantId, branchId: input.branchId }, "sales_payment", "RCPT");
 
@@ -54,9 +64,16 @@ export async function insertSalesPayment(
     .groupBy(salesInvoices.id, salesInvoices.totalAmount, salesInvoices.dueDate)
     .orderBy(salesInvoices.dueDate);
 
+  const orderedInvoices = targetInvoiceId
+    ? [
+        ...outstandingInvoices.filter((inv) => inv.id === targetInvoiceId),
+        ...outstandingInvoices.filter((inv) => inv.id !== targetInvoiceId),
+      ]
+    : outstandingInvoices;
+
   let remaining = input.amount;
 
-  for (const inv of outstandingInvoices) {
+  for (const inv of orderedInvoices) {
     if (remaining <= 0.0001) break;
     const due = Number(inv.totalAmount) - Number(inv.applied);
     if (due <= 0.0001) continue;

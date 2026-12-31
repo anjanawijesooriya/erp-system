@@ -109,24 +109,29 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
     // and reconciled later via markSalesInvoicePaid once the courier returns the cash.
     const collectedPayments = input.payments.filter((p) => p.method !== "cod");
 
+    // Each tender settles THIS sale's own invoice first (targetInvoiceId) —
+    // insertSalesPayment updates that invoice's status itself as it applies
+    // each payment, so there's no separate status write here. Without the
+    // target, a shared/placeholder customer (e.g. "Walk-in Customer") would
+    // have today's cash FIFO-settle whichever of their invoices is oldest,
+    // leaving this sale's own invoice wrongly marked paid or unpaid.
     for (const payment of collectedPayments) {
-      await insertSalesPayment(tx, tenantId, userId, {
-        branchId: input.branchId,
-        customerId,
-        paymentDate: today,
-        method: payment.method,
-        amount: payment.amount,
-      });
+      await insertSalesPayment(
+        tx,
+        tenantId,
+        userId,
+        {
+          branchId: input.branchId,
+          customerId,
+          paymentDate: today,
+          method: payment.method,
+          amount: payment.amount,
+        },
+        invoice.id,
+      );
     }
 
-    const collectedTotal = collectedPayments.reduce((sum, p) => sum + p.amount, 0);
-    const invoiceStatus = collectedTotal >= totalAmount - 0.01 ? "paid" : collectedTotal > 0 ? "partially_paid" : "unpaid";
-
-    const [updatedInvoice] = await tx
-      .update(salesInvoices)
-      .set({ status: invoiceStatus })
-      .where(eq(salesInvoices.id, invoice.id))
-      .returning();
+    const updatedInvoice = await tx.query.salesInvoices.findFirst({ where: eq(salesInvoices.id, invoice.id) });
 
     if (codAmount > 0) {
       await tx.insert(shipments).values({
