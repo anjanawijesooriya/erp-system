@@ -62,6 +62,8 @@ export async function issueGiftVoucher(tenantId: string, userId: string, input: 
  * caller's transaction so a failed sale rolls the redemption back too.
  */
 export async function redeemGiftVoucherForPayment(tx: DbTx, tenantId: string, code: string, amount: number) {
+  if (!(amount > 0)) throw new Error("Redemption amount must be greater than zero");
+
   const voucher = await tx.query.giftVouchers.findFirst({
     where: and(eq(giftVouchers.tenantId, tenantId), eq(giftVouchers.code, code)),
   });
@@ -81,6 +83,8 @@ export async function redeemGiftVoucherForPayment(tx: DbTx, tenantId: string, co
 }
 
 export async function redeemGiftVoucher(tenantId: string, voucherId: string, amount: number) {
+  if (!(amount > 0)) throw new Error("Redemption amount must be greater than zero");
+
   const existing = await db.query.giftVouchers.findFirst({
     where: and(eq(giftVouchers.id, voucherId), eq(giftVouchers.tenantId, tenantId)),
   });
