@@ -1,6 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
-import { salesReturns, salesReturnLines, salesInvoices, salesInvoiceCredits, salesPaymentAllocations } from "@erp/db/schema";
+import {
+  salesReturns,
+  salesReturnLines,
+  salesInvoices,
+  salesInvoiceLines,
+  salesInvoiceCredits,
+  salesPaymentAllocations,
+} from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
 import { postMovement } from "../inventory/movements";
 import { postSalesReturnJournal } from "../accounting/auto-posting";
@@ -26,6 +33,41 @@ export async function createSalesReturn(tenantId: string, userId: string, input:
       })
       .returning();
     if (!ret) throw new Error("Failed to create sales return");
+
+    // A return against a specific invoice can never exceed what was actually
+    // sold on it, net of anything already returned against it — otherwise a
+    // customer could be refunded for (and stock credited with) more units
+    // than they ever bought.
+    if (input.invoiceId) {
+      const invoiceLines = await tx.query.salesInvoiceLines.findMany({
+        where: eq(salesInvoiceLines.invoiceId, input.invoiceId),
+      });
+      const soldByVariant = new Map<string, number>();
+      for (const l of invoiceLines) {
+        soldByVariant.set(l.productVariantId, (soldByVariant.get(l.productVariantId) ?? 0) + Number(l.qty));
+      }
+
+      const priorReturnLines = await tx
+        .select({ productVariantId: salesReturnLines.productVariantId, qty: salesReturnLines.qty })
+        .from(salesReturnLines)
+        .innerJoin(salesReturns, eq(salesReturns.id, salesReturnLines.returnId))
+        .where(eq(salesReturns.invoiceId, input.invoiceId));
+      const alreadyReturnedByVariant = new Map<string, number>();
+      for (const l of priorReturnLines) {
+        alreadyReturnedByVariant.set(l.productVariantId, (alreadyReturnedByVariant.get(l.productVariantId) ?? 0) + Number(l.qty));
+      }
+
+      for (const line of input.lines) {
+        const sold = soldByVariant.get(line.productVariantId) ?? 0;
+        const alreadyReturned = alreadyReturnedByVariant.get(line.productVariantId) ?? 0;
+        const remaining = sold - alreadyReturned;
+        if (line.quantity > remaining + 0.0001) {
+          throw new Error(
+            `Cannot return ${line.quantity} of this item — only ${Math.max(remaining, 0)} remain returnable on this invoice.`,
+          );
+        }
+      }
+    }
 
     let totalCost = 0;
     let totalCreditValue = 0;

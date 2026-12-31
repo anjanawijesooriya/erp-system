@@ -212,7 +212,11 @@ export function PosTerminal({
   function submitReturn() {
     if (!returnInvoice || "error" in returnInvoice) return;
     const lines = returnInvoice.lines
-      .map((l) => ({ productVariantId: l.productVariantId, quantity: Number(returnQuantities[l.productVariantId] || 0), unitPrice: l.unitPrice }))
+      .map((l) => ({
+        productVariantId: l.productVariantId,
+        quantity: Math.min(Number(returnQuantities[l.productVariantId] || 0), l.quantity),
+        unitPrice: l.unitPrice,
+      }))
       .filter((l) => l.quantity > 0);
     if (lines.length === 0) {
       setReturnSubmitError("Enter a quantity to return for at least one item.");
@@ -1612,7 +1616,11 @@ export function PosTerminal({
                             max={l.quantity}
                             placeholder="Qty"
                             value={returnQuantities[l.productVariantId] ?? ""}
-                            onChange={(e) => setReturnQuantities((prev) => ({ ...prev, [l.productVariantId]: e.target.value }))}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const clamped = raw === "" ? "" : String(Math.min(Math.max(Number(raw) || 0, 0), l.quantity));
+                              setReturnQuantities((prev) => ({ ...prev, [l.productVariantId]: clamped }));
+                            }}
                             className="w-20 rounded-md border border-slate-300 px-2 py-1 text-sm"
                           />
                         </div>
