@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { adjustmentInput, createAdjustment } from "@erp/core/inventory";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { adjustmentInput, assertWarehouseAccessible, createAdjustment } from "@erp/core/inventory";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function createAdjustmentAction(
@@ -29,6 +29,12 @@ export async function createAdjustmentAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), parsed.data.warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
   }
 
   try {

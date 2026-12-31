@@ -12,8 +12,8 @@ import {
 } from "@erp/core/sales";
 import { createCustomer, partyInput } from "@erp/core/parties";
 import { closeRegister, discardHeldSale, holdPosSale, openRegister, resumeHeldSale } from "@erp/core/pos";
-import { createAdjustment } from "@erp/core/inventory";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertWarehouseAccessible, createAdjustment } from "@erp/core/inventory";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function checkoutPosSaleAction(
@@ -271,6 +271,12 @@ export async function processTradeInAction(
     return { error: "Choose a condition grade." };
   }
 
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
+
   const noteParts = [`Trade-in intake — condition ${condition}`];
   if (typeof serialOrImei === "string" && serialOrImei.trim()) noteParts.push(`Serial/IMEI: ${serialOrImei.trim()}`);
   if (typeof idNumber === "string" && idNumber.trim()) noteParts.push(`ID on file: ${idNumber.trim()}`);
@@ -311,10 +317,17 @@ export async function breakPackageAction(
   if (packageVariantId === looseVariantId) return { error: "Packaged item and loose item must be different." };
   if (!Number.isFinite(packageQuantity) || packageQuantity <= 0) return { error: "Package quantity must be greater than zero." };
   if (!Number.isFinite(unitsPerPackage) || unitsPerPackage <= 0) return { error: "Units per package must be greater than zero." };
+  if (!Number.isFinite(packageCost) || packageCost < 0) return { error: "Package cost must be zero or more." };
 
   const looseQuantity = packageQuantity * unitsPerPackage;
   const totalCost = packageQuantity * packageCost;
   const looseUnitCost = looseQuantity > 0 ? totalCost / looseQuantity : 0;
+
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
+  }
 
   try {
     await createAdjustment(tenantId, userId, {

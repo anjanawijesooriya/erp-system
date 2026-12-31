@@ -19,6 +19,27 @@ export async function getAccessibleWarehouseIds(tenantId: string, branchIds: str
   return rows.map((r) => r.warehouseId);
 }
 
+export class WarehouseAccessDeniedError extends Error {
+  constructor() {
+    super("You don't have access to that warehouse.");
+    this.name = "WarehouseAccessDeniedError";
+  }
+}
+
+/**
+ * Throws unless `warehouseId` is one the caller may act on. `branchIds`:
+ * the caller's accessible branches (from `getUserAccessibleBranchIds`) —
+ * `null` means an unrestricted (tenant-wide) role, which can use any
+ * warehouse in the tenant. Call this before any warehouse-scoped mutation
+ * (stock adjustment, trade-in, break-package, ...) whose permission check
+ * alone doesn't carry a branchId.
+ */
+export async function assertWarehouseAccessible(tenantId: string, branchIds: string[] | null, warehouseId: string) {
+  if (!branchIds) return;
+  const accessibleWarehouseIds = await getAccessibleWarehouseIds(tenantId, branchIds);
+  if (!accessibleWarehouseIds.includes(warehouseId)) throw new WarehouseAccessDeniedError();
+}
+
 /**
  * `branchIds`: pass the caller's accessible branches (from
  * `getUserAccessibleBranchIds`) to limit results to those branches;
