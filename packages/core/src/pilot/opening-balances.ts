@@ -50,12 +50,16 @@ async function getOrCreateOpeningBalanceVariant(tx: DbTx, tenantId: string) {
       sku: "OPENING-BAL",
       name: "Opening Balance (system)",
       baseUomId: baseUom!.id,
+      // Never sold or chosen by a user — only ever a line-item placeholder on
+      // opening-balance invoices — so it's created inactive to keep it out of
+      // the POS catalog, product lists, and anywhere else that filters by isActive.
+      isActive: false,
     })
     .returning();
 
   const [variant] = await tx
     .insert(productVariants)
-    .values({ tenantId, productId: product!.id, sku: "OPENING-BAL", name: "Default" })
+    .values({ tenantId, productId: product!.id, sku: "OPENING-BAL", name: "Default", isActive: false })
     .returning();
 
   return variant!;
