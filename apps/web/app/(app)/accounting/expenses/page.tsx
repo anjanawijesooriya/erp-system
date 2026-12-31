@@ -1,4 +1,6 @@
 import { listExpenseAccounts, listExpenses } from "@erp/core/accounting";
+import { listCostingProjects } from "@erp/core/sales";
+import { hasFeature } from "@erp/core/plans";
 import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
@@ -15,11 +17,13 @@ export default async function ExpensesPage() {
   if (!(await can(userId, PERMISSIONS.EXPENSE_RECORD))) return <AccessRestricted />;
   const branchId = await getActiveBranchFilter(tenantId);
 
-  const [expenses, branches, accounts, canRecord] = await Promise.all([
+  const projectsEnabled = await hasFeature(tenantId, "project_costing");
+  const [expenses, branches, accounts, canRecord, projects] = await Promise.all([
     listExpenses(tenantId, branchId),
     getBranchOptions(tenantId, branchIds),
     listExpenseAccounts(tenantId),
     can(userId, PERMISSIONS.EXPENSE_RECORD),
+    projectsEnabled ? listCostingProjects(tenantId) : Promise.resolve([]),
   ]);
 
   const rows = expenses.map((e) => ({
@@ -63,7 +67,11 @@ export default async function ExpensesPage() {
 
       {canRecord && (
         <div className="mb-6">
-          <ExpenseForm branches={branches} accounts={accounts.map((a) => ({ code: a.code, name: a.name }))} />
+          <ExpenseForm
+            branches={branches}
+            accounts={accounts.map((a) => ({ code: a.code, name: a.name }))}
+            projects={projects.map((p) => ({ id: p.id, name: p.name }))}
+          />
         </div>
       )}
 

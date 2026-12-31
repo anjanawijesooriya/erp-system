@@ -39,6 +39,7 @@ export const salesInvoiceInput = z.object({
   warehouseId: z.string().uuid().optional(),
   customerId: z.string().uuid(),
   salesOrderId: z.string().uuid().optional(),
+  projectId: z.string().uuid().optional(),
   invoiceDate: z.string().min(1),
   note: z.string().max(500).optional(),
   lines: z.array(lineInput).min(1),

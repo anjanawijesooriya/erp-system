@@ -36,6 +36,7 @@ export async function createSalesInvoiceAction(
     branchId: formData.get("branchId"),
     warehouseId: formData.get("warehouseId") || undefined,
     customerId: formData.get("customerId"),
+    projectId: formData.get("projectId") || undefined,
     invoiceDate: formData.get("invoiceDate"),
     note: formData.get("note") || undefined,
     discountPercent: formData.get("discountPercent") || undefined,

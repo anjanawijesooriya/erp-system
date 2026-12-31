@@ -116,6 +116,8 @@ export const salesInvoices = pgTable("sales_invoices", {
     .notNull()
     .references(() => customers.id, { onDelete: "restrict" }),
   salesOrderId: uuid("sales_order_id").references(() => salesOrders.id, { onDelete: "set null" }),
+  /** Job-costing tag (see packages/core/src/sales/costing-projects.ts). No FK — costingProjects lives in verticals2.ts, which itself imports salesInvoices, so a reference back would be circular; validity is checked in core (createSalesInvoice/updateSalesInvoiceProject) instead. */
+  projectId: uuid("project_id"),
   docNumber: text("doc_number").notNull(),
   invoiceDate: date("invoice_date").notNull(),
   dueDate: date("due_date").notNull(),

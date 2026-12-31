@@ -30,6 +30,7 @@ export function SalesInvoicesClient({
   customers,
   variants,
   warehouses,
+  projects,
   canCreate,
 }: {
   invoices: Invoice[];
@@ -37,6 +38,7 @@ export function SalesInvoicesClient({
   customers: { id: string; label: string }[];
   variants: { id: string; label: string }[];
   warehouses: { id: string; name: string }[];
+  projects: { id: string; name: string }[];
   canCreate: boolean;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
@@ -219,7 +221,7 @@ export function SalesInvoicesClient({
         description="Bill a customer. Doesn't move stock — post a delivery separately."
         icon={<ReceiptIcon className="h-4 w-4" />}
       >
-        <SalesInvoiceForm branches={branches} customers={customers} variants={variants} warehouses={warehouses} />
+        <SalesInvoiceForm branches={branches} customers={customers} variants={variants} warehouses={warehouses} projects={projects} />
       </Sheet>
     </>
   );

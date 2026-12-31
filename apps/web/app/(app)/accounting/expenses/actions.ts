@@ -23,6 +23,7 @@ export async function recordExpenseAction(
     amount: formData.get("amount"),
     paidFrom: formData.get("paidFrom"),
     description: formData.get("description"),
+    projectId: formData.get("projectId") || undefined,
   });
 
   if (!parsed.success) {

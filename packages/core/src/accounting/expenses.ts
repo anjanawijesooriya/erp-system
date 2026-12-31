@@ -19,6 +19,7 @@ export const expenseInput = z.object({
   amount: z.coerce.number().positive(),
   paidFrom: z.enum(["1000", "1010"]), // 1000 Cash in Hand, 1010 Bank
   description: z.string().min(1).max(300),
+  projectId: z.string().uuid().optional(),
 });
 export type ExpenseInput = z.infer<typeof expenseInput>;
 
@@ -31,6 +32,7 @@ export async function recordExpense(tenantId: string, userId: string, input: Exp
       referenceType: "expense",
       createdByUserId: userId,
       memo: input.description,
+      projectId: input.projectId,
       lines: [
         { accountCode: input.accountCode, debit: input.amount, description: input.description },
         { accountCode: input.paidFrom, credit: input.amount, description: input.description },

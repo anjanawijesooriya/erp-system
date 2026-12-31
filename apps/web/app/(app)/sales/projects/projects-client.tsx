@@ -15,6 +15,10 @@ interface Project {
   budget: string | null;
   status: "active" | "closed";
   customer: { name: string } | null;
+  revenue: number;
+  actualCost: number;
+  margin: number;
+  budgetRemaining: number | null;
 }
 
 export function ProjectsClient({
@@ -77,6 +81,9 @@ export function ProjectsClient({
               <th className="px-4 py-2.5">Project</th>
               <th className="px-4 py-2.5">Customer</th>
               <th className="px-4 py-2.5 text-right">Budget</th>
+              <th className="px-4 py-2.5 text-right">Revenue</th>
+              <th className="px-4 py-2.5 text-right">Actual cost</th>
+              <th className="px-4 py-2.5 text-right">Margin</th>
               <th className="px-4 py-2.5">Status</th>
               <th className="px-4 py-2.5" />
             </tr>
@@ -84,7 +91,7 @@ export function ProjectsClient({
           <tbody className="divide-y divide-slate-100">
             {projects.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                <td colSpan={8} className="px-4 py-6 text-center text-slate-400">
                   No projects yet.
                 </td>
               </tr>
@@ -93,7 +100,17 @@ export function ProjectsClient({
               <tr key={p.id}>
                 <td className="px-4 py-2.5">{p.name}</td>
                 <td className="px-4 py-2.5">{p.customer?.name ?? "—"}</td>
-                <td className="px-4 py-2.5 text-right">{p.budget ? Number(p.budget).toFixed(2) : "—"}</td>
+                <td className="px-4 py-2.5 text-right">
+                  {p.budget ? Number(p.budget).toFixed(2) : "—"}
+                  {p.budgetRemaining !== null && (
+                    <div className="text-xs text-slate-400">{p.budgetRemaining.toFixed(2)} left</div>
+                  )}
+                </td>
+                <td className="px-4 py-2.5 text-right">{p.revenue.toFixed(2)}</td>
+                <td className="px-4 py-2.5 text-right">{p.actualCost.toFixed(2)}</td>
+                <td className={`px-4 py-2.5 text-right font-medium ${p.margin < 0 ? "text-red-600" : "text-slate-900"}`}>
+                  {p.margin.toFixed(2)}
+                </td>
                 <td className="px-4 py-2.5">
                   <Badge tone={p.status === "active" ? "accent" : "slate"}>{p.status}</Badge>
                 </td>

@@ -1,4 +1,4 @@
-import { listCostingProjects } from "@erp/core/sales";
+import { listCostingProjectsWithActuals } from "@erp/core/sales";
 import { can, PERMISSIONS } from "@erp/core/rbac";
 import { hasFeature } from "@erp/core/plans";
 import { PageHeader } from "@erp/ui/card";
@@ -36,7 +36,7 @@ export default async function ProjectsPage() {
 
 async function ProjectsBody({ tenantId, userId }: { tenantId: string; userId: string }) {
   const [projects, customers, canManage] = await Promise.all([
-    listCostingProjects(tenantId),
+    listCostingProjectsWithActuals(tenantId),
     getCustomerOptions(tenantId),
     can(userId, PERMISSIONS.PROJECT_MANAGE),
   ]);

@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@erp/db";
-import { customers, salesInvoices, salesInvoiceLines, deliveries } from "@erp/db/schema";
+import { customers, salesInvoices, salesInvoiceLines, deliveries, costingProjects } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
 import { postSalesInvoiceJournal, postSalesInvoiceVoidJournal } from "../accounting/auto-posting";
 import { closeSalesOrderIfFulfilled } from "./sales-orders";
@@ -22,6 +22,13 @@ export async function insertSalesInvoice(
   const customer = await tx.query.customers.findFirst({ where: eq(customers.id, input.customerId) });
   if (!customer) throw new Error("Customer not found");
 
+  if (input.projectId) {
+    const project = await tx.query.costingProjects.findFirst({
+      where: and(eq(costingProjects.id, input.projectId), eq(costingProjects.tenantId, tenantId)),
+    });
+    if (!project) throw new Error("Project not found");
+  }
+
   const invoiceDate = new Date(input.invoiceDate);
   const dueDate = new Date(invoiceDate);
   dueDate.setDate(dueDate.getDate() + customer.creditTermDays);
@@ -38,6 +45,7 @@ export async function insertSalesInvoice(
       warehouseId: input.warehouseId,
       customerId: input.customerId,
       salesOrderId: input.salesOrderId,
+      projectId: input.projectId,
       docNumber,
       invoiceDate: input.invoiceDate,
       dueDate: dueDate.toISOString().slice(0, 10),

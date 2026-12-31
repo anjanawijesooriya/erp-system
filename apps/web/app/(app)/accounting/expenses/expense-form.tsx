@@ -8,9 +8,11 @@ import { recordExpenseAction } from "./actions";
 export function ExpenseForm({
   branches,
   accounts,
+  projects,
 }: {
   branches: { id: string; name: string }[];
   accounts: { code: string; name: string }[];
+  projects: { id: string; name: string }[];
 }) {
   const [state, formAction, pending] = useActionState(recordExpenseAction, undefined);
 
@@ -61,6 +63,19 @@ export function ExpenseForm({
         <Label htmlFor="description">What was this for?</Label>
         <Input id="description" name="description" required placeholder="e.g. Electricity bill for October" />
       </div>
+      {projects.length > 0 && (
+        <div className="sm:col-span-2">
+          <Label htmlFor="projectId">Project (optional)</Label>
+          <Select id="projectId" name="projectId" defaultValue="">
+            <option value="">— Not set —</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
       {state?.error && (
         <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">
           {state.error}

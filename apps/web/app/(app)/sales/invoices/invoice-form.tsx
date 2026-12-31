@@ -17,11 +17,13 @@ export function SalesInvoiceForm({
   customers,
   variants,
   warehouses,
+  projects,
 }: {
   branches: { id: string; name: string }[];
   customers: { id: string; label: string }[];
   variants: { id: string; label: string }[];
   warehouses: { id: string; name: string }[];
+  projects: { id: string; name: string }[];
 }) {
   const [state, formAction, pending] = useActionState(createSalesInvoiceAction, undefined);
   useActionToast(state, pending, "Sales invoice recorded.");
@@ -81,6 +83,19 @@ export function SalesInvoiceForm({
           <Label>Invoice date</Label>
           <input name="invoiceDate" type="date" required className={inputClass} />
         </div>
+        {projects.length > 0 && (
+          <div>
+            <Label>Project (optional)</Label>
+            <select name="projectId" defaultValue="" className={inputClass}>
+              <option value="">— Not set —</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <LineItemEditor variants={variants} lines={lines} onChange={setLines} costLabel="Unit price" />
 

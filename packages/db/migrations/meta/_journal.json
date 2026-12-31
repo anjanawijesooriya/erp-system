@@ -561,6 +561,13 @@
       "when": 1798693431132,
       "tag": "0079_dear_krista_starr",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798693811948,
+      "tag": "0080_futuristic_leper_queen",
+      "breakpoints": true
     }
   ]
 }

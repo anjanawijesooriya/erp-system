@@ -32,6 +32,8 @@ export interface PostJournalEntryParams {
   referenceType: string;
   referenceId?: string;
   memo?: string;
+  /** Job-costing tag — see schema/accounting.ts's own column comment. */
+  projectId?: string;
   /** Exactly one of createdByUserId / createdByAccountantId must be set — see schema/accounting.ts. */
   createdByUserId?: string;
   createdByAccountantId?: string;
@@ -113,6 +115,7 @@ export async function postJournalEntry(tx: DbTx, params: PostJournalEntryParams)
       referenceType: params.referenceType,
       referenceId: params.referenceId,
       memo: params.memo,
+      projectId: params.projectId,
       createdByUserId: params.createdByUserId,
       createdByAccountantId: params.createdByAccountantId,
       createdByAccountantEmail: params.createdByAccountantEmail,

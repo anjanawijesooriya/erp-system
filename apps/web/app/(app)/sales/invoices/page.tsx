@@ -1,5 +1,6 @@
-import { listSalesInvoices } from "@erp/core/sales";
+import { listSalesInvoices, listCostingProjects } from "@erp/core/sales";
 import { listWarehouses } from "@erp/core/inventory";
+import { hasFeature } from "@erp/core/plans";
 import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -16,13 +17,15 @@ export default async function SalesInvoicesPage() {
   const { tenantId, userId } = await requireSession();
   const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
-  const [invoices, branches, customers, variants, warehouses, canCreate] = await Promise.all([
+  const projectsEnabled = await hasFeature(tenantId, "project_costing");
+  const [invoices, branches, customers, variants, warehouses, canCreate, projects] = await Promise.all([
     listSalesInvoices(tenantId, branchId),
     getBranchOptions(tenantId, branchIds),
     getCustomerOptions(tenantId),
     getVariantOptions(tenantId),
     listWarehouses(tenantId),
     can(userId, PERMISSIONS.SALES_INVOICE_CREATE),
+    projectsEnabled ? listCostingProjects(tenantId) : Promise.resolve([]),
   ]);
 
   const ready = branches.length > 0 && customers.length > 0 && variants.length > 0;
@@ -49,6 +52,7 @@ export default async function SalesInvoicesPage() {
         customers={customers}
         variants={variants}
         warehouses={warehouses.map((w) => ({ id: w.id, name: w.name }))}
+        projects={projects.map((p) => ({ id: p.id, name: p.name }))}
         canCreate={canCreate && ready}
       />
       <ReportPrintFooter />

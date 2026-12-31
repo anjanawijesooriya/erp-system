@@ -5,6 +5,7 @@ import { ledgerAccounts } from "./accounts";
 import { users } from "./users";
 import { customers, suppliers } from "./parties";
 import { accountants } from "./accountant-portal";
+import { costingProjects } from "./verticals2";
 
 // --- Journal entries -------------------------------------------------------
 
@@ -32,6 +33,8 @@ export const journalEntries = pgTable("journal_entries", {
   referenceType: text("reference_type").notNull(),
   referenceId: uuid("reference_id"),
   memo: text("memo"),
+  /** Job-costing tag — set on "expense" entries from the Projects screen (see packages/core/src/accounting/expenses.ts); untouched by every other posting path. */
+  projectId: uuid("project_id").references(() => costingProjects.id, { onDelete: "set null" }),
   reversalOfEntryId: uuid("reversal_of_entry_id"),
   // Exactly one of createdByUserId / createdByAccountantId is set (enforced
   // in postJournalEntry, not a DB constraint — same reasoning as the
