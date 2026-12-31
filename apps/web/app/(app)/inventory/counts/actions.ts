@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { startStockCountInput, submitStockCount } from "@erp/core/inventory";
+import { approveStockCount, rejectStockCount, startStockCountInput, submitStockCount } from "@erp/core/inventory";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -52,5 +52,34 @@ export async function submitStockCountAction(
 
   revalidatePath("/inventory/counts");
   revalidatePath("/inventory");
+  return {};
+}
+
+export async function approveStockCountAction(stockCountId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.STOCK_COUNT_MANAGE);
+
+  try {
+    await approveStockCount(tenantId, userId, stockCountId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to approve stock count" };
+  }
+
+  revalidatePath("/inventory/counts");
+  revalidatePath("/inventory");
+  return {};
+}
+
+export async function rejectStockCountAction(stockCountId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.STOCK_COUNT_MANAGE);
+
+  try {
+    await rejectStockCount(tenantId, userId, stockCountId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to reject stock count" };
+  }
+
+  revalidatePath("/inventory/counts");
   return {};
 }

@@ -6,12 +6,11 @@ import { getAccessibleWarehouseIds } from "./warehouses";
 import type { StartStockCountInput } from "./schemas";
 
 /**
- * MVP flow: a single submission captures the system quantity (summed
- * across any batches — stock counts don't track per-batch variance yet),
- * the counted quantity, and immediately posts an adjustment movement for
- * any variance, finalizing the count in the same transaction. A real
- * open → in-progress-count → supervisor-finalizes workflow is a natural
- * follow-up once there's a second person in the loop to approve variances.
+ * Captures the system quantity (summed across any batches — stock counts
+ * don't track per-batch variance yet) and the counted quantity for each
+ * line, leaving the count `open` for a second person to approve. The
+ * variance isn't posted until approveStockCount runs, so the person who
+ * counted the stock can't also unilaterally post the variance they typed.
  */
 export async function submitStockCount(
   tenantId: string,
@@ -51,19 +50,44 @@ export async function submitStockCount(
         systemQuantity: systemQuantity.toString(),
         countedQuantity: countedQuantity.toString(),
       });
+    }
 
+    return count;
+  });
+}
+
+/**
+ * Posts the variance for every line of an `open` count and finalizes it.
+ * Requires a different user from the one who submitted the count, so the
+ * counter can't also be the approver of their own numbers.
+ */
+export async function approveStockCount(tenantId: string, userId: string, stockCountId: string) {
+  return db.transaction(async (tx) => {
+    const count = await tx.query.stockCounts.findFirst({
+      where: and(eq(stockCounts.id, stockCountId), eq(stockCounts.tenantId, tenantId)),
+      with: { lines: true },
+    });
+    if (!count) throw new Error("Stock count not found");
+    if (count.status !== "open") throw new Error("Only a pending stock count can be approved");
+    if (count.createdByUserId === userId) {
+      throw new Error("A stock count must be approved by someone other than who submitted it");
+    }
+
+    for (const line of count.lines) {
+      const systemQuantity = Number(line.systemQuantity);
+      const countedQuantity = Number(line.countedQuantity);
       const variance = countedQuantity - systemQuantity;
       if (Math.abs(variance) > 0.0001) {
         await postMovement(tx, {
           tenantId,
-          warehouseId: input.warehouseId,
-          productVariantId,
+          warehouseId: count.warehouseId,
+          productVariantId: line.productVariantId,
           movementType: "stock_count",
           direction: variance > 0 ? "in" : "out",
           quantity: Math.abs(variance),
           referenceType: "stock_count",
           referenceId: count.id,
-          note: `Stock count variance (${input.note ?? "no note"})`,
+          note: `Stock count variance (${count.note ?? "no note"})`,
           createdByUserId: userId,
         });
       }
@@ -71,7 +95,7 @@ export async function submitStockCount(
 
     const [finalized] = await tx
       .update(stockCounts)
-      .set({ status: "finalized", finalizedAt: new Date() })
+      .set({ status: "finalized", finalizedByUserId: userId, finalizedAt: new Date() })
       .where(eq(stockCounts.id, count.id))
       .returning();
 
@@ -79,12 +103,28 @@ export async function submitStockCount(
   });
 }
 
+/** Cancels a pending count without posting anything — no second-approver requirement, since nothing has moved yet. */
+export async function rejectStockCount(tenantId: string, userId: string, stockCountId: string) {
+  const existing = await db.query.stockCounts.findFirst({
+    where: and(eq(stockCounts.id, stockCountId), eq(stockCounts.tenantId, tenantId)),
+  });
+  if (!existing) throw new Error("Stock count not found");
+  if (existing.status !== "open") throw new Error("Only a pending stock count can be rejected");
+
+  const [rejected] = await db
+    .update(stockCounts)
+    .set({ status: "cancelled", finalizedByUserId: userId, finalizedAt: new Date() })
+    .where(eq(stockCounts.id, stockCountId))
+    .returning();
+  return rejected;
+}
+
 /** `branchIds`: the caller's accessible branches; `null`/omitted means unrestricted. */
 export async function listStockCounts(tenantId: string, branchIds?: string[] | null) {
   const rows = await db.query.stockCounts.findMany({
     where: eq(stockCounts.tenantId, tenantId),
     orderBy: (c, { desc }) => [desc(c.createdAt)],
-    with: { lines: { with: { productVariant: true } }, warehouse: true },
+    with: { lines: { with: { productVariant: true } }, warehouse: true, createdBy: true },
   });
 
   if (!branchIds) return rows;

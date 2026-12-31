@@ -1,0 +1,2 @@
+ALTER TABLE "stock_counts" ADD COLUMN "finalized_by_user_id" uuid;--> statement-breakpoint
+ALTER TABLE "stock_counts" ADD CONSTRAINT "stock_counts_finalized_by_user_id_users_id_fk" FOREIGN KEY ("finalized_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;

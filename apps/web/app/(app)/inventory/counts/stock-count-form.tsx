@@ -202,8 +202,8 @@ export function StockCountForm({
         <input name="note" className={inputClass} />
       </div>
       <p className="col-span-3 text-xs text-slate-500">
-        Submitting immediately posts any variance against the current system quantity and finalizes the count —
-        there's no separate draft/review step yet. Lines left blank are skipped.
+        Submitting records the counted quantities but doesn't post any variance yet — someone other than you
+        must approve the count first. Lines left blank are skipped.
       </p>
       </FormBody>
       <FormFooter>

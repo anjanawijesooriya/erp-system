@@ -266,6 +266,13 @@ export const stockAdjustmentLines = pgTable("stock_adjustment_lines", {
 
 export const stockCountStatusEnum = pgEnum("stock_count_status", ["open", "finalized", "cancelled"]);
 
+/**
+ * `open` means submitted and awaiting a second person's approval — the
+ * variance isn't posted yet, so the counter can't unilaterally cover a
+ * shortage. `approveStockCount` (packages/core/src/inventory/stock-counts.ts)
+ * requires `finalizedByUserId` to differ from `createdByUserId` before it
+ * posts the variance and moves the count to `finalized`.
+ */
 export const stockCounts = pgTable("stock_counts", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id")
@@ -279,6 +286,7 @@ export const stockCounts = pgTable("stock_counts", {
   createdByUserId: uuid("created_by_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
+  finalizedByUserId: uuid("finalized_by_user_id").references(() => users.id, { onDelete: "set null" }),
   finalizedAt: timestamp("finalized_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -349,6 +357,8 @@ export const stockAdjustmentLinesRelations = relations(stockAdjustmentLines, ({ 
 export const stockCountsRelations = relations(stockCounts, ({ many, one }) => ({
   lines: many(stockCountLines),
   warehouse: one(warehouses, { fields: [stockCounts.warehouseId], references: [warehouses.id] }),
+  createdBy: one(users, { fields: [stockCounts.createdByUserId], references: [users.id] }),
+  finalizedBy: one(users, { fields: [stockCounts.finalizedByUserId], references: [users.id] }),
 }));
 
 export const stockCountLinesRelations = relations(stockCountLines, ({ one }) => ({

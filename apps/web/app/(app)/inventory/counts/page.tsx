@@ -58,6 +58,8 @@ export default async function StockCountsPage() {
         variants={variants}
         stock={stockRows}
         canCreate={canManage && warehouses.length > 0 && variants.length > 0}
+        canApprove={canManage}
+        currentUserId={userId}
       />
       <ReportPrintFooter />
     </main>

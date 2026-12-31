@@ -1,19 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Card, EmptyState } from "@erp/ui/card";
 import { Badge, toneForStatus } from "@erp/ui/badge";
 import { Button } from "@erp/ui/button";
+import { useToast } from "@erp/ui/toast";
 import { Sheet, DetailRow, DetailSection } from "@erp/ui/sheet";
 import { PlusIcon, ClipboardIcon } from "@/components/icons";
 import { StockCountForm } from "./stock-count-form";
+import { approveStockCountAction, rejectStockCountAction } from "./actions";
 
 interface StockCount {
   id: string;
   createdAt: string | Date;
   status: string;
   note: string | null;
+  createdByUserId: string;
   warehouse: { name: string } | null;
+  createdBy: { name: string; email: string } | null;
   lines: {
     id: string;
     systemQuantity: string;
@@ -34,15 +38,37 @@ export function StockCountsClient({
   variants,
   stock,
   canCreate,
+  canApprove,
+  currentUserId,
 }: {
   counts: StockCount[];
   warehouses: { id: string; name: string }[];
   variants: { id: string; label: string }[];
   stock: StockRow[];
   canCreate: boolean;
+  canApprove: boolean;
+  currentUserId: string;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<StockCount | null>(null);
+  const toast = useToast();
+  const [pending, startTransition] = useTransition();
+
+  function handleApprove(id: string) {
+    startTransition(async () => {
+      const result = await approveStockCountAction(id);
+      toast(result.error ?? "Stock count approved.", result.error ? "error" : "success");
+      if (!result.error) setSelected(null);
+    });
+  }
+
+  function handleReject(id: string) {
+    startTransition(async () => {
+      const result = await rejectStockCountAction(id);
+      toast(result.error ?? "Stock count rejected.", result.error ? "error" : "success");
+      if (!result.error) setSelected(null);
+    });
+  }
 
   return (
     <>
@@ -113,8 +139,28 @@ export function StockCountsClient({
             <DetailSection title="Overview">
               <DetailRow label="Status" value={<Badge tone={toneForStatus(selected.status)}>{selected.status}</Badge>} />
               <DetailRow label="Warehouse" value={selected.warehouse?.name ?? "—"} />
+              <DetailRow label="Submitted by" value={selected.createdBy?.name ?? "—"} />
               {selected.note && <DetailRow label="Note" value={selected.note} />}
             </DetailSection>
+
+            {selected.status === "open" && canApprove && (
+              <DetailSection title="Approval">
+                {selected.createdByUserId === currentUserId ? (
+                  <p className="text-sm text-slate-500">
+                    Someone other than you must approve this count before the variance posts.
+                  </p>
+                ) : (
+                  <div className="flex gap-2">
+                    <Button onClick={() => handleApprove(selected.id)} disabled={pending}>
+                      Approve &amp; post variance
+                    </Button>
+                    <Button variant="outline" onClick={() => handleReject(selected.id)} disabled={pending}>
+                      Reject
+                    </Button>
+                  </div>
+                )}
+              </DetailSection>
+            )}
             <DetailSection title="Line items">
               <div className="overflow-hidden rounded-lg border border-slate-200">
                 <table className="w-full text-left text-sm">
