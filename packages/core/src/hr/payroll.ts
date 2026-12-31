@@ -30,6 +30,7 @@ export async function runPayroll(
   userId: string,
   periodYear: number,
   periodMonth: number,
+  employeeIds?: string[],
 ) {
   return db.transaction(async (tx) => {
     const existing = await tx.query.payrollRuns.findFirst({
@@ -42,7 +43,13 @@ export async function runPayroll(
     });
     if (existing) throw new PayrollAlreadyRunError(periodYear, periodMonth);
 
-    const activeEmployees = await listActiveEmployees(tenantId, branchId);
+    const allActiveEmployees = await listActiveEmployees(tenantId, branchId);
+    // `employeeIds` lets the caller leave someone out of this month's run
+    // (e.g. unpaid leave) without having to terminate them; omitted, every
+    // active employee at the branch is paid, same as before this existed.
+    const activeEmployees = employeeIds
+      ? allActiveEmployees.filter((e) => employeeIds.includes(e.id))
+      : allActiveEmployees;
     if (activeEmployees.length === 0) {
       throw new Error("No active employees at this branch to run payroll for");
     }

@@ -22,7 +22,23 @@ export interface PayrollRunRow {
   netTotal: number;
 }
 
-export function PayrollClient({ runs, branches, canProcess }: { runs: PayrollRunRow[]; branches: { id: string; name: string }[]; canProcess: boolean }) {
+export interface PayrollEmployee {
+  id: string;
+  name: string;
+  branchId: string;
+}
+
+export function PayrollClient({
+  runs,
+  branches,
+  canProcess,
+  employees,
+}: {
+  runs: PayrollRunRow[];
+  branches: { id: string; name: string }[];
+  canProcess: boolean;
+  employees: PayrollEmployee[];
+}) {
   const [createOpen, setCreateOpen] = useState(false);
   const router = useRouter();
 
@@ -99,7 +115,7 @@ export function PayrollClient({ runs, branches, canProcess }: { runs: PayrollRun
         description="Calculate and post payroll for a branch and period."
         icon={<WalletIcon className="h-4 w-4" />}
       >
-        <RunPayrollForm branches={branches} onDone={() => setCreateOpen(false)} />
+        <RunPayrollForm branches={branches} employees={employees} onDone={() => setCreateOpen(false)} />
       </Sheet>
     </>
   );

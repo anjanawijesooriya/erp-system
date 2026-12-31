@@ -1,4 +1,4 @@
-import { listPayrollRuns } from "@erp/core/hr";
+import { listActiveEmployees, listPayrollRuns } from "@erp/core/hr";
 import { PERMISSIONS, can, getUserAccessibleBranchIds } from "@erp/core/rbac";
 import { PageHeader } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
@@ -13,11 +13,14 @@ export default async function PayrollPage() {
   const branchIds = await getUserAccessibleBranchIds(userId);
   if (!(await can(userId, PERMISSIONS.PAYROLL_VIEW))) return <AccessRestricted />;
 
-  const [runs, branches, canProcess] = await Promise.all([
+  const [runs, branches, canProcess, activeEmployees] = await Promise.all([
     listPayrollRuns(tenantId),
     getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.PAYROLL_PROCESS),
+    listActiveEmployees(tenantId),
   ]);
+
+  const employees = activeEmployees.map((e) => ({ id: e.id, name: e.name, branchId: e.branchId }));
 
   const rows = runs.map((r) => ({
     id: r.id,
@@ -39,7 +42,7 @@ export default async function PayrollPage() {
           icon={<WalletIcon className="h-5 w-5" />}
         />
 
-        <PayrollClient runs={rows} branches={branches} canProcess={canProcess} />
+        <PayrollClient runs={rows} branches={branches} canProcess={canProcess} employees={employees} />
       </main>
     </ModuleGate>
   );

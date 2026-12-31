@@ -20,9 +20,10 @@ export async function runPayrollAction(
   if (!branchId || !periodYear || !periodMonth) {
     return { error: "Branch and period are required" };
   }
+  const employeeIds = formData.getAll("employeeIds").map(String);
 
   try {
-    await runPayroll(tenantId, branchId, userId, periodYear, periodMonth);
+    await runPayroll(tenantId, branchId, userId, periodYear, periodMonth, employeeIds);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to run payroll" };
   }
