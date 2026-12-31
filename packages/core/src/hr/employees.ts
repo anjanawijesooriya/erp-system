@@ -21,6 +21,12 @@ export const employeeInput = z.object({
 });
 export type EmployeeInput = z.infer<typeof employeeInput>;
 
+export async function getEmployee(tenantId: string, employeeId: string) {
+  return db.query.employees.findFirst({
+    where: and(eq(employees.id, employeeId), eq(employees.tenantId, tenantId)),
+  });
+}
+
 export async function createEmployee(tenantId: string, input: EmployeeInput) {
   const [row] = await db
     .insert(employees)

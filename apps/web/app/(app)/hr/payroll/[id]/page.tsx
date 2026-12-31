@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getPayrollRun } from "@erp/core/hr";
-import { can, PERMISSIONS } from "@erp/core/rbac";
+import { can, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, StatTile } from "@erp/ui/card";
 import { Badge } from "@erp/ui/badge";
 import { requireSession } from "@/lib/session";
@@ -30,8 +30,13 @@ export default async function PayrollRunDetailPage({ params }: { params: Promise
   const { tenantId, userId } = await requireSession();
   if (!(await can(userId, PERMISSIONS.PAYROLL_VIEW))) return <AccessRestricted />;
 
-  const [run, canProcess] = await Promise.all([getPayrollRun(tenantId, id), can(userId, PERMISSIONS.PAYROLL_PROCESS)]);
+  const [run, canProcess, branchIds] = await Promise.all([
+    getPayrollRun(tenantId, id),
+    can(userId, PERMISSIONS.PAYROLL_PROCESS),
+    getUserAccessibleBranchIds(userId),
+  ]);
   if (!run) notFound();
+  if (branchIds && !branchIds.includes(run.branchId)) return <AccessRestricted />;
 
   const grossTotal = run.lines.reduce((sum, l) => sum + Number(l.grossSalary), 0);
   const epfEmployeeTotal = run.lines.reduce((sum, l) => sum + Number(l.epfEmployeeAmount), 0);

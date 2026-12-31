@@ -8,6 +8,7 @@ import {
   terminateEmployee,
   linkEmployeeToUser,
   unlinkEmployeeFromUser,
+  getEmployee,
 } from "@erp/core/hr";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertModule } from "@erp/core/plans";
@@ -19,7 +20,6 @@ export async function createEmployeeAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "payroll");
-  await assertCan(userId, PERMISSIONS.EMPLOYEE_MANAGE);
 
   const parsed = employeeInput.safeParse({
     branchId: formData.get("branchId"),
@@ -42,6 +42,12 @@ export async function createEmployeeAction(
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
   }
 
+  try {
+    await assertCan(userId, PERMISSIONS.EMPLOYEE_MANAGE, { branchId: parsed.data.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
+
   await createEmployee(tenantId, parsed.data);
   revalidatePath("/hr/employees");
   revalidatePath("/users");
@@ -55,7 +61,14 @@ export async function updateEmployeeAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "payroll");
-  await assertCan(userId, PERMISSIONS.EMPLOYEE_MANAGE);
+
+  const existing = await getEmployee(tenantId, employeeId);
+  if (!existing) return { error: "Employee not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.EMPLOYEE_MANAGE, { branchId: existing.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   const parsed = employeeInput.safeParse({
     branchId: formData.get("branchId"),
@@ -78,6 +91,12 @@ export async function updateEmployeeAction(
   }
 
   try {
+    await assertCan(userId, PERMISSIONS.EMPLOYEE_MANAGE, { branchId: parsed.data.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
+
+  try {
     await updateEmployee(tenantId, employeeId, parsed.data);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to update employee" };
@@ -89,7 +108,14 @@ export async function updateEmployeeAction(
 export async function unlinkEmployeeFromUserAction(employeeId: string): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "payroll");
-  await assertCan(userId, PERMISSIONS.EMPLOYEE_MANAGE);
+
+  const existing = await getEmployee(tenantId, employeeId);
+  if (!existing) return { error: "Employee not found" };
+  try {
+    await assertCan(userId, PERMISSIONS.EMPLOYEE_MANAGE, { branchId: existing.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await unlinkEmployeeFromUser(tenantId, employeeId);
@@ -104,7 +130,14 @@ export async function unlinkEmployeeFromUserAction(employeeId: string): Promise<
 export async function linkEmployeeToUserAction(employeeId: string, userId: string): Promise<{ error?: string }> {
   const { tenantId, userId: actorId } = await requireSession();
   await assertModule(tenantId, "payroll");
-  await assertCan(actorId, PERMISSIONS.EMPLOYEE_MANAGE);
+
+  const existing = await getEmployee(tenantId, employeeId);
+  if (!existing) return { error: "Employee not found" };
+  try {
+    await assertCan(actorId, PERMISSIONS.EMPLOYEE_MANAGE, { branchId: existing.branchId });
+  } catch {
+    return { error: "You don't have access to that branch." };
+  }
 
   try {
     await linkEmployeeToUser(tenantId, employeeId, userId);
@@ -119,7 +152,9 @@ export async function linkEmployeeToUserAction(employeeId: string, userId: strin
 export async function terminateEmployeeAction(employeeId: string, dateOfLeaving: string) {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "payroll");
-  await assertCan(userId, PERMISSIONS.EMPLOYEE_MANAGE);
+  const existing = await getEmployee(tenantId, employeeId);
+  if (!existing) throw new Error("Employee not found");
+  await assertCan(userId, PERMISSIONS.EMPLOYEE_MANAGE, { branchId: existing.branchId });
   await terminateEmployee(tenantId, employeeId, dateOfLeaving);
   revalidatePath("/hr/employees");
 }
