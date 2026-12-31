@@ -1,6 +1,6 @@
 import { db } from "@erp/db";
-import { salesInvoices, shipments } from "@erp/db/schema";
-import { eq } from "drizzle-orm";
+import { salesInvoices, shipments, stockAdjustments } from "@erp/db/schema";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getOrCreateWalkInCustomer } from "../parties/customers";
 import { getVariantItemTypes } from "../catalog/products";
 import { insertSalesInvoice } from "./sales-invoices";
@@ -17,6 +17,34 @@ export class PosPaymentMismatchError extends Error {
     super(`Payments (${got.toFixed(2)}) don't add up to the sale total (${expected.toFixed(2)})`);
     this.name = "PosPaymentMismatchError";
   }
+}
+
+/**
+ * Sums the real credit value of each claimed trade-in intake, rejecting any
+ * id that doesn't belong to this tenant, isn't a trade-in adjustment at
+ * all, or has already been spent on another sale — the only way a
+ * checkout's trade-in credit is ever determined, never a number the caller
+ * asserts directly.
+ */
+async function resolveTradeInCredit(tenantId: string, adjustmentIds: string[]): Promise<number> {
+  if (adjustmentIds.length === 0) return 0;
+
+  const rows = await db
+    .select({ id: stockAdjustments.id, tradeInCreditAmount: stockAdjustments.tradeInCreditAmount })
+    .from(stockAdjustments)
+    .where(
+      and(
+        inArray(stockAdjustments.id, adjustmentIds),
+        eq(stockAdjustments.tenantId, tenantId),
+        isNull(stockAdjustments.consumedByInvoiceId),
+      ),
+    );
+
+  if (rows.length !== adjustmentIds.length || rows.some((r) => r.tradeInCreditAmount === null)) {
+    throw new Error("One or more trade-in credits are invalid or have already been used.");
+  }
+
+  return rows.reduce((sum, r) => sum + Number(r.tradeInCreditAmount), 0);
 }
 
 /**
@@ -38,9 +66,18 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
 
   const customerId = input.customerId ?? (await getOrCreateWalkInCustomer(tenantId)).id;
   const subtotal = input.lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0);
+
+  // Trade-in credit is never a number the client gets to assert — it's the
+  // sum of real trade-in intake adjustments the caller claims by id, each
+  // checked for tenant ownership and that no earlier sale already spent it
+  // (claimed atomically inside the transaction below, to close the race
+  // between two checkouts both trying to spend the same trade-in).
+  const tradeInAdjustmentIds = input.tradeInAdjustmentIds ?? [];
+  const tradeInCreditAmount = await resolveTradeInCredit(tenantId, tradeInAdjustmentIds);
+
   const totalAmount = Math.max(
     0,
-    subtotal * (1 - (input.discountPercent ?? 0) / 100) + (input.extraChargeAmount ?? 0) - (input.tradeInCreditAmount ?? 0),
+    subtotal * (1 - (input.discountPercent ?? 0) / 100) + (input.extraChargeAmount ?? 0) - tradeInCreditAmount,
   );
   const paymentsTotal = input.payments.reduce((sum, p) => sum + p.amount, 0);
   if (Math.abs(paymentsTotal - totalAmount) > 0.01) {
@@ -89,8 +126,25 @@ export async function createPosSale(tenantId: string, userId: string, input: Pos
       lines: input.lines,
       discountPercent: input.discountPercent,
       extraChargeAmount: input.extraChargeAmount,
-      tradeInCreditAmount: input.tradeInCreditAmount,
+      tradeInCreditAmount: tradeInCreditAmount > 0 ? tradeInCreditAmount : undefined,
     });
+
+    if (tradeInAdjustmentIds.length > 0) {
+      const claimed = await tx
+        .update(stockAdjustments)
+        .set({ consumedByInvoiceId: invoice.id })
+        .where(
+          and(
+            inArray(stockAdjustments.id, tradeInAdjustmentIds),
+            eq(stockAdjustments.tenantId, tenantId),
+            isNull(stockAdjustments.consumedByInvoiceId),
+          ),
+        )
+        .returning({ id: stockAdjustments.id });
+      if (claimed.length !== tradeInAdjustmentIds.length) {
+        throw new Error("One or more trade-in credits have already been used on another sale.");
+      }
+    }
 
     const itemTypes = await getVariantItemTypes(
       tenantId,

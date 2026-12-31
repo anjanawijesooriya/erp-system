@@ -232,6 +232,16 @@ export const stockAdjustments = pgTable("stock_adjustments", {
     .references(() => warehouses.id, { onDelete: "restrict" }),
   reason: stockAdjustmentReasonEnum("reason").notNull(),
   note: text("note"),
+  /**
+   * Set only for a trade-in intake adjustment — the credit value owed to
+   * the customer for the item(s) taken in. Not a FK to sales_invoices (to
+   * avoid a schema import cycle: sales.ts already imports from here), just
+   * an id a POS checkout can claim by, same convention as referenceId on
+   * stock_movements. Null until a checkout actually redeems it, so the
+   * same trade-in credit can never be applied to two different sales.
+   */
+  tradeInCreditAmount: numeric("trade_in_credit_amount", { precision: 14, scale: 2 }),
+  consumedByInvoiceId: uuid("consumed_by_invoice_id"),
   createdByUserId: uuid("created_by_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),

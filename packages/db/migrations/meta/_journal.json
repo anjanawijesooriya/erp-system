@@ -568,6 +568,13 @@
       "when": 1798693811948,
       "tag": "0080_futuristic_leper_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798713114124,
+      "tag": "0081_mixed_christian_walker",
+      "breakpoints": true
     }
   ]
 }

@@ -285,6 +285,7 @@ export function PosTerminal({
         return;
       }
       setTradeInCredit((prev) => prev + (result.creditValue ?? 0));
+      if (result.adjustmentId) setTradeInAdjustmentIds((prev) => [...prev, result.adjustmentId!]);
       setTradeInDone(true);
     });
   }
@@ -358,6 +359,7 @@ export function PosTerminal({
     setPayments((prev) => prev.map((p) => (REGISTERED_CUSTOMER_ONLY_METHODS.includes(p.method) ? { ...p, method: "cash" } : p)));
   }, [customerId, method]);
   const [tradeInCredit, setTradeInCredit] = useState(0);
+  const [tradeInAdjustmentIds, setTradeInAdjustmentIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [heldSales, setHeldSales] = useState<HeldSale[]>(initialHeldSales);
@@ -679,7 +681,7 @@ export function PosTerminal({
     if (customerId) formData.set("customerId", customerId);
     if (overallDiscountPercent > 0) formData.set("discountPercent", String(overallDiscountPercent));
     if (extraCharge > 0) formData.set("extraChargeAmount", String(extraCharge));
-    if (tradeInCredit > 0) formData.set("tradeInCreditAmount", String(tradeInCredit));
+    if (tradeInAdjustmentIds.length > 0) formData.set("tradeInAdjustmentIds", JSON.stringify(tradeInAdjustmentIds));
     formData.set("payments", JSON.stringify(paymentsPayload));
     if (hasCodPayment) {
       formData.set("deliveryAddress", deliveryAddress);
@@ -731,6 +733,7 @@ export function PosTerminal({
       setExtraChargeEnabled(false);
       setExtraChargeAmount("");
       setTradeInCredit(0);
+      setTradeInAdjustmentIds([]);
       setPayments([
         { method: "cash", amount: "" },
         { method: "card", amount: "" },
@@ -1263,7 +1266,15 @@ export function PosTerminal({
                 <span>Trade-in credit</span>
                 <div className="flex items-center gap-2">
                   <span>− {tradeInCredit.toLocaleString()}</span>
-                  <button type="button" onClick={() => setTradeInCredit(0)} className="text-xs text-slate-400 hover:text-slate-600" title="Remove trade-in credit">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTradeInCredit(0);
+                      setTradeInAdjustmentIds([]);
+                    }}
+                    className="text-xs text-slate-400 hover:text-slate-600"
+                    title="Remove trade-in credit"
+                  >
                     ×
                   </button>
                 </div>

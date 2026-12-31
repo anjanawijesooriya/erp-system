@@ -14,6 +14,7 @@ export async function createAdjustment(tenantId: string, userId: string, input: 
         warehouseId: input.warehouseId,
         reason: input.reason,
         note: input.note,
+        tradeInCreditAmount: input.tradeInCreditAmount?.toString(),
         createdByUserId: userId,
       })
       .returning();

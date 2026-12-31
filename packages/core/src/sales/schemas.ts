@@ -107,8 +107,14 @@ export const posSaleInput = z.object({
   discountPercent: z.coerce.number().min(0).max(100).optional(),
   /** Flat add-on charge (e.g. delivery/service fee), added after the discount. */
   extraChargeAmount: z.coerce.number().nonnegative().optional(),
-  /** Credit from a trade-in item accepted against this sale — subtracted from the total. */
-  tradeInCreditAmount: z.coerce.number().nonnegative().optional(),
+  /**
+   * Trade-in intake adjustment id(s) (from processTradeInAction) whose
+   * credit applies to this sale — never a raw amount: createPosSale looks
+   * each one up itself and sums its own recorded tradeInCreditAmount, so a
+   * checkout can never claim more credit than a real trade-in actually
+   * posted, and the same trade-in can't be spent on two sales.
+   */
+  tradeInAdjustmentIds: z.array(z.string().uuid()).optional(),
   /** One entry for a single-method sale, several for a split payment — amounts must sum to the sale total (checked in createPosSale). A "cod" entry isn't collected now — see createPosSale. */
   payments: z.array(posPaymentInput).min(1),
   /** Required when any payment entry uses "cod" — where the courier should deliver and collect payment. */

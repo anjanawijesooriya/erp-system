@@ -33,6 +33,8 @@ export const adjustmentInput = z.object({
   reason: z.enum(["damage", "theft_loss", "expiry", "correction", "other"]),
   note: z.string().max(500).optional(),
   lines: z.array(adjustmentLineInput).min(1),
+  /** Set only for a trade-in intake — the credit value owed to the customer, claimable by this adjustment's id on a single later POS checkout. */
+  tradeInCreditAmount: z.coerce.number().positive().optional(),
 });
 export type AdjustmentInput = z.infer<typeof adjustmentInput>;
 

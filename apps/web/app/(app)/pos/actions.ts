@@ -43,6 +43,14 @@ export async function checkoutPosSaleAction(
     return { error: "Invalid payment data." };
   }
 
+  const tradeInAdjustmentIdsRaw = formData.get("tradeInAdjustmentIds");
+  let tradeInAdjustmentIds: unknown;
+  try {
+    tradeInAdjustmentIds = JSON.parse(typeof tradeInAdjustmentIdsRaw === "string" ? tradeInAdjustmentIdsRaw : "[]");
+  } catch {
+    return { error: "Invalid trade-in data." };
+  }
+
   const customerId = formData.get("customerId");
   const parsed = posSaleInput.safeParse({
     branchId: formData.get("branchId"),
@@ -51,7 +59,7 @@ export async function checkoutPosSaleAction(
     lines,
     discountPercent: formData.get("discountPercent") || undefined,
     extraChargeAmount: formData.get("extraChargeAmount") || undefined,
-    tradeInCreditAmount: formData.get("tradeInCreditAmount") || undefined,
+    tradeInAdjustmentIds,
     payments,
     deliveryAddress: formData.get("deliveryAddress") || undefined,
     deliveryMobile: formData.get("deliveryMobile") || undefined,
@@ -241,9 +249,9 @@ export async function posCustomerReturnAction(
 const TRADE_IN_CONDITIONS = ["A", "B", "C", "D", "scrap"] as const;
 
 export async function processTradeInAction(
-  _prevState: { error?: string; creditValue?: number } | undefined,
+  _prevState: { error?: string; creditValue?: number; adjustmentId?: string } | undefined,
   formData: FormData,
-): Promise<{ error?: string; creditValue?: number }> {
+): Promise<{ error?: string; creditValue?: number; adjustmentId?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertCan(userId, PERMISSIONS.STOCK_ADJUST);
 
@@ -268,15 +276,16 @@ export async function processTradeInAction(
   if (typeof idNumber === "string" && idNumber.trim()) noteParts.push(`ID on file: ${idNumber.trim()}`);
 
   try {
-    await createAdjustment(tenantId, userId, {
+    const adjustment = await createAdjustment(tenantId, userId, {
       warehouseId,
       reason: "other",
       note: noteParts.join(" · "),
       lines: [{ productVariantId, quantityDelta: quantity, unitCost: tradeInValue / quantity }],
+      tradeInCreditAmount: tradeInValue > 0 ? tradeInValue : undefined,
     });
     revalidatePath("/pos");
     revalidatePath("/inventory");
-    return { creditValue: tradeInValue };
+    return { creditValue: tradeInValue, adjustmentId: adjustment.id };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to process trade-in" };
   }
