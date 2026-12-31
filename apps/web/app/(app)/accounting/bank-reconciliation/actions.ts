@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { completeReconciliation, reconciliationInput } from "@erp/core/accounting";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { completeReconciliation, listBankAccounts, reconciliationInput } from "@erp/core/accounting";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function completeReconciliationAction(
@@ -23,6 +23,18 @@ export async function completeReconciliationAction(
 
   if (!parsed.success) {
     return { error: parsed.error.issues.map((i) => i.message).join("; ") };
+  }
+
+  const accessibleBranchIds = await getUserAccessibleBranchIds(userId);
+  if (accessibleBranchIds) {
+    // The two system codes (1000/1010) are shared, tenant-wide accounts -
+    // only a named sub-account can be dedicated to a branch.
+    const namedAccount = (await listBankAccounts(tenantId)).find(
+      (a) => a.ledgerAccount.code === parsed.data.bankAccountCode,
+    );
+    if (namedAccount?.branchId && !accessibleBranchIds.includes(namedAccount.branchId)) {
+      return { error: "You don't have access to that bank account." };
+    }
   }
 
   try {

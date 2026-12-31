@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { closePeriod } from "@erp/core/accounting";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCanTenantWide, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 const closePeriodInput = z.object({
@@ -16,7 +16,7 @@ export async function closePeriodAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.PERIOD_CLOSE);
+  await assertCanTenantWide(userId, PERMISSIONS.PERIOD_CLOSE);
 
   const parsed = closePeriodInput.safeParse({
     periodStart: formData.get("periodStart"),

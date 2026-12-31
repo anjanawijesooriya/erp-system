@@ -13,11 +13,15 @@ export default async function BankAccountsPage() {
   const branchIds = await getUserAccessibleBranchIds(userId);
   if (!(await can(userId, PERMISSIONS.ACCOUNT_MANAGE))) return <AccessRestricted />;
 
-  const [accounts, branches, canManage] = await Promise.all([
+  const [allAccounts, branches, canManage] = await Promise.all([
     listBankAccounts(tenantId),
     getBranchOptions(tenantId, branchIds),
     can(userId, PERMISSIONS.ACCOUNT_MANAGE),
   ]);
+
+  // ACCOUNT_MANAGE is also granted to Accountant, whose role can be scoped
+  // to one branch - don't show every other branch's dedicated bank accounts.
+  const accounts = branchIds ? allAccounts.filter((a) => !a.branchId || branchIds.includes(a.branchId)) : allAccounts;
 
   const rows = accounts.map((a) => ({
     id: a.id,

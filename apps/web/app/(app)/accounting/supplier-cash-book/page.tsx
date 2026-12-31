@@ -1,8 +1,10 @@
 import { getSupplierCashBook, listCashBookSuppliers } from "@erp/core/accounting";
+import { can, PERMISSIONS } from "@erp/core/rbac";
 import { PageHeader, Card, EmptyState, StatTile } from "@erp/ui/card";
 import { requireSession } from "@/lib/session";
 import { getActiveBranchFilter } from "@/lib/active-branch";
 import { ModuleGate } from "@/components/module-gate";
+import { AccessRestricted } from "@/components/access-restricted";
 import { WalletIcon } from "@/components/icons";
 import { ReportExportBar } from "@/components/report-export";
 import { ReportPrintHeader, ReportPrintFooter } from "@/components/report-print-header";
@@ -12,7 +14,8 @@ export default async function SupplierCashBookPage({
 }: {
   searchParams: Promise<{ supplier?: string }>;
 }) {
-  const { tenantId } = await requireSession();
+  const { tenantId, userId } = await requireSession();
+  if (!(await can(userId, PERMISSIONS.REPORTS_FINANCIAL_VIEW))) return <AccessRestricted />;
   const { supplier } = await searchParams;
   const branchId = await getActiveBranchFilter(tenantId);
 

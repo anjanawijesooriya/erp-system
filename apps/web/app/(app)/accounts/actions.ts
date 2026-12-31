@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createAccount, createAccountInput } from "@erp/core/accounting";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCanTenantWide, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
 export async function createAccountAction(
@@ -10,7 +10,7 @@ export async function createAccountAction(
   formData: FormData,
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
-  await assertCan(userId, PERMISSIONS.ACCOUNT_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.ACCOUNT_MANAGE);
 
   const parsed = createAccountInput.safeParse({
     code: formData.get("code"),

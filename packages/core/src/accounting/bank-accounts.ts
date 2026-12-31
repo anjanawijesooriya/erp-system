@@ -19,6 +19,12 @@ export async function listBankAccounts(tenantId: string, visibleToBranchId?: str
   return accounts.filter((a) => !a.branchId || a.branchId === visibleToBranchId);
 }
 
+export async function getBankAccount(tenantId: string, bankAccountId: string) {
+  return db.query.bankAccounts.findFirst({
+    where: and(eq(bankAccounts.id, bankAccountId), eq(bankAccounts.tenantId, tenantId)),
+  });
+}
+
 export const bankAccountInput = z.object({
   accountType: z.enum(["bank", "cash"]).default("bank"),
   name: z.string().min(1).max(200),
