@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@erp/ui/dialog";
 import { useToast } from "@erp/ui/toast";
 import { PlusIcon, StoreIcon } from "@/components/icons";
 import { SalesOrderForm } from "./order-form";
-import { cancelSalesOrderAction } from "./actions";
+import { cancelSalesOrderAction, convertSalesOrderToInvoiceAction } from "./actions";
 
 interface Order {
   id: string;
@@ -36,6 +36,7 @@ export function SalesOrdersClient({
   availability,
   canCreate,
   canCancel,
+  canConvert,
 }: {
   orders: Order[];
   branches: { id: string; name: string }[];
@@ -44,6 +45,7 @@ export function SalesOrdersClient({
   availability: Availability[];
   canCreate: boolean;
   canCancel: boolean;
+  canConvert: boolean;
 }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<Order | null>(null);
@@ -62,6 +64,19 @@ export function SalesOrdersClient({
       } else {
         toast("Sales order cancelled.", "success");
         setConfirmingCancel(false);
+        setSelected(null);
+      }
+    });
+  }
+
+  function handleConvert() {
+    if (!selected) return;
+    startTransition(async () => {
+      const result = await convertSalesOrderToInvoiceAction(selected.id);
+      if (result?.error) {
+        toast(result.error, "error");
+      } else {
+        toast("Converted to a sales invoice.", "success");
         setSelected(null);
       }
     });
@@ -198,13 +213,19 @@ export function SalesOrdersClient({
                 );
               })()}
             </DetailSection>
-            {canCancel && selected.status === "open" && (
-              <div className="px-5 py-4">
+            <div className="flex gap-2 px-5 py-4">
+              {canConvert && selected.status === "open" && (
+                <Button onClick={handleConvert} disabled={pending} className="gap-1.5">
+                  <PlusIcon className="h-4 w-4" />
+                  {pending ? "Converting..." : "Convert to sales invoice"}
+                </Button>
+              )}
+              {canCancel && selected.status === "open" && (
                 <Button variant="destructive" onClick={() => setConfirmingCancel(true)}>
                   Cancel sales order
                 </Button>
-              </div>
-            )}
+              )}
+            </div>
           </>
         )}
       </Sheet>

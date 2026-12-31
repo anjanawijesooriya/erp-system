@@ -2,6 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@erp/db";
 import { salesOrders, salesOrderLines, salesInvoices, salesInvoiceLines, quotations } from "@erp/db/schema";
 import { nextDocNumber } from "../doc-numbers";
+import { createSalesInvoice } from "./sales-invoices";
 import type { DbTx } from "../tenant-context";
 import type { SalesOrderInput } from "./schemas";
 
@@ -83,6 +84,43 @@ export async function cancelSalesOrder(tenantId: string, salesOrderId: string) {
     .where(and(eq(salesOrders.id, salesOrderId), eq(salesOrders.tenantId, tenantId)))
     .returning();
   return row;
+}
+
+/**
+ * Turns a sales order into a sales invoice, carrying over its
+ * branch/customer/lines/discount/extra-charge as-is — ordered prices stand,
+ * same as convertQuotationToOrder. Closing the order once fully invoiced is
+ * handled by createSalesInvoice -> closeSalesOrderIfFulfilled as normal.
+ */
+export async function convertSalesOrderToInvoice(tenantId: string, userId: string, salesOrderId: string) {
+  const order = await db.query.salesOrders.findFirst({
+    where: and(eq(salesOrders.id, salesOrderId), eq(salesOrders.tenantId, tenantId)),
+    with: { lines: true },
+  });
+  if (!order) throw new Error("Sales order not found");
+  if (order.status !== "open") throw new Error("Only an open sales order can be converted to an invoice");
+
+  const [existingInvoice] = await db
+    .select({ id: salesInvoices.id })
+    .from(salesInvoices)
+    .where(eq(salesInvoices.salesOrderId, salesOrderId))
+    .limit(1);
+  if (existingInvoice) throw new Error("An invoice has already been billed from this order");
+
+  return createSalesInvoice(tenantId, userId, {
+    branchId: order.branchId,
+    customerId: order.customerId,
+    salesOrderId: order.id,
+    invoiceDate: new Date().toISOString().slice(0, 10),
+    note: `From sales order ${order.docNumber}`,
+    discountPercent: Number(order.discountPercent),
+    extraChargeAmount: Number(order.extraChargeAmount),
+    lines: order.lines.map((l) => ({
+      productVariantId: l.productVariantId,
+      quantity: Number(l.qty),
+      unitPrice: Number(l.unitPrice),
+    })),
+  });
 }
 
 /** Marks an order fulfilled once it's been both delivered and invoiced in full — used by auto-fulfillment (e-commerce), not exposed as a manual action yet. */

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createSalesOrder, salesOrderInput, cancelSalesOrder } from "@erp/core/sales";
+import { createSalesOrder, salesOrderInput, cancelSalesOrder, convertSalesOrderToInvoice } from "@erp/core/sales";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { requireSession } from "@/lib/session";
 
@@ -52,6 +52,21 @@ export async function createSalesOrderAction(
   }
 
   revalidatePath("/sales/orders");
+  return {};
+}
+
+export async function convertSalesOrderToInvoiceAction(salesOrderId: string): Promise<{ error?: string }> {
+  const { tenantId, userId } = await requireSession();
+  await assertCan(userId, PERMISSIONS.SALES_INVOICE_CREATE);
+
+  try {
+    await convertSalesOrderToInvoice(tenantId, userId, salesOrderId);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to convert sales order to invoice" };
+  }
+
+  revalidatePath("/sales/orders");
+  revalidatePath("/sales/invoices");
   return {};
 }
 

@@ -14,7 +14,7 @@ export default async function SalesOrdersPage() {
   const { tenantId, userId } = await requireSession();
   const branchIds = await getUserAccessibleBranchIds(userId);
   const branchId = await getActiveBranchFilter(tenantId);
-  const [orders, branches, customers, variants, stock, canCreate, canCancel] = await Promise.all([
+  const [orders, branches, customers, variants, stock, canCreate, canCancel, canConvert] = await Promise.all([
     listSalesOrders(tenantId, branchId),
     getBranchOptions(tenantId, branchIds),
     getCustomerOptions(tenantId),
@@ -22,6 +22,7 @@ export default async function SalesOrdersPage() {
     listStockOnHand(tenantId),
     can(userId, PERMISSIONS.SALES_ORDER_CREATE),
     can(userId, PERMISSIONS.SALES_ORDER_CANCEL),
+    can(userId, PERMISSIONS.SALES_INVOICE_CREATE),
   ]);
 
   const availableByVariant = new Map<string, number>();
@@ -46,6 +47,7 @@ export default async function SalesOrdersPage() {
         availability={availability}
         canCreate={canCreate && ready}
         canCancel={canCancel}
+        canConvert={canConvert}
       />
     </main>
   );
