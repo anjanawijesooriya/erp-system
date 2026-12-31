@@ -87,6 +87,7 @@ export const PERMISSIONS = {
 
   // Phase 9 — HR & payroll
   EMPLOYEE_MANAGE: "hr.employee.manage",
+  EMPLOYEE_VIEW: "hr.employee.view",
   PAYROLL_PROCESS: "hr.payroll.process",
   PAYROLL_VIEW: "hr.payroll.view",
 

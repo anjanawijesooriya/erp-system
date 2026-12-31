@@ -11,7 +11,7 @@ import { EmployeesClient } from "./employees-client";
 export default async function EmployeesPage() {
   const { tenantId, userId } = await requireSession();
   const branchIds = await getUserAccessibleBranchIds(userId);
-  if (!(await can(userId, PERMISSIONS.EMPLOYEE_MANAGE))) return <AccessRestricted />;
+  if (!(await can(userId, PERMISSIONS.EMPLOYEE_VIEW))) return <AccessRestricted />;
 
   const [employees, branches, canManage] = await Promise.all([
     listEmployees(tenantId),
