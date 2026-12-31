@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cancelProductionOrder, completeProductionOrder, createProductionOrder } from "@erp/core/manufacturing";
+import { cancelProductionOrder, completeProductionOrder, createProductionOrder, getProductionOrder } from "@erp/core/manufacturing";
 import { assertCan, PERMISSIONS } from "@erp/core/rbac";
 import { assertModule } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
@@ -20,6 +20,9 @@ export async function createProductionOrderAction(
 
   if (!branchId || !warehouseId || !bomId || !plannedBatches) {
     return { error: "All fields are required" };
+  }
+  if (!Number.isFinite(plannedBatches) || plannedBatches <= 0) {
+    return { error: "Planned batches must be a positive number" };
   }
 
   try {
@@ -44,7 +47,15 @@ export async function completeProductionOrderAction(
 ) {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "manufacturing");
-  await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE);
+
+  const order = await getProductionOrder(tenantId, productionOrderId);
+  if (!order) throw new Error("Production order not found");
+  await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE, { branchId: order.branchId });
+
+  if (!Number.isFinite(actualOutputQuantity) || actualOutputQuantity < 0) {
+    throw new Error("Actual output quantity must be a non-negative number");
+  }
+
   await completeProductionOrder(tenantId, userId, productionOrderId, actualOutputQuantity, outputBatchNumber);
   revalidatePath("/manufacturing/production");
   revalidatePath("/inventory");
@@ -53,7 +64,11 @@ export async function completeProductionOrderAction(
 export async function cancelProductionOrderAction(productionOrderId: string) {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "manufacturing");
-  await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE);
+
+  const order = await getProductionOrder(tenantId, productionOrderId);
+  if (!order) throw new Error("Production order not found");
+  await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE, { branchId: order.branchId });
+
   await cancelProductionOrder(tenantId, productionOrderId);
   revalidatePath("/manufacturing/production");
 }

@@ -22,6 +22,12 @@ export async function createProductionOrder(
   return row;
 }
 
+export async function getProductionOrder(tenantId: string, productionOrderId: string) {
+  return db.query.productionOrders.findFirst({
+    where: and(eq(productionOrders.id, productionOrderId), eq(productionOrders.tenantId, tenantId)),
+  });
+}
+
 export async function listProductionOrders(tenantId: string, branchId?: string) {
   return db.query.productionOrders.findMany({
     where: branchId
