@@ -137,7 +137,7 @@ export function ShipmentsClient({
             <div>
               <Label htmlFor="invoiceId">Linked invoice (optional)</Label>
               <Select id="invoiceId" value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}>
-                <option value="">— No invoice —</option>
+                <option value="">Not linked to an invoice</option>
                 {customerInvoices.map((inv) => (
                   <option key={inv.id} value={inv.id}>
                     {inv.docNumber} — balance {inv.balance.toLocaleString()}

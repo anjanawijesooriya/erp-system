@@ -88,7 +88,7 @@ export function ManageRolesSheetBody({
         <div>
           <Label htmlFor="branchId">Branch (optional)</Label>
           <Select id="branchId" name="branchId" defaultValue="">
-            <option value="">— All branches —</option>
+            <option value="">All branches</option>
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}

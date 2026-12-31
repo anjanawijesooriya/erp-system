@@ -433,7 +433,7 @@ export function ProductVariantsSection({
                     onChange={(e) => setOpeningWarehouseId(e.target.value)}
                     className={inputClass}
                   >
-                    <option value="">— No opening stock —</option>
+                    <option value="">No opening stock to add</option>
                     {warehouses.map((w) => (
                       <option key={w.id} value={w.id}>
                         {w.label}

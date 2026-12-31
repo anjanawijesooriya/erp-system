@@ -153,7 +153,7 @@ export function DeliveriesClient({
             <DetailSection title="Overview">
               <DetailRow label="Customer" value={selected.customer?.name ?? "—"} />
               <DetailRow label="Warehouse" value={selected.warehouse?.name ?? "—"} />
-              <DetailRow label="Linked invoice" value={selected.invoice?.docNumber ?? "— delivered directly —"} />
+              <DetailRow label="Linked invoice" value={selected.invoice?.docNumber ?? "Delivered directly, no invoice"} />
               <DetailRow label="Delivery date" value={selected.deliveryDate} />
               <DetailRow label="Status" value={<Badge tone={STATUS_TONE[selected.status]}>{selected.status}</Badge>} />
               {selected.note && <DetailRow label="Note" value={selected.note} />}

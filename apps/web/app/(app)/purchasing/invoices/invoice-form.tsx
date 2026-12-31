@@ -100,7 +100,7 @@ export function SupplierInvoiceForm({
       <div className="col-span-3">
         <Label>Bill from GRN (optional)</Label>
         <select value={grnId} onChange={(e) => handleGrnChange(e.target.value)} className={inputClass}>
-          <option value="">— No GRN, enter items manually —</option>
+          <option value="">No GRN — enter the items manually</option>
           {availableGrns.map((g) => (
             <option key={g.id} value={g.id}>
               {g.docNumber} — {g.lines.length} item{g.lines.length === 1 ? "" : "s"} received

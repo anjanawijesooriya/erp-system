@@ -73,7 +73,7 @@ export function BankAccountForm({
           <div className="col-span-3">
             <Label>Dedicated to branch (optional)</Label>
             <select name="branchId" defaultValue="" className={inputClass}>
-              <option value="">— Shared, usable by every branch —</option>
+              <option value="">Shared, usable by every branch</option>
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

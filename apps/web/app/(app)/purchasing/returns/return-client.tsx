@@ -120,7 +120,7 @@ export function PurchaseReturnsClient({
             <DetailSection title="Overview">
               <DetailRow label="Supplier" value={selected.supplier?.name ?? "—"} />
               <DetailRow label="Warehouse" value={selected.warehouse?.name ?? "—"} />
-              <DetailRow label="Original GRN" value={selected.grn?.docNumber ?? "— returned directly —"} />
+              <DetailRow label="Original GRN" value={selected.grn?.docNumber ?? "Returned directly, no GRN"} />
               <DetailRow label="Return date" value={selected.returnDate} />
               <DetailRow label="Reason" value={<Badge tone="amber">{selected.reason.replace("_", " ")}</Badge>} />
               {selected.note && <DetailRow label="Note" value={selected.note} />}

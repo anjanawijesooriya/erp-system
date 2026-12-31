@@ -109,7 +109,7 @@ export function SalesReturnForm({
       <div className="col-span-3">
         <Label>Original invoice (optional)</Label>
         <select value={invoiceId} onChange={(e) => handleInvoiceChange(e.target.value)} className={inputClass}>
-          <option value="">— No invoice, return directly —</option>
+          <option value="">No invoice — returning these items directly</option>
           {availableInvoices.map((inv) => (
             <option key={inv.id} value={inv.id}>
               {inv.docNumber} — {inv.lines.length} item{inv.lines.length === 1 ? "" : "s"} purchased

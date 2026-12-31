@@ -117,7 +117,7 @@ export function GrnForm({
       <div className="col-span-3">
         <Label>Receive against PO (optional)</Label>
         <select value={purchaseOrderId} onChange={(e) => handlePoChange(e.target.value)} className={inputClass}>
-          <option value="">— No PO, receive directly —</option>
+          <option value="">No PO — receiving these items directly</option>
           {availablePOs.map((po) => (
             <option key={po.id} value={po.id}>
               {po.docNumber} — {po.lines.length} item{po.lines.length === 1 ? "" : "s"} outstanding

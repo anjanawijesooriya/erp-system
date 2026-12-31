@@ -146,7 +146,7 @@ export function DeliveryForm({
       <div className="col-span-3">
         <Label>Linked invoice (optional)</Label>
         <select value={invoiceId} onChange={(e) => handleInvoiceChange(e.target.value)} className={inputClass}>
-          <option value="">— No invoice, deliver directly —</option>
+          <option value="">No invoice — delivering these items directly</option>
           {availableInvoices.map((inv) => (
             <option key={inv.id} value={inv.id}>
               {inv.docNumber} — {inv.lines.length} item{inv.lines.length === 1 ? "" : "s"} billed

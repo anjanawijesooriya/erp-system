@@ -119,7 +119,7 @@ export function GrnClient({
             <DetailSection title="Overview">
               <DetailRow label="Supplier" value={selected.supplier?.name ?? "—"} />
               <DetailRow label="Warehouse" value={selected.warehouse?.name ?? "—"} />
-              <DetailRow label="Linked PO" value={selected.purchaseOrder?.docNumber ?? "— received directly —"} />
+              <DetailRow label="Linked PO" value={selected.purchaseOrder?.docNumber ?? "Received directly, no PO"} />
               <DetailRow label="Received date" value={selected.receivedDate} />
               {selected.note && <DetailRow label="Note" value={selected.note} />}
             </DetailSection>

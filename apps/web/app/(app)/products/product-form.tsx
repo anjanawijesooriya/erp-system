@@ -567,7 +567,7 @@ export function ProductForm({
           <div>
             <Label>Warehouse</Label>
             <select name="openingWarehouseId" className={inputClass} defaultValue="">
-              <option value="">— No opening stock —</option>
+              <option value="">No opening stock to add</option>
               {warehouses.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.label}

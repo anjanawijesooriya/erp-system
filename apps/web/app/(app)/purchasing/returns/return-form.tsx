@@ -109,7 +109,7 @@ export function PurchaseReturnForm({
       <div className="col-span-3">
         <Label>Original GRN (optional)</Label>
         <select value={grnId} onChange={(e) => handleGrnChange(e.target.value)} className={inputClass}>
-          <option value="">— No GRN, return directly —</option>
+          <option value="">No GRN — returning these items directly</option>
           {availableGrns.map((g) => (
             <option key={g.id} value={g.id}>
               {g.docNumber} — {g.lines.length} item{g.lines.length === 1 ? "" : "s"} received
