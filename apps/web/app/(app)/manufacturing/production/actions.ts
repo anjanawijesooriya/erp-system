@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { cancelProductionOrder, completeProductionOrder, createProductionOrder, getProductionOrder } from "@erp/core/manufacturing";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertWarehouseAccessible } from "@erp/core/inventory";
+import { assertCan, getUserAccessibleBranchIds, PERMISSIONS } from "@erp/core/rbac";
 import { assertModule } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
 
@@ -29,6 +30,12 @@ export async function createProductionOrderAction(
     await assertCan(userId, PERMISSIONS.PRODUCTION_ORDER_MANAGE, { branchId });
   } catch {
     return { error: "You don't have access to that branch." };
+  }
+
+  try {
+    await assertWarehouseAccessible(tenantId, await getUserAccessibleBranchIds(userId), warehouseId);
+  } catch {
+    return { error: "You don't have access to that warehouse." };
   }
 
   try {

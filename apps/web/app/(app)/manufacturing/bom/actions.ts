@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { bomInput, createBom, deactivateBom } from "@erp/core/manufacturing";
-import { assertCan, PERMISSIONS } from "@erp/core/rbac";
+import { assertCanTenantWide, PERMISSIONS } from "@erp/core/rbac";
 import { assertModule } from "@erp/core/plans";
 import { requireSession } from "@/lib/session";
 
@@ -12,7 +12,7 @@ export async function createBomAction(
 ): Promise<{ error?: string }> {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "manufacturing");
-  await assertCan(userId, PERMISSIONS.BOM_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.BOM_MANAGE);
 
   const linesRaw = formData.get("lines");
   let lines: unknown;
@@ -46,7 +46,7 @@ export async function createBomAction(
 export async function deactivateBomAction(bomId: string) {
   const { tenantId, userId } = await requireSession();
   await assertModule(tenantId, "manufacturing");
-  await assertCan(userId, PERMISSIONS.BOM_MANAGE);
+  await assertCanTenantWide(userId, PERMISSIONS.BOM_MANAGE);
   await deactivateBom(tenantId, bomId);
   revalidatePath("/manufacturing/bom");
 }
