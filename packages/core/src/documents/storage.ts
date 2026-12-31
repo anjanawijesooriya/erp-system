@@ -23,5 +23,8 @@ export async function readFileFromDisk(tenantId: string, documentId: string) {
 }
 
 export async function deleteFileFromDisk(tenantId: string, documentId: string) {
-  await unlink(path.join(storageDir(tenantId), documentId)).catch(() => {});
+  await unlink(path.join(storageDir(tenantId), documentId)).catch((err) => {
+    if (err?.code === "ENOENT") return;
+    console.error(`Failed to delete document file ${tenantId}/${documentId} from disk:`, err);
+  });
 }

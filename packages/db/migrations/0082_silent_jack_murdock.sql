@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "cash_register_sessions_one_open_per_branch_idx" ON "cash_register_sessions" USING btree ("branch_id") WHERE "cash_register_sessions"."status" = 'open';

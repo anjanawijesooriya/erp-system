@@ -68,8 +68,8 @@ export async function getDocumentFile(tenantId: string, documentId: string) {
 }
 
 export async function deleteDocument(tenantId: string, documentId: string) {
-  await db.delete(documents).where(and(eq(documents.id, documentId), eq(documents.tenantId, tenantId)));
   await deleteFileFromDisk(tenantId, documentId);
+  await db.delete(documents).where(and(eq(documents.id, documentId), eq(documents.tenantId, tenantId)));
 }
 
 export async function getStorageStats(tenantId: string) {
