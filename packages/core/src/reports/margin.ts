@@ -1,6 +1,6 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "@erp/db";
-import { productVariants, products, salesInvoiceLines, salesInvoices, stockMovements } from "@erp/db/schema";
+import { productVariants, products, salesInvoiceLines, salesPaymentAllocations, salesPayments, salesInvoices, stockMovements } from "@erp/db/schema";
 import type { DateRange } from "./sales";
 
 export interface MarginRow {
@@ -14,14 +14,29 @@ export interface MarginRow {
 }
 
 /**
- * Revenue comes from invoiced sales (sales_invoice_lines); cost comes from
- * "sales" stock movements (the delivery event) in the same range. These
- * aren't joined transaction-by-transaction — a delivery can happen on a
- * different day than its invoice — so this is a per-product aggregate
- * margin for the period, not a per-sale one. Good enough for a margin
- * report; not meant to reconcile line-for-line against a single invoice.
+ * Revenue comes from fully-collected sales (sales_invoice_lines on invoices
+ * with status "paid"), dated by when the invoice was paid off, not billed —
+ * same basis as the rest of the sales reports, so a credit or COD sale only
+ * contributes margin once the cash is actually in. Cost comes from "sales"
+ * stock movements (the delivery event) in the same range. These aren't
+ * joined transaction-by-transaction — a delivery can happen on a different
+ * day than its invoice's payoff — so this is a per-product aggregate margin
+ * for the period, not a per-sale one. Good enough for a margin report; not
+ * meant to reconcile line-for-line against a single invoice.
  */
 export async function getMarginByProduct(tenantId: string, range: DateRange): Promise<MarginRow[]> {
+  const completed = db
+    .select({
+      invoiceId: salesPaymentAllocations.invoiceId,
+      completedDate: sql<string>`max(${salesPayments.paymentDate})`.as("completed_date"),
+    })
+    .from(salesPaymentAllocations)
+    .innerJoin(salesPayments, eq(salesPayments.id, salesPaymentAllocations.paymentId))
+    .innerJoin(salesInvoices, eq(salesInvoices.id, salesPaymentAllocations.invoiceId))
+    .where(and(eq(salesInvoices.tenantId, tenantId), eq(salesInvoices.status, "paid")))
+    .groupBy(salesPaymentAllocations.invoiceId)
+    .as("completed");
+
   const revenueRows = await db
     .select({
       productVariantId: productVariants.id,
@@ -30,16 +45,10 @@ export async function getMarginByProduct(tenantId: string, range: DateRange): Pr
       revenue: sql<string>`coalesce(sum(${salesInvoiceLines.lineTotal}), 0)`,
     })
     .from(salesInvoiceLines)
-    .innerJoin(salesInvoices, eq(salesInvoices.id, salesInvoiceLines.invoiceId))
+    .innerJoin(completed, eq(completed.invoiceId, salesInvoiceLines.invoiceId))
     .innerJoin(productVariants, eq(productVariants.id, salesInvoiceLines.productVariantId))
     .innerJoin(products, eq(products.id, productVariants.productId))
-    .where(
-      and(
-        eq(salesInvoices.tenantId, tenantId),
-        gte(salesInvoices.invoiceDate, range.from),
-        lte(salesInvoices.invoiceDate, range.to),
-      ),
-    )
+    .where(and(gte(completed.completedDate, range.from), lte(completed.completedDate, range.to)))
     .groupBy(productVariants.id, productVariants.sku, products.name);
 
   const costRows = await db

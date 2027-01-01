@@ -51,6 +51,28 @@ export async function postSupplierInvoiceJournal(
   });
 }
 
+/** Reverses a previously-posted supplier invoice journal when the invoice is cancelled before any payment is applied — mirrors postSupplierInvoiceJournal's debit/credit. */
+export async function postSupplierInvoiceCancellationJournal(
+  tx: DbTx,
+  ctx: Ctx,
+  params: { invoiceId: string; cancelDate: string; totalAmount: number; hasGrn: boolean },
+) {
+  if (params.totalAmount <= 0) return;
+  const creditAccount = params.hasGrn ? "1250" : "1200";
+  return postJournalEntry(tx, {
+    tenantId: ctx.tenantId,
+    branchId: ctx.branchId,
+    entryDate: params.cancelDate,
+    referenceType: "supplier_invoice",
+    referenceId: params.invoiceId,
+    createdByUserId: ctx.userId,
+    lines: [
+      { accountCode: "2000", debit: params.totalAmount, description: "Supplier invoice cancelled" },
+      { accountCode: creditAccount, credit: params.totalAmount, description: "Supplier invoice cancelled" },
+    ],
+  });
+}
+
 /**
  * Supplier payment: a cheque issued doesn't clear the bank immediately, so
  * it credits Post-Dated Cheques Payable instead of Bank — see cheques.ts
@@ -119,6 +141,27 @@ export async function postSalesInvoiceJournal(
   });
 }
 
+/** Reverses a previously-posted sales invoice journal when it's voided before any payment or delivery — mirrors postSalesInvoiceJournal's debit/credit. */
+export async function postSalesInvoiceVoidJournal(
+  tx: DbTx,
+  ctx: Ctx,
+  params: { invoiceId: string; voidDate: string; totalAmount: number },
+) {
+  if (params.totalAmount <= 0) return;
+  return postJournalEntry(tx, {
+    tenantId: ctx.tenantId,
+    branchId: ctx.branchId,
+    entryDate: params.voidDate,
+    referenceType: "sales_invoice",
+    referenceId: params.invoiceId,
+    createdByUserId: ctx.userId,
+    lines: [
+      { accountCode: "4000", debit: params.totalAmount, description: "Sales invoice voided" },
+      { accountCode: "1100", credit: params.totalAmount, description: "Sales invoice voided" },
+    ],
+  });
+}
+
 /** Delivery: goods physically leave the warehouse — this is what recognizes COGS, at the warehouse's WAC. */
 export async function postDeliveryJournal(
   tx: DbTx,
@@ -144,10 +187,30 @@ export async function postDeliveryJournal(
 export async function postSalesPaymentJournal(
   tx: DbTx,
   ctx: Ctx,
-  params: { paymentId: string; paymentDate: string; amount: number; method: "cash" | "bank" | "cheque" },
+  params: {
+    paymentId: string;
+    paymentDate: string;
+    amount: number;
+    method: "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex" | "cod" | "gift_voucher";
+  },
 ) {
   if (params.amount <= 0) return;
-  const debitAccount = params.method === "cheque" ? "1300" : params.method === "bank" ? "1010" : "1000";
+  // A gift-voucher tender settles the receivable out of the liability raised when the
+  // voucher was sold, not out of cash/bank — see issueGiftVoucher's own journal entry.
+  const debitAccount =
+    params.method === "gift_voucher"
+      ? "2400"
+      : params.method === "cheque"
+        ? "1300"
+        : params.method === "bank" ||
+            params.method === "card" ||
+            params.method === "online" ||
+            params.method === "koko" ||
+            params.method === "mintpay" ||
+            params.method === "payzy" ||
+            params.method === "amex"
+          ? "1010"
+          : "1000";
   return postJournalEntry(tx, {
     tenantId: ctx.tenantId,
     branchId: ctx.branchId,
@@ -158,6 +221,46 @@ export async function postSalesPaymentJournal(
     lines: [
       { accountCode: debitAccount, debit: params.amount, description: "Customer receipt" },
       { accountCode: "1100", credit: params.amount, description: "Customer receipt" },
+    ],
+  });
+}
+
+/**
+ * Selling a gift voucher raises a liability (it's cash in hand for goods
+ * not yet delivered) rather than revenue — Sales Revenue is only recognized
+ * when the voucher is later redeemed against an actual sale, via the
+ * ordinary sales-invoice journal (the redemption itself just settles that
+ * invoice's receivable out of this liability — see postSalesPaymentJournal's
+ * "gift_voucher" case).
+ */
+export async function postGiftVoucherIssueJournal(
+  tx: DbTx,
+  ctx: Ctx,
+  params: { voucherId: string; issueDate: string; amount: number; method: "cash" | "bank" | "cheque" | "card" | "online" | "koko" | "mintpay" | "payzy" | "amex" },
+) {
+  if (params.amount <= 0) return;
+  const debitAccount =
+    params.method === "cheque"
+      ? "1300"
+      : params.method === "bank" ||
+          params.method === "card" ||
+          params.method === "online" ||
+          params.method === "koko" ||
+          params.method === "mintpay" ||
+          params.method === "payzy" ||
+          params.method === "amex"
+        ? "1010"
+        : "1000";
+  return postJournalEntry(tx, {
+    tenantId: ctx.tenantId,
+    branchId: ctx.branchId,
+    entryDate: params.issueDate,
+    referenceType: "gift_voucher_issue",
+    referenceId: params.voucherId,
+    createdByUserId: ctx.userId,
+    lines: [
+      { accountCode: debitAccount, debit: params.amount, description: "Gift voucher issued" },
+      { accountCode: "2400", credit: params.amount, description: "Gift voucher issued" },
     ],
   });
 }

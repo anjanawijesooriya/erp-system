@@ -12,3 +12,4 @@ build/
 coverage/
 .drizzle/
 pgdata/
+storage/

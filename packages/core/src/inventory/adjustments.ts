@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { stockAdjustments, stockAdjustmentLines } from "@erp/db/schema";
 import { postMovement } from "./movements";
+import { getAccessibleWarehouseIds } from "./warehouses";
 import type { AdjustmentInput } from "./schemas";
 
 export async function createAdjustment(tenantId: string, userId: string, input: AdjustmentInput) {
@@ -13,6 +14,7 @@ export async function createAdjustment(tenantId: string, userId: string, input: 
         warehouseId: input.warehouseId,
         reason: input.reason,
         note: input.note,
+        tradeInCreditAmount: input.tradeInCreditAmount?.toString(),
         createdByUserId: userId,
       })
       .returning();
@@ -47,10 +49,15 @@ export async function createAdjustment(tenantId: string, userId: string, input: 
   });
 }
 
-export async function listAdjustments(tenantId: string) {
-  return db.query.stockAdjustments.findMany({
+/** `branchIds`: the caller's accessible branches; `null`/omitted means unrestricted. */
+export async function listAdjustments(tenantId: string, branchIds?: string[] | null) {
+  const rows = await db.query.stockAdjustments.findMany({
     where: eq(stockAdjustments.tenantId, tenantId),
     orderBy: (a, { desc }) => [desc(a.createdAt)],
     with: { lines: true, warehouse: true },
   });
+
+  if (!branchIds) return rows;
+  const accessibleWarehouseIds = new Set(await getAccessibleWarehouseIds(tenantId, branchIds));
+  return rows.filter((a) => accessibleWarehouseIds.has(a.warehouseId));
 }

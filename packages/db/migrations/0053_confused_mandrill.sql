@@ -1,0 +1,2 @@
+CREATE TYPE "public"."delivery_status" AS ENUM('dispatched', 'delivered', 'returned');--> statement-breakpoint
+ALTER TABLE "deliveries" ADD COLUMN "status" "delivery_status" DEFAULT 'dispatched' NOT NULL;

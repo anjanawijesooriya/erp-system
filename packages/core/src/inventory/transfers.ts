@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@erp/db";
 import { stockTransfers, stockTransferLines } from "@erp/db/schema";
 import { postMovement } from "./movements";
+import { getAccessibleWarehouseIds } from "./warehouses";
 import type { TransferInput } from "./schemas";
 
 /**
@@ -71,10 +72,22 @@ export async function createTransfer(tenantId: string, userId: string, input: Tr
   });
 }
 
-export async function listTransfers(tenantId: string) {
-  return db.query.stockTransfers.findMany({
+/**
+ * `branchIds`: the caller's accessible branches (from
+ * `getUserAccessibleBranchIds`); `null`/omitted means unrestricted. A
+ * transfer touches two warehouses (each with its own branch), so it's kept
+ * if either side is in scope.
+ */
+export async function listTransfers(tenantId: string, branchIds?: string[] | null) {
+  const rows = await db.query.stockTransfers.findMany({
     where: eq(stockTransfers.tenantId, tenantId),
     orderBy: (t, { desc }) => [desc(t.createdAt)],
     with: { lines: true, fromWarehouse: true, toWarehouse: true },
   });
+
+  if (!branchIds) return rows;
+  const accessibleWarehouseIds = new Set(await getAccessibleWarehouseIds(tenantId, branchIds));
+  return rows.filter(
+    (t) => accessibleWarehouseIds.has(t.fromWarehouseId) || accessibleWarehouseIds.has(t.toWarehouseId),
+  );
 }

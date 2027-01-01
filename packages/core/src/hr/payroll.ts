@@ -30,6 +30,7 @@ export async function runPayroll(
   userId: string,
   periodYear: number,
   periodMonth: number,
+  employeeIds?: string[],
 ) {
   return db.transaction(async (tx) => {
     const existing = await tx.query.payrollRuns.findFirst({
@@ -42,7 +43,13 @@ export async function runPayroll(
     });
     if (existing) throw new PayrollAlreadyRunError(periodYear, periodMonth);
 
-    const activeEmployees = await listActiveEmployees(tenantId, branchId);
+    const allActiveEmployees = await listActiveEmployees(tenantId, branchId);
+    // `employeeIds` lets the caller leave someone out of this month's run
+    // (e.g. unpaid leave) without having to terminate them; omitted, every
+    // active employee at the branch is paid, same as before this existed.
+    const activeEmployees = employeeIds
+      ? allActiveEmployees.filter((e) => employeeIds.includes(e.id))
+      : allActiveEmployees;
     if (activeEmployees.length === 0) {
       throw new Error("No active employees at this branch to run payroll for");
     }
@@ -135,6 +142,10 @@ export async function markPayrollPaid(
   payrollRunId: string,
   payFromAccountCode: "1000" | "1010",
 ) {
+  if (payFromAccountCode !== "1000" && payFromAccountCode !== "1010") {
+    throw new Error("Payment account must be Cash or Bank");
+  }
+
   return db.transaction(async (tx) => {
     const run = await tx.query.payrollRuns.findFirst({
       where: and(eq(payrollRuns.id, payrollRunId), eq(payrollRuns.tenantId, tenantId)),
@@ -174,5 +185,12 @@ export async function listPayrollRuns(tenantId: string) {
     where: eq(payrollRuns.tenantId, tenantId),
     with: { branch: true, lines: { with: { employee: true } } },
     orderBy: (t, { desc }) => [desc(t.periodYear), desc(t.periodMonth)],
+  });
+}
+
+export async function getPayrollRun(tenantId: string, payrollRunId: string) {
+  return db.query.payrollRuns.findFirst({
+    where: and(eq(payrollRuns.tenantId, tenantId), eq(payrollRuns.id, payrollRunId)),
+    with: { branch: true, lines: { with: { employee: true } } },
   });
 }

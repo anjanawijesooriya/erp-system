@@ -1,7 +1,7 @@
 import { relations } from "drizzle-orm";
 import { boolean, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { tenants, branches } from "./tenants";
-import { users } from "./users";
+import { users, loginEvents } from "./users";
 
 /**
  * A role groups permissions, e.g. "Cashier", "Accountant", "Branch Manager".
@@ -80,6 +80,7 @@ export const rolePermissionsRelations = relations(rolePermissions, ({ one }) => 
 
 export const usersRolesRelations = relations(users, ({ many }) => ({
   roles: many(userRoles),
+  loginEvents: many(loginEvents),
 }));
 
 export const userRolesRelations = relations(userRoles, ({ one }) => ({

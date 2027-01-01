@@ -16,13 +16,24 @@
     "./sales": "./src/sales/index.ts",
     "./reports": "./src/reports/index.ts",
     "./plans": "./src/plans/index.ts",
+    "./plans/plan-tiers": "./src/plans/plan-tiers.ts",
+    "./plans/plan-pricing": "./src/plans/plan-pricing.ts",
     "./tenants": "./src/tenants/index.ts",
     "./platform-admin": "./src/platform-admin/index.ts",
     "./pilot": "./src/pilot/index.ts",
     "./hr": "./src/hr/index.ts",
     "./manufacturing": "./src/manufacturing/index.ts",
     "./ecommerce": "./src/ecommerce/index.ts",
-    "./accountant-portal": "./src/accountant-portal/index.ts"
+    "./accountant-portal": "./src/accountant-portal/index.ts",
+    "./pos": "./src/pos/index.ts",
+    "./custom-fields": "./src/custom-fields/index.ts",
+    "./custom-fields/constants": "./src/custom-fields/constants.ts",
+    "./dashboard": "./src/dashboard/index.ts",
+    "./dashboard/constants": "./src/dashboard/constants.ts",
+    "./recycle-bin": "./src/recycle-bin/index.ts",
+    "./recycle-bin/constants": "./src/recycle-bin/constants.ts",
+    "./documents": "./src/documents/index.ts",
+    "./notifications": "./src/notifications/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -31,9 +42,11 @@
   },
   "dependencies": {
     "@erp/db": "*",
+    "@vercel/blob": "^3.0.1",
     "bcryptjs": "^2.4.3",
     "drizzle-orm": "^0.38.3",
     "exceljs": "^4.4.0",
+    "resend": "^6.51.2",
     "zod": "^3.24.1"
   },
   "devDependencies": {

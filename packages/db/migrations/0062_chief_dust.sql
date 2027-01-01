@@ -1,0 +1,2 @@
+ALTER TABLE "sales_invoices" ADD COLUMN "warehouse_id" uuid;--> statement-breakpoint
+ALTER TABLE "sales_invoices" ADD CONSTRAINT "sales_invoices_warehouse_id_warehouses_id_fk" FOREIGN KEY ("warehouse_id") REFERENCES "public"."warehouses"("id") ON DELETE set null ON UPDATE no action;

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertex ERP — Platform admin sign in</title>
+<style>
+  body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:#101323;color:#101323}
+  a{color:#8B93FF;text-decoration:none}
+  a:hover{color:#B4B9FF;text-decoration:underline}
+</style>
+</head>
+<body>
+
+<div style="min-height:900px;width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:40px;background:radial-gradient(ellipse at top,#1D2142 0%,#101323 60%)">
+  <div style="width:100%;max-width:420px;background:#171A33;border-radius:18px;border:1px solid #2A2E54;box-shadow:0 24px 48px -12px rgba(0,0,0,0.5);padding:44px;display:flex;flex-direction:column;gap:24px;box-sizing:border-box">
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="1" y="1" width="22" height="22" rx="6" fill="#4338CA"/>
+        <path d="M7 15.5L12 7l5 8.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <div style="font-size:18px;font-weight:700;color:#fff">Platform admin</div>
+        <div style="font-size:12.5px;color:#8B90B8;margin-top:2px">Internal access only</div>
+      </div>
+    </div>
+
+    <form style="display:flex;flex-direction:column;gap:16px" onsubmit="return false">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label for="aemail" style="font-size:13px;font-weight:600;color:#C3C7E3">Email address</label>
+        <input id="aemail" type="email" placeholder="you@vertex-internal.com" style="height:44px;border-radius:10px;border:1px solid #2A2E54;background:#101323;color:#fff;padding:0 14px;font-size:14px;outline:none;box-sizing:border-box;font-family:inherit" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <label for="apw" style="font-size:13px;font-weight:600;color:#C3C7E3">Password</label>
+        <input id="apw" type="password" placeholder="••••••••" style="height:44px;border-radius:10px;border:1px solid #2A2E54;background:#101323;color:#fff;padding:0 14px;font-size:14px;outline:none;box-sizing:border-box;font-family:inherit" />
+      </div>
+      <a href="admin-dashboard.html" style="height:46px;border-radius:10px;background:#4338CA;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600">
+        Sign in
+      </a>
+    </form>
+
+    <p style="margin:0;font-size:11.5px;color:#6B7094;text-align:center;line-height:1.5">This console manages every tenant on the platform. Access is logged and restricted to the operations team.</p>
+  </div>
+</div>
+</body>
+</html>

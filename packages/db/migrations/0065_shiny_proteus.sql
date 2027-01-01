@@ -1,0 +1,2 @@
+ALTER TABLE "bank_accounts" ADD COLUMN "branch_id" uuid;--> statement-breakpoint
+ALTER TABLE "bank_accounts" ADD CONSTRAINT "bank_accounts_branch_id_branches_id_fk" FOREIGN KEY ("branch_id") REFERENCES "public"."branches"("id") ON DELETE set null ON UPDATE no action;

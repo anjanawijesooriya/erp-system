@@ -27,6 +27,8 @@ export const quotations = pgTable("quotations", {
   quoteDate: date("quote_date").notNull(),
   validUntil: date("valid_until"),
   note: text("note"),
+  discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+  extraChargeAmount: numeric("extra_charge_amount", { precision: 14, scale: 4 }).notNull().default("0"),
   createdByUserId: uuid("created_by_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
@@ -65,6 +67,8 @@ export const salesOrders = pgTable("sales_orders", {
   status: salesOrderStatusEnum("status").notNull().default("open"),
   orderDate: date("order_date").notNull(),
   note: text("note"),
+  discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+  extraChargeAmount: numeric("extra_charge_amount", { precision: 14, scale: 4 }).notNull().default("0"),
   createdByUserId: uuid("created_by_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
@@ -107,10 +111,13 @@ export const salesInvoices = pgTable("sales_invoices", {
   branchId: uuid("branch_id")
     .notNull()
     .references(() => branches.id, { onDelete: "restrict" }),
+  warehouseId: uuid("warehouse_id").references(() => warehouses.id, { onDelete: "set null" }),
   customerId: uuid("customer_id")
     .notNull()
     .references(() => customers.id, { onDelete: "restrict" }),
   salesOrderId: uuid("sales_order_id").references(() => salesOrders.id, { onDelete: "set null" }),
+  /** Job-costing tag (see packages/core/src/sales/costing-projects.ts). No FK — costingProjects lives in verticals2.ts, which itself imports salesInvoices, so a reference back would be circular; validity is checked in core (createSalesInvoice/updateSalesInvoiceProject) instead. */
+  projectId: uuid("project_id"),
   docNumber: text("doc_number").notNull(),
   invoiceDate: date("invoice_date").notNull(),
   dueDate: date("due_date").notNull(),
@@ -140,7 +147,10 @@ export const salesInvoiceLines = pgTable("sales_invoice_lines", {
 
 /** Posts immediately (no draft state), like a GRN — each line writes a
  * "sales" stock movement out of the warehouse at the current weighted-
- * average cost. */
+ * average cost. `status` is tracking-only (the stock movement already
+ * happened at creation, unlike a pre-shipment "packing" stage). */
+export const deliveryStatusEnum = pgEnum("delivery_status", ["dispatched", "delivered", "returned"]);
+
 export const deliveries = pgTable("deliveries", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id")
@@ -158,6 +168,7 @@ export const deliveries = pgTable("deliveries", {
   invoiceId: uuid("invoice_id").references(() => salesInvoices.id, { onDelete: "set null" }),
   docNumber: text("doc_number").notNull(),
   deliveryDate: date("delivery_date").notNull(),
+  status: deliveryStatusEnum("status").notNull().default("dispatched"),
   note: text("note"),
   createdByUserId: uuid("created_by_user_id")
     .notNull()
@@ -258,6 +269,26 @@ export const salesReturnLines = pgTable("sales_return_lines", {
   unitPrice: numeric("unit_price", { precision: 14, scale: 4 }).notNull(), // credit value per unit
 });
 
+/**
+ * Applies a sales return's credit value against the invoice it was raised
+ * against — without this, a return reduces the GL's Accounts Receivable
+ * control account (see postSalesReturnJournal) but never the specific
+ * invoice's balance, so Receivables Aging would keep showing the
+ * pre-return amount. Mirrors supplier_invoice_credits on the purchasing
+ * side. No tenantId column — scoped transitively through invoiceId/returnId.
+ */
+export const salesInvoiceCredits = pgTable("sales_invoice_credits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  returnId: uuid("return_id")
+    .notNull()
+    .references(() => salesReturns.id, { onDelete: "cascade" }),
+  invoiceId: uuid("invoice_id")
+    .notNull()
+    .references(() => salesInvoices.id, { onDelete: "restrict" }),
+  amountApplied: numeric("amount_applied", { precision: 14, scale: 4 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // --- Relations -------------------------------------------------------
 
 export const quotationsRelations = relations(quotations, ({ many, one }) => ({
@@ -289,7 +320,10 @@ export const salesOrderLinesRelations = relations(salesOrderLines, ({ one }) => 
 export const salesInvoicesRelations = relations(salesInvoices, ({ many, one }) => ({
   lines: many(salesInvoiceLines),
   allocations: many(salesPaymentAllocations),
+  credits: many(salesInvoiceCredits),
   customer: one(customers, { fields: [salesInvoices.customerId], references: [customers.id] }),
+  branch: one(branches, { fields: [salesInvoices.branchId], references: [branches.id] }),
+  warehouse: one(warehouses, { fields: [salesInvoices.warehouseId], references: [warehouses.id] }),
 }));
 
 export const salesInvoiceLinesRelations = relations(salesInvoiceLines, ({ one }) => ({
@@ -333,8 +367,10 @@ export const salesPaymentAllocationsRelations = relations(salesPaymentAllocation
 
 export const salesReturnsRelations = relations(salesReturns, ({ many, one }) => ({
   lines: many(salesReturnLines),
+  credits: many(salesInvoiceCredits),
   customer: one(customers, { fields: [salesReturns.customerId], references: [customers.id] }),
   warehouse: one(warehouses, { fields: [salesReturns.warehouseId], references: [warehouses.id] }),
+  invoice: one(salesInvoices, { fields: [salesReturns.invoiceId], references: [salesInvoices.id] }),
 }));
 
 export const salesReturnLinesRelations = relations(salesReturnLines, ({ one }) => ({
@@ -343,4 +379,9 @@ export const salesReturnLinesRelations = relations(salesReturnLines, ({ one }) =
     fields: [salesReturnLines.productVariantId],
     references: [productVariants.id],
   }),
+}));
+
+export const salesInvoiceCreditsRelations = relations(salesInvoiceCredits, ({ one }) => ({
+  salesReturn: one(salesReturns, { fields: [salesInvoiceCredits.returnId], references: [salesReturns.id] }),
+  invoice: one(salesInvoices, { fields: [salesInvoiceCredits.invoiceId], references: [salesInvoices.id] }),
 }));

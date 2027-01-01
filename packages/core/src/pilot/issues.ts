@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@erp/db";
 import { pilotIssues } from "@erp/db/schema";
@@ -26,22 +26,51 @@ export async function reportIssue(tenantId: string, userId: string, input: Issue
   return row;
 }
 
-export async function listIssues(tenantId: string) {
+export async function listIssues(tenantId: string, branchId?: string) {
   return db.query.pilotIssues.findMany({
-    where: eq(pilotIssues.tenantId, tenantId),
+    where: branchId
+      ? and(eq(pilotIssues.tenantId, tenantId), or(eq(pilotIssues.branchId, branchId), isNull(pilotIssues.branchId)))
+      : eq(pilotIssues.tenantId, tenantId),
     orderBy: [desc(pilotIssues.createdAt)],
     with: { branch: true, reportedBy: true },
   });
 }
 
-export async function updateIssueStatus(
-  tenantId: string,
-  issueId: string,
-  status: "open" | "in_progress" | "resolved" | "closed",
-) {
+export async function getIssue(tenantId: string, issueId: string) {
+  return db.query.pilotIssues.findFirst({
+    where: and(eq(pilotIssues.id, issueId), eq(pilotIssues.tenantId, tenantId)),
+  });
+}
+
+export class InvalidIssueTransitionError extends Error {
+  constructor(from: string) {
+    super(
+      from === "resolved"
+        ? "Something went wrong — please refresh and try again."
+        : `This issue is "${from.replace("_", " ")}" — only your platform admin can move it forward. Once it's resolved, you can confirm the fix or reopen it.`,
+    );
+    this.name = "InvalidIssueTransitionError";
+  }
+}
+
+/**
+ * Tenant side of the issue workflow: report it, then once an admin marks it
+ * resolved, confirm the fix (closing it) or reopen it if it isn't actually
+ * fixed. Every other transition (open -> in_progress -> resolved) belongs to
+ * whoever is working the issue — see updateIssueStatusAsAdmin.
+ */
+export async function updateIssueStatus(tenantId: string, issueId: string, status: "open" | "closed") {
+  const existing = await db.query.pilotIssues.findFirst({
+    where: and(eq(pilotIssues.id, issueId), eq(pilotIssues.tenantId, tenantId)),
+  });
+  if (!existing) throw new Error("Issue not found");
+  if (existing.status !== "resolved") {
+    throw new InvalidIssueTransitionError(existing.status);
+  }
+
   const [row] = await db
     .update(pilotIssues)
-    .set({ status, resolvedAt: status === "resolved" || status === "closed" ? new Date() : null })
+    .set({ status, resolvedAt: status === "closed" ? existing.resolvedAt : null })
     .where(and(eq(pilotIssues.id, issueId), eq(pilotIssues.tenantId, tenantId)))
     .returning();
   return row;

@@ -4,6 +4,8 @@ import { branches, tenants } from "./tenants";
 import { ledgerAccounts } from "./accounts";
 import { users } from "./users";
 import { customers, suppliers } from "./parties";
+import { accountants } from "./accountant-portal";
+import { costingProjects } from "./verticals2";
 
 // --- Journal entries -------------------------------------------------------
 
@@ -31,10 +33,23 @@ export const journalEntries = pgTable("journal_entries", {
   referenceType: text("reference_type").notNull(),
   referenceId: uuid("reference_id"),
   memo: text("memo"),
+  /** Job-costing tag — set on "expense" entries from the Projects screen (see packages/core/src/accounting/expenses.ts); untouched by every other posting path. */
+  projectId: uuid("project_id").references(() => costingProjects.id, { onDelete: "set null" }),
   reversalOfEntryId: uuid("reversal_of_entry_id"),
-  createdByUserId: uuid("created_by_user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "restrict" }),
+  // Exactly one of createdByUserId / createdByAccountantId is set (enforced
+  // in postJournalEntry, not a DB constraint — same reasoning as the
+  // debit=credit balance check above). An accountant with posting access
+  // (see accountant_tenant_links.canPostJournals) isn't a row in this
+  // tenant's `users` table — they're cross-tenant, see schema/accountant-portal.ts
+  // — so they need their own nullable FK here instead.
+  createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "restrict" }),
+  createdByAccountantId: uuid("created_by_accountant_id").references(() => accountants.id, { onDelete: "set null" }),
+  // Snapshot of the accountant's email at posting time: survives both
+  // `createdByAccountantId` going null (set-null above) and the accountant
+  // row itself being deleted once fully unlinked (see
+  // unlinkAccountantFromTenant) — so "who posted this" stays answerable
+  // in the audit trail even after that.
+  createdByAccountantEmail: text("created_by_accountant_email"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -107,6 +122,39 @@ export const cheques = pgTable("cheques", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// --- Bank accounts -------------------------------------------------------
+
+export const bankAccountTypeEnum = pgEnum("bank_account_type", ["bank", "cash"]);
+
+/**
+ * Friendly metadata (bank name, branch, account number) on top of a
+ * ledger account, so reconciliation and cheque/payment forms can offer a
+ * named picker ("Commercial Bank — Current A/C ****1234") instead of
+ * asking the user to remember a chart-of-accounts code. The GL code
+ * remains the source of truth for balances; this table is 1:1 with the
+ * `ledgerAccounts` row it describes.
+ */
+export const bankAccounts = pgTable("bank_accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  ledgerAccountId: uuid("ledger_account_id")
+    .notNull()
+    .references(() => ledgerAccounts.id, { onDelete: "restrict" }),
+  /** Null = shared across all branches (today's default). Set = this account is dedicated to one branch. */
+  branchId: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+  accountType: bankAccountTypeEnum("account_type").notNull().default("bank"),
+  name: text("name").notNull(),
+  bankName: text("bank_name"),
+  branchName: text("branch_name"),
+  accountNumber: text("account_number"),
+  openingBalance: numeric("opening_balance", { precision: 14, scale: 4 }).notNull().default("0"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // --- Bank reconciliation -------------------------------------------------------
 
 export const bankReconciliations = pgTable("bank_reconciliations", {
@@ -155,6 +203,14 @@ export const journalEntryLinesRelations = relations(journalEntryLines, ({ one })
 export const chequesRelations = relations(cheques, ({ one }) => ({
   customer: one(customers, { fields: [cheques.customerId], references: [customers.id] }),
   supplier: one(suppliers, { fields: [cheques.supplierId], references: [suppliers.id] }),
+}));
+
+export const bankAccountsRelations = relations(bankAccounts, ({ one }) => ({
+  ledgerAccount: one(ledgerAccounts, {
+    fields: [bankAccounts.ledgerAccountId],
+    references: [ledgerAccounts.id],
+  }),
+  branch: one(branches, { fields: [bankAccounts.branchId], references: [branches.id] }),
 }));
 
 export const bankReconciliationsRelations = relations(bankReconciliations, ({ many, one }) => ({

@@ -47,6 +47,15 @@ export async function deactivateChannel(tenantId: string, channelId: string) {
   return row;
 }
 
+export async function reactivateChannel(tenantId: string, channelId: string) {
+  const [row] = await db
+    .update(salesChannels)
+    .set({ isActive: true })
+    .where(and(eq(salesChannels.id, channelId), eq(salesChannels.tenantId, tenantId)))
+    .returning();
+  return row;
+}
+
 export async function linkChannelProduct(tenantId: string, channelId: string, productVariantId: string, externalSku: string) {
   const channel = await db.query.salesChannels.findFirst({
     where: and(eq(salesChannels.id, channelId), eq(salesChannels.tenantId, tenantId)),
@@ -88,7 +97,7 @@ export async function getChannelProductFeed(apiKey: string) {
 
   const links = await db.query.channelProductLinks.findMany({
     where: eq(channelProductLinks.channelId, channel.id),
-    with: { productVariant: true },
+    with: { productVariant: { with: { product: true } } },
   });
   if (links.length === 0) return [];
 
@@ -102,7 +111,10 @@ export async function getChannelProductFeed(apiKey: string) {
 
   return links.map((link) => ({
     externalSku: link.externalSku,
-    name: link.productVariant.name,
+    name:
+      link.productVariant.name && link.productVariant.name !== "Default"
+        ? `${link.productVariant.product.name} — ${link.productVariant.name}`
+        : link.productVariant.product.name,
     sellingPrice: Number(link.productVariant.sellingPrice),
     stockOnHand: stockByVariant.get(link.productVariantId) ?? 0,
   }));

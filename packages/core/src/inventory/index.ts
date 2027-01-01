@@ -6,3 +6,5 @@ export * from "./adjustments";
 export * from "./stock-counts";
 export * from "./reorder";
 export * from "./stock-levels";
+export * from "./material-issues";
+export * from "./supplier-material-issues";

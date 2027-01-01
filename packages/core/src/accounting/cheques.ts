@@ -17,29 +17,60 @@ export const chequeInput = z.object({
 });
 export type ChequeInput = z.infer<typeof chequeInput>;
 
+/**
+ * Recording a cheque isn't just a note — a received cheque stands in for
+ * cash already owed (it moves the amount out of Accounts Receivable into
+ * PDC Receivable), and an issued cheque stands in for a bill already owed
+ * (out of Accounts Payable into PDC Payable). Without this, `updateChequeStatus`'s
+ * "clear" step would manufacture cash/bank movement with nothing to back it —
+ * PDC Receivable/Payable would only ever get credited, never debited.
+ */
 export async function recordCheque(tenantId: string, userId: string, input: ChequeInput) {
-  const [row] = await db
-    .insert(cheques)
-    .values({
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(cheques)
+      .values({
+        tenantId,
+        branchId: input.branchId,
+        direction: input.direction,
+        customerId: input.customerId,
+        supplierId: input.supplierId,
+        chequeNumber: input.chequeNumber,
+        bankName: input.bankName,
+        chequeDate: input.chequeDate,
+        amount: input.amount.toString(),
+        note: input.note,
+        createdByUserId: userId,
+      })
+      .returning();
+    if (!row) throw new Error("Failed to record cheque");
+
+    await postJournalEntry(tx, {
       tenantId,
       branchId: input.branchId,
-      direction: input.direction,
-      customerId: input.customerId,
-      supplierId: input.supplierId,
-      chequeNumber: input.chequeNumber,
-      bankName: input.bankName,
-      chequeDate: input.chequeDate,
-      amount: input.amount.toString(),
-      note: input.note,
+      entryDate: input.chequeDate,
+      referenceType: "cheque_recorded",
+      referenceId: row.id,
       createdByUserId: userId,
-    })
-    .returning();
-  return row;
+      lines:
+        input.direction === "received"
+          ? [
+              { accountCode: "1300", debit: input.amount, description: `Cheque ${input.chequeNumber} received` },
+              { accountCode: "1100", credit: input.amount, description: `Cheque ${input.chequeNumber} received` },
+            ]
+          : [
+              { accountCode: "2000", debit: input.amount, description: `Cheque ${input.chequeNumber} issued` },
+              { accountCode: "2200", credit: input.amount, description: `Cheque ${input.chequeNumber} issued` },
+            ],
+    });
+
+    return row;
+  });
 }
 
-export async function listCheques(tenantId: string) {
+export async function listCheques(tenantId: string, branchId?: string) {
   return db.query.cheques.findMany({
-    where: eq(cheques.tenantId, tenantId),
+    where: branchId ? and(eq(cheques.tenantId, tenantId), eq(cheques.branchId, branchId)) : eq(cheques.tenantId, tenantId),
     orderBy: [desc(cheques.chequeDate)],
     with: { customer: true, supplier: true },
   });

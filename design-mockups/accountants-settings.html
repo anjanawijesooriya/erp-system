@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertex ERP — Linked accountants</title>
+<style>
+  body{margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;background:#F6F7FB;color:#101323}
+  a{color:#4338CA;text-decoration:none}
+  a:hover{color:#352C9B}
+  .card{background:#fff;border:1px solid #E4E7EC;border-radius:14px}
+  .btn-primary{background:#4338CA;color:#fff}
+  .row:hover{background:#FAFAFD}
+  input,select{font-family:inherit}
+  code{background:#F2F4F7;border-radius:5px;padding:1px 6px;font-size:12.5px}
+</style>
+</head>
+<body>
+
+<div style="min-height:1200px;width:100%;box-sizing:border-box;background:#F6F7FB">
+
+  <header style="height:64px;background:#fff;border-bottom:1px solid #E4E7EC;display:flex;align-items:center;justify-content:space-between;padding:0 28px;box-sizing:border-box">
+    <div style="display:flex;align-items:center;gap:16px">
+      <a href="settings.html" aria-label="Back" style="width:34px;height:34px;border-radius:9px;border:1px solid #E4E7EC;display:flex;align-items:center;justify-content:center;color:#475467">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <div style="font-size:13.5px;color:#98A2B3;display:flex;align-items:center;gap:6px">
+        <span>Settings</span><span>/</span><span style="color:#1D2130;font-weight:600">Linked accountants</span>
+      </div>
+    </div>
+    <div style="width:34px;height:34px;border-radius:50%;background:#4338CA;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">IM</div>
+  </header>
+
+  <main style="max-width:1000px;margin:0 auto;padding:32px 24px 64px;display:flex;flex-direction:column;gap:20px;box-sizing:border-box">
+
+    <div>
+      <h1 style="margin:0 0 4px;font-size:22px;font-weight:700;letter-spacing:-0.01em">Linked accountants</h1>
+      <p style="margin:0;font-size:13.5px;color:#6B7280;max-width:680px;line-height:1.6">An accountant you invite here signs in separately at <code>/accountant/login</code>, and can switch between every company that's invited them from one dashboard. Their access is view-only.</p>
+    </div>
+
+    <section class="card" style="padding:22px;display:flex;flex-direction:column;gap:16px">
+      <h3 style="margin:0;font-size:14.5px;font-weight:700">Invite an accountant</h3>
+      <div style="display:flex;gap:14px;align-items:end">
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+          <label style="font-size:12.5px;font-weight:600;color:#344054">Email address</label>
+          <input type="email" placeholder="accountant@firm.lk" style="height:42px;border-radius:9px;border:1px solid #D0D5DD;padding:0 13px;font-size:13.5px;box-sizing:border-box" />
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+          <label style="font-size:12.5px;font-weight:600;color:#344054">Access level</label>
+          <select style="height:42px;border-radius:9px;border:1px solid #D0D5DD;padding:0 13px;font-size:13.5px;background:#fff"><option>View only</option></select>
+        </div>
+        <button type="button" class="btn-primary" style="height:42px;padding:0 20px;border-radius:9px;border:none;font-size:13.5px;font-weight:600;cursor:pointer;font-family:inherit">Send invite</button>
+      </div>
+    </section>
+
+    <section class="card" style="display:flex;flex-direction:column;overflow:hidden">
+      <div style="padding:16px 20px;border-bottom:1px solid #E4E7EC">
+        <h3 style="margin:0;font-size:14.5px;font-weight:700">Linked accountants</h3>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr 0.8fr;padding:12px 20px;font-size:11.5px;font-weight:700;color:#98A2B3;letter-spacing:0.04em;text-transform:uppercase;border-bottom:1px solid #EEF0F3;background:#FAFAFC">
+        <span>Accountant</span><span>Invited</span><span>Last active</span><span></span>
+      </div>
+      <div class="row" style="display:grid;grid-template-columns:2fr 1fr 1fr 0.8fr;padding:13px 20px;font-size:13.5px;align-items:center;border-bottom:1px solid #F3F4F7">
+        <span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#1D6FD1;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">NK</span>nadeeka.k@ledgerpartners.lk</span>
+        <span style="color:#667085">Jun 2, 2026</span><span style="color:#667085">Jul 16, 2026</span>
+        <button type="button" style="height:30px;padding:0 12px;border-radius:7px;border:1px solid #FCA5A5;background:#fff;color:#C0362C;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit">Unlink</button>
+      </div>
+      <div class="row" style="display:grid;grid-template-columns:2fr 1fr 1fr 0.8fr;padding:13px 20px;font-size:13.5px;align-items:center">
+        <span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#98A2B3;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700">PW</span>priyanka.w@auditpro.lk</span>
+        <span style="color:#667085">Jul 10, 2026</span><span style="color:#98A2B3">Not yet signed in</span>
+        <button type="button" style="height:30px;padding:0 12px;border-radius:7px;border:1px solid #FCA5A5;background:#fff;color:#C0362C;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit">Unlink</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+</body>
+</html>

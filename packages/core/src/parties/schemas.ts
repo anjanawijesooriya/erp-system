@@ -11,3 +11,14 @@ export const partyInput = z.object({
   creditTermDays: z.coerce.number().int().nonnegative().optional().default(0),
 });
 export type PartyInput = z.infer<typeof partyInput>;
+
+export const advancedCustomerInput = partyInput.extend({
+  pricingCategory: z.enum(["retail", "wholesale"]).optional().default("retail"),
+  customerCategory: z.string().max(100).optional(),
+  distributionRoute: z.string().max(100).optional(),
+  customerIndexNumber: z.string().max(60).optional(),
+  defaultDiscountPercent: z.coerce.number().min(0).max(100).optional().default(0),
+  gpsLat: z.coerce.number().min(-90).max(90).optional(),
+  gpsLng: z.coerce.number().min(-180).max(180).optional(),
+});
+export type AdvancedCustomerInput = z.infer<typeof advancedCustomerInput>;

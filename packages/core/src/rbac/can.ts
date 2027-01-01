@@ -32,6 +32,39 @@ export async function can(
   return rows.length > 0;
 }
 
+/**
+ * The branch(es) a user is allowed to see/act on, independent of any single
+ * permission: the union of every `userRoles` row's `branchId`. `null` means
+ * unrestricted (the user holds at least one role assignment with
+ * `branchId = null`, i.e. tenant-wide) — callers should treat that as "don't
+ * filter". Otherwise returns the specific branch IDs to filter by.
+ */
+export async function getUserAccessibleBranchIds(userId: string): Promise<string[] | null> {
+  const rows = await db
+    .select({ branchId: userRoles.branchId })
+    .from(userRoles)
+    .where(eq(userRoles.userId, userId));
+
+  if (rows.some((r) => r.branchId === null)) return null;
+
+  return [...new Set(rows.map((r) => r.branchId as string))];
+}
+
+/**
+ * Like assertCan, but also requires the permission come from an
+ * unrestricted (tenant-wide) role assignment. For resources with no
+ * branchId of their own — suppliers, products — a user limited to one
+ * branch shouldn't be able to create/edit/delete master data every other
+ * branch depends on too, even though `can()` alone would grant it (it
+ * only checks branch scope when a branchId is passed in).
+ */
+export async function assertCanTenantWide(userId: string, permission: PermissionKey): Promise<void> {
+  await assertCan(userId, permission);
+  if ((await getUserAccessibleBranchIds(userId)) !== null) {
+    throw new ForbiddenError(permission);
+  }
+}
+
 export class ForbiddenError extends Error {
   constructor(permission: string) {
     super(`Missing permission: ${permission}`);

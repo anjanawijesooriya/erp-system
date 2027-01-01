@@ -2,7 +2,7 @@ import { relations } from "drizzle-orm";
 import { boolean, jsonb, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { tenants } from "./tenants";
 import { productVariants } from "./catalog";
-import { salesOrders } from "./sales";
+import { salesOrders, salesInvoices, deliveries } from "./sales";
 import { users } from "./users";
 
 // --- Phase 9: E-commerce sync -------------------------------------------------------
@@ -75,6 +75,13 @@ export const channelOrders = pgTable(
     status: channelOrderStatusEnum("status").notNull().default("received"),
     failureReason: text("failure_reason"),
     salesOrderId: uuid("sales_order_id").references(() => salesOrders.id, { onDelete: "set null" }),
+    // Set once auto-fulfillment (delivery + invoice) runs after the sales
+    // order is created. `fulfillmentError` holds the reason it couldn't run
+    // (e.g. no warehouse set up for the order's branch) — the sales order
+    // itself still stands, it just needs a manual delivery/invoice.
+    deliveryId: uuid("delivery_id").references(() => deliveries.id, { onDelete: "set null" }),
+    invoiceId: uuid("invoice_id").references(() => salesInvoices.id, { onDelete: "set null" }),
+    fulfillmentError: text("fulfillment_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("channel_orders_channel_external_idx").on(table.channelId, table.externalOrderId)],
@@ -96,4 +103,6 @@ export const channelProductLinksRelations = relations(channelProductLinks, ({ on
 export const channelOrdersRelations = relations(channelOrders, ({ one }) => ({
   channel: one(salesChannels, { fields: [channelOrders.channelId], references: [salesChannels.id] }),
   salesOrder: one(salesOrders, { fields: [channelOrders.salesOrderId], references: [salesOrders.id] }),
+  delivery: one(deliveries, { fields: [channelOrders.deliveryId], references: [deliveries.id] }),
+  invoice: one(salesInvoices, { fields: [channelOrders.invoiceId], references: [salesInvoices.id] }),
 }));

@@ -1,119 +1,67 @@
-import { listTenantsWithUsage } from "@erp/core/platform-admin";
+import { getPlatformSettings, listTenantsWithUsage } from "@erp/core/platform-admin";
 import { listAllIssues } from "@erp/core/pilot";
 import { requireAdmin } from "@/lib/require-admin";
-import { PlanSelect } from "./plan-select";
-import { ViewButton } from "./view-button";
-import { AdminIssueStatusSelect } from "./issue-status-select";
+import { InternalShell, InternalTopbar } from "@/components/internal-topbar";
 import { adminLogoutAction } from "./actions";
-
-const SEVERITY_COLORS: Record<string, string> = {
-  low: "text-slate-500",
-  medium: "text-amber-600",
-  high: "text-orange-600",
-  critical: "text-red-600 font-semibold",
-};
+import { AdminDashboardClient } from "./admin-client";
 
 export default async function AdminPage() {
   const admin = await requireAdmin();
-  const [tenants, issues] = await Promise.all([listTenantsWithUsage(), listAllIssues()]);
+  const [tenants, issues, platformSettings] = await Promise.all([
+    listTenantsWithUsage(),
+    listAllIssues(),
+    getPlatformSettings(),
+  ]);
+
+  const tenantRows = tenants.map((t) => ({
+    id: t.id,
+    name: t.name,
+    slug: t.slug,
+    plan: t.plan,
+    subscriptionStatus: t.subscriptionStatus,
+    effectiveStatus: t.effectiveStatus,
+    billingCycle: t.billingCycle,
+    amount: t.amount,
+    currency: t.currency,
+    currentPeriodEnd: t.currentPeriodEnd instanceof Date ? t.currentPeriodEnd.toISOString() : t.currentPeriodEnd,
+    trialEndsAt: t.trialEndsAt instanceof Date ? t.trialEndsAt.toISOString() : t.trialEndsAt,
+    nextBillingDate: t.nextBillingDate instanceof Date ? t.nextBillingDate.toISOString() : t.nextBillingDate,
+    branchCount: t.branchCount,
+    userCount: t.userCount,
+    productCount: t.productCount,
+    signedUpAt: t.signedUpAt instanceof Date ? t.signedUpAt.toISOString() : String(t.signedUpAt),
+    isActive: t.isActive,
+    lockedReason: t.lockedReason,
+    maintenanceMode: t.maintenanceMode,
+    maintenanceMessage: t.maintenanceMessage,
+    maintenanceUntil: t.maintenanceUntil instanceof Date ? t.maintenanceUntil.toISOString() : t.maintenanceUntil,
+  }));
+
+  const issueRows = issues.map((i) => ({
+    id: i.id,
+    tenantName: i.tenant?.name ?? "—",
+    title: i.title,
+    description: i.description,
+    severity: i.severity,
+    status: i.status,
+    createdAt: i.createdAt instanceof Date ? i.createdAt.toISOString() : String(i.createdAt),
+  }));
 
   return (
-    <main className="mx-auto max-w-5xl p-8">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">Platform admin</h1>
-          <p className="text-sm text-slate-500">Signed in as {admin.email}</p>
-        </div>
-        <form action={adminLogoutAction}>
-          <button className="rounded-md border border-slate-300 px-3 py-1.5 text-sm" type="submit">
-            Sign out
-          </button>
-        </form>
-      </div>
-
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-4 py-2">Tenant</th>
-              <th className="px-4 py-2">Slug</th>
-              <th className="px-4 py-2">Plan</th>
-              <th className="px-4 py-2">Status</th>
-              <th className="px-4 py-2 text-right">Branches</th>
-              <th className="px-4 py-2 text-right">Users</th>
-              <th className="px-4 py-2 text-right">Products</th>
-              <th className="px-4 py-2">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tenants.map((t) => (
-              <tr key={t.id} className="border-t border-slate-100">
-                <td className="px-4 py-2">{t.name}</td>
-                <td className="px-4 py-2">{t.slug}</td>
-                <td className="px-4 py-2">
-                  <PlanSelect tenantId={t.id} currentPlan={t.plan} />
-                </td>
-                <td className="px-4 py-2">{t.subscriptionStatus ?? "—"}</td>
-                <td className="px-4 py-2 text-right">{t.branchCount}</td>
-                <td className="px-4 py-2 text-right">{t.userCount}</td>
-                <td className="px-4 py-2 text-right">{t.productCount}</td>
-                <td className="px-4 py-2">
-                  <ViewButton tenantId={t.id} />
-                </td>
-              </tr>
-            ))}
-            {tenants.length === 0 && (
-              <tr>
-                <td colSpan={8} className="px-4 py-6 text-center text-slate-400">
-                  No tenants yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-4 text-xs text-slate-500">
-        &quot;Log view&quot; records an audit-logged access event rather than swapping into a real
-        tenant session — true session impersonation is a follow-up for a dedicated secure flow.
-      </p>
-
-      <h2 className="mb-2 mt-8 text-lg font-semibold">Pilot issues (all tenants)</h2>
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-4 py-2">Tenant</th>
-              <th className="px-4 py-2">Title</th>
-              <th className="px-4 py-2">Severity</th>
-              <th className="px-4 py-2">Date</th>
-              <th className="px-4 py-2">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {issues.map((i) => (
-              <tr key={i.id} className="border-t border-slate-100 align-top">
-                <td className="px-4 py-2">{i.tenant?.name}</td>
-                <td className="px-4 py-2">
-                  <div className="font-medium">{i.title}</div>
-                  {i.description && <div className="text-xs text-slate-500">{i.description}</div>}
-                </td>
-                <td className={`px-4 py-2 capitalize ${SEVERITY_COLORS[i.severity]}`}>{i.severity}</td>
-                <td className="px-4 py-2">{new Date(i.createdAt).toLocaleDateString()}</td>
-                <td className="px-4 py-2">
-                  <AdminIssueStatusSelect issueId={i.id} status={i.status} />
-                </td>
-              </tr>
-            ))}
-            {issues.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
-                  No issues reported yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </main>
+    <InternalShell>
+      <InternalTopbar label="Platform admin" title="Nexora ERP" subtitle={`Signed in as ${admin.email}`} logoutAction={adminLogoutAction} />
+      <AdminDashboardClient
+        tenants={tenantRows}
+        issues={issueRows}
+        platformMaintenance={{
+          maintenanceMode: platformSettings.maintenanceMode,
+          maintenanceMessage: platformSettings.maintenanceMessage,
+          maintenanceUntil:
+            platformSettings.maintenanceUntil instanceof Date
+              ? platformSettings.maintenanceUntil.toISOString()
+              : platformSettings.maintenanceUntil,
+        }}
+      />
+    </InternalShell>
   );
 }

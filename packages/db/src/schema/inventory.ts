@@ -32,6 +32,36 @@ export const warehouses = pgTable(
   (table) => [uniqueIndex("warehouses_tenant_code_idx").on(table.tenantId, table.code)],
 );
 
+/**
+ * Which branches may use a warehouse. `warehouses.branchId` stays the
+ * warehouse's "home branch" (who created/manages it); this table is what
+ * stock visibility, POS warehouse choice and branch-scoping filters key
+ * off. A warehouse always has an access row for its own home branch
+ * (inserted alongside the warehouse itself) — this table is what makes a
+ * warehouse additionally shared with other branches, giving them a real
+ * live shared pool (stock is keyed by warehouseId only) instead of a
+ * separate warehouse kept in sync.
+ */
+export const warehouseBranchAccess = pgTable(
+  "warehouse_branch_access",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    warehouseId: uuid("warehouse_id")
+      .notNull()
+      .references(() => warehouses.id, { onDelete: "cascade" }),
+    branchId: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("warehouse_branch_access_unique_idx").on(table.warehouseId, table.branchId),
+  ],
+);
+
 export const stockMovementTypeEnum = pgEnum("stock_movement_type", [
   "grn",
   "sales",
@@ -45,6 +75,8 @@ export const stockMovementTypeEnum = pgEnum("stock_movement_type", [
   "opening_balance",
   "production_consumption",
   "production_output",
+  "material_issue_out",
+  "material_issue_return",
 ]);
 
 export const stockMovementDirectionEnum = pgEnum("stock_movement_direction", ["in", "out"]);
@@ -200,6 +232,16 @@ export const stockAdjustments = pgTable("stock_adjustments", {
     .references(() => warehouses.id, { onDelete: "restrict" }),
   reason: stockAdjustmentReasonEnum("reason").notNull(),
   note: text("note"),
+  /**
+   * Set only for a trade-in intake adjustment — the credit value owed to
+   * the customer for the item(s) taken in. Not a FK to sales_invoices (to
+   * avoid a schema import cycle: sales.ts already imports from here), just
+   * an id a POS checkout can claim by, same convention as referenceId on
+   * stock_movements. Null until a checkout actually redeems it, so the
+   * same trade-in credit can never be applied to two different sales.
+   */
+  tradeInCreditAmount: numeric("trade_in_credit_amount", { precision: 14, scale: 2 }),
+  consumedByInvoiceId: uuid("consumed_by_invoice_id"),
   createdByUserId: uuid("created_by_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
@@ -224,6 +266,13 @@ export const stockAdjustmentLines = pgTable("stock_adjustment_lines", {
 
 export const stockCountStatusEnum = pgEnum("stock_count_status", ["open", "finalized", "cancelled"]);
 
+/**
+ * `open` means submitted and awaiting a second person's approval — the
+ * variance isn't posted yet, so the counter can't unilaterally cover a
+ * shortage. `approveStockCount` (packages/core/src/inventory/stock-counts.ts)
+ * requires `finalizedByUserId` to differ from `createdByUserId` before it
+ * posts the variance and moves the count to `finalized`.
+ */
 export const stockCounts = pgTable("stock_counts", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id")
@@ -237,6 +286,7 @@ export const stockCounts = pgTable("stock_counts", {
   createdByUserId: uuid("created_by_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
+  finalizedByUserId: uuid("finalized_by_user_id").references(() => users.id, { onDelete: "set null" }),
   finalizedAt: timestamp("finalized_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -260,6 +310,12 @@ export const stockCountLines = pgTable("stock_count_lines", {
 export const warehousesRelations = relations(warehouses, ({ many, one }) => ({
   stockBalances: many(stockBalances),
   branch: one(branches, { fields: [warehouses.branchId], references: [branches.id] }),
+  branchAccess: many(warehouseBranchAccess),
+}));
+
+export const warehouseBranchAccessRelations = relations(warehouseBranchAccess, ({ one }) => ({
+  warehouse: one(warehouses, { fields: [warehouseBranchAccess.warehouseId], references: [warehouses.id] }),
+  branch: one(branches, { fields: [warehouseBranchAccess.branchId], references: [branches.id] }),
 }));
 
 export const stockTransfersRelations = relations(stockTransfers, ({ many, one }) => ({
@@ -301,6 +357,8 @@ export const stockAdjustmentLinesRelations = relations(stockAdjustmentLines, ({ 
 export const stockCountsRelations = relations(stockCounts, ({ many, one }) => ({
   lines: many(stockCountLines),
   warehouse: one(warehouses, { fields: [stockCounts.warehouseId], references: [warehouses.id] }),
+  createdBy: one(users, { fields: [stockCounts.createdByUserId], references: [users.id] }),
+  finalizedBy: one(users, { fields: [stockCounts.finalizedByUserId], references: [users.id] }),
 }));
 
 export const stockCountLinesRelations = relations(stockCountLines, ({ one }) => ({

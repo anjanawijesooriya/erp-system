@@ -223,6 +223,28 @@ export const purchaseReturnLines = pgTable("purchase_return_lines", {
   unitCost: numeric("unit_cost", { precision: 14, scale: 4 }).notNull(),
 });
 
+/**
+ * Applies a purchase return's cost as a credit against the supplier invoice
+ * billed from the same GRN — without this, a return reduces inventory and
+ * the GL's Accounts Payable control account (see postPurchaseReturnJournal)
+ * but never the specific invoice's balance, so Payables Aging and the
+ * supplier's "currently payable" figure would keep showing the pre-return
+ * amount even though the GL total has already gone down. Mirrors
+ * supplier_payment_allocations' role for payments. No tenantId column —
+ * scoped transitively through invoiceId/returnId, same as that table.
+ */
+export const supplierInvoiceCredits = pgTable("supplier_invoice_credits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  returnId: uuid("return_id")
+    .notNull()
+    .references(() => purchaseReturns.id, { onDelete: "cascade" }),
+  invoiceId: uuid("invoice_id")
+    .notNull()
+    .references(() => supplierInvoices.id, { onDelete: "restrict" }),
+  amountApplied: numeric("amount_applied", { precision: 14, scale: 4 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // --- Relations -------------------------------------------------------
 
 export const purchaseOrdersRelations = relations(purchaseOrders, ({ many, one }) => ({
@@ -263,6 +285,7 @@ export const goodsReceiptNoteLinesRelations = relations(goodsReceiptNoteLines, (
 export const supplierInvoicesRelations = relations(supplierInvoices, ({ many, one }) => ({
   lines: many(supplierInvoiceLines),
   allocations: many(supplierPaymentAllocations),
+  credits: many(supplierInvoiceCredits),
   supplier: one(suppliers, { fields: [supplierInvoices.supplierId], references: [suppliers.id] }),
   grn: one(goodsReceiptNotes, { fields: [supplierInvoices.grnId], references: [goodsReceiptNotes.id] }),
 }));
@@ -296,8 +319,10 @@ export const supplierPaymentAllocationsRelations = relations(supplierPaymentAllo
 
 export const purchaseReturnsRelations = relations(purchaseReturns, ({ many, one }) => ({
   lines: many(purchaseReturnLines),
+  credits: many(supplierInvoiceCredits),
   supplier: one(suppliers, { fields: [purchaseReturns.supplierId], references: [suppliers.id] }),
   warehouse: one(warehouses, { fields: [purchaseReturns.warehouseId], references: [warehouses.id] }),
+  grn: one(goodsReceiptNotes, { fields: [purchaseReturns.grnId], references: [goodsReceiptNotes.id] }),
 }));
 
 export const purchaseReturnLinesRelations = relations(purchaseReturnLines, ({ one }) => ({
@@ -308,5 +333,16 @@ export const purchaseReturnLinesRelations = relations(purchaseReturnLines, ({ on
   productVariant: one(productVariants, {
     fields: [purchaseReturnLines.productVariantId],
     references: [productVariants.id],
+  }),
+}));
+
+export const supplierInvoiceCreditsRelations = relations(supplierInvoiceCredits, ({ one }) => ({
+  purchaseReturn: one(purchaseReturns, {
+    fields: [supplierInvoiceCredits.returnId],
+    references: [purchaseReturns.id],
+  }),
+  invoice: one(supplierInvoices, {
+    fields: [supplierInvoiceCredits.invoiceId],
+    references: [supplierInvoices.id],
   }),
 }));
