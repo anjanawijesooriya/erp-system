@@ -1,11 +1,10 @@
 /**
  * Minimal Notify.lk SMS client (https://www.notify.lk) for the daily owner
- * summary (build-plan Phase 7). Requires NOTIFYLK_USER_ID and
- * NOTIFYLK_API_KEY env vars — this repo was never given real Notify.lk
- * credentials, so sending has only been exercised via a mocked fetch, not
- * against the live API. Without those env vars set, sendSms logs and
- * returns instead of throwing, so the daily-summary job degrades to a
- * no-op rather than crashing the worker.
+ * summary. Mirrors apps/worker/src/notifylk.ts so both apps send through the
+ * same provider/config; kept here instead of imported from the worker app
+ * since apps/web can't depend on apps/worker. Requires NOTIFYLK_USER_ID and
+ * NOTIFYLK_API_KEY — without them, sending logs and returns rather than
+ * throwing.
  */
 export interface SendSmsResult {
   sent: boolean;

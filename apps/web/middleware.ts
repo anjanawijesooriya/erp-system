@@ -13,8 +13,10 @@ const { auth } = NextAuth(authConfig);
 // pages do their own redirect-to-login, so they must bypass this
 // NextAuth-only check entirely. /api/ecommerce is called by external
 // storefronts with no tenant session at all, authenticated by apiKey/HMAC
-// instead — see app/api/ecommerce/*.
-const PUBLIC_PATHS = ["/login", "/signup", "/api/auth", "/admin", "/accountant", "/api/ecommerce"];
+// instead — see app/api/ecommerce/*. /api/cron is called by Vercel Cron with
+// no session either, authenticated by CRON_SECRET instead — see
+// app/api/cron/*.
+const PUBLIC_PATHS = ["/login", "/signup", "/api/auth", "/admin", "/accountant", "/api/ecommerce", "/api/cron"];
 
 export default auth((req) => {
   const isPublic = req.nextUrl.pathname === "/" || PUBLIC_PATHS.some((path) => req.nextUrl.pathname.startsWith(path));

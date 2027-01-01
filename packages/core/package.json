@@ -32,7 +32,8 @@
     "./dashboard/constants": "./src/dashboard/constants.ts",
     "./recycle-bin": "./src/recycle-bin/index.ts",
     "./recycle-bin/constants": "./src/recycle-bin/constants.ts",
-    "./documents": "./src/documents/index.ts"
+    "./documents": "./src/documents/index.ts",
+    "./notifications": "./src/notifications/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -2,8 +2,7 @@ import { Worker } from "bullmq";
 import { connection } from "./connection";
 import { scheduleDailySummary } from "./queues/daily-summary";
 import { scheduleRecycleBinPurge } from "./queues/recycle-bin-purge";
-import { sendSms } from "./notifylk";
-import { sendEmail } from "./email";
+import { sendSms, sendEmail } from "@erp/core/notifications";
 import {
   computeDailySummary,
   formatSummaryEmail,
