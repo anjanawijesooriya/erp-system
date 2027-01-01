@@ -42,6 +42,7 @@
   },
   "dependencies": {
     "@erp/db": "*",
+    "@vercel/blob": "^3.0.1",
     "bcryptjs": "^2.4.3",
     "drizzle-orm": "^0.38.3",
     "exceljs": "^4.4.0",
