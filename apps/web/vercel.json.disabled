@@ -1,0 +1,9 @@
+// Inactive: this project is deployed on Netlify (see netlify.toml + netlify/functions).
+// This file is kept only in case of a future move back to Vercel — rename it
+// back to vercel.json to re-enable Vercel Cron on these two jobs.
+{
+  "crons": [
+    { "path": "/api/cron/daily-summary", "schedule": "30 14 * * *" },
+    { "path": "/api/cron/recycle-bin-purge", "schedule": "30 20 * * *" }
+  ]
+}

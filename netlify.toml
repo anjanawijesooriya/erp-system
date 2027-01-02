@@ -1,0 +1,10 @@
+[build]
+  base = "apps/web"
+  command = "cd ../.. && npx turbo run build --filter=@erp/web..."
+  publish = ".next"
+
+[functions]
+  directory = "netlify/functions"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

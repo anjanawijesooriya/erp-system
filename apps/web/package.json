@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@erp/config": "*",
+    "@netlify/functions": "^7.1.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsbarcode": "^3.11.4",
     "@types/node": "^22.10.2",

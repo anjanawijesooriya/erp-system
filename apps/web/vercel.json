@@ -1,6 +1,0 @@
-{
-  "crons": [
-    { "path": "/api/cron/daily-summary", "schedule": "30 14 * * *" },
-    { "path": "/api/cron/recycle-bin-purge", "schedule": "30 20 * * *" }
-  ]
-}
